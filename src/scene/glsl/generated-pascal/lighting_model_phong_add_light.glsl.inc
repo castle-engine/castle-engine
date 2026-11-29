@@ -155,7 +155,12 @@
 '       (and camera position == zero in camera space). */' + LineEnding +
 '  vec3 halfVector = normalize(light_dir - normalize(vec3(vertex_eye)));' + LineEnding +
 '  if (diffuse_factor != 0.0) {' + LineEnding +
-'    vec3 specular_color = castle_LightSource<Light>Color * material_info.specular;' + LineEnding +
+'    /* Scales only the light''s specular term: 0.0 makes a light that' + LineEnding +
+'       adds no highlights. */' + LineEnding +
+'    float specular_scale = 1.0;' + LineEnding +
+'    /* PLUG: light_specular_scale (specular_scale, normal_eye, light_dir) */' + LineEnding +
+'' + LineEnding +
+'    vec3 specular_color = castle_LightSource<Light>Color * material_info.specular * specular_scale;' + LineEnding +
 '' + LineEnding +
 '    #ifdef LIGHT<Light>_TYPE_ENVIRONMENT' + LineEnding +
 '      specular_color *= textureCube(specularTexture, light_dir).rgb;' + LineEnding +
