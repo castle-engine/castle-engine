@@ -511,6 +511,15 @@ const
   ShaderTypeName: array [TShaderType] of string =
   ( 'Vertex', 'Geometry', 'Fragment' );
 
+  { Name of the shader plug that decodes the normal map's texel
+    (declare @code(void PLUG_bump_mapping_normal(inout vec3 normal_tangent,
+    const in vec4 normal_texel)) in an Effect of the appearance), for normal
+    maps with another channel layout than XYZ in RGB: e.g. compressed ones
+    with X in the alpha channel and Z left out ("DXT5nm", "RXGB").
+    Code that must also build with an engine without this plug can check
+    @code($if declared(BumpMappingNormalPlug)). }
+  BumpMappingNormalPlug = 'bump_mapping_normal';
+
   BumpMappingNames: array [TBumpMapping] of string = (
     'None',
     'Basic',
