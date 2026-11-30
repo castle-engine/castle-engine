@@ -181,6 +181,10 @@ begin
     All CGE operations using stencil buffer must set this state
     before rendering: this applies to TCastleMask and TGLShadowVolumeRenderer. }
 
+  { Flush any batched TDrawableImage draws before touching stencil state:
+    they must not be submitted later while our stencil func is active. }
+  TDrawableImage.BatchingFlush;
+
   RenderContext.Clear([cbStencil], { ClearColor is meaningless for clearing [cbStencil] } TVector4.Zero);
 
   glEnable(GL_STENCIL_TEST);
@@ -199,6 +203,10 @@ begin
       where the stencil and depth test pass }
     glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
     Mask.InternalRecursiveRender(ViewportRect);
+
+    { Mask children may use TDrawableImage (e.g. TCastleImageControl),
+      flush so they write the stencil buffer now. }
+    TDrawableImage.BatchingFlush;
 
     RenderContext.DepthBufferUpdate := SavedDepthBufferUpdate;
     RenderContext.ColorChannels := SavedColorChannels;
@@ -220,6 +228,10 @@ begin
     for I := 0 to ControlsCount - 1 do
       if Controls[I] <> Mask then
         Controls[I].InternalRecursiveRender(ViewportRect);
+
+    { Flush batched draws while the stencil test is still enabled,
+      otherwise deferred TDrawableImage draws would render unmasked. }
+    TDrawableImage.BatchingFlush;
 
     RenderContext.InternalClearColorsByDraw := SavedInternalClearColorsByDraw;
 
