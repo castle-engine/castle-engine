@@ -704,9 +704,9 @@ begin
     would fail, with "Illegal at document level" error (from FPC XML parsing units),
     testing with FPC 3.2.2 on Android/Arm .
     On Android, in this case we read file through Android assets and then through
-    TGZFileStream (even though .gz file is no longer compressed,
-    packing into APK actually decompressed it; still reading through TGZFileStream
-    is OK, and tests confirm that TGZFileStream returns correct, valid XML contents).
+    TGZipStreamDecompress (even though .gz file is no longer compressed,
+    packing into APK actually decompressed it; still reading through TGZipStreamDecompress
+    is OK, and tests confirm that TGZipStreamDecompress returns correct, valid XML contents).
 
     We assume it works on desktop with OnLoadForceMemoryStream=false
     only because on desktop, TFileStream (returned for files by default)

@@ -43,7 +43,6 @@ CastleAndroidInternalConfiguration,
 {$ifdef CASTLE_PERSISTENT_ANDROID_STATE} CastleConfig, {$endif} CastleDynLib,
 {$ifdef CASTLE_PNG_DYNAMIC} CastleInternalPng, {$endif}
 CastleInternalOpenAL, CastleInternalVorbisFile, CastleInternalFreeTypeH,
-CastleInternalZLib,
 {$endif}
 
 {$ifdef read_window_interface}
@@ -891,9 +890,6 @@ begin
   LoadFreeTypeLibrary;
   {$ifdef CASTLE_PNG_DYNAMIC}
   PngInitialization;
-  {$endif}
-  {$ifndef CASTLE_ZLIB_USING_PASZLIB}
-  ZLibInitialization;
   {$endif}
 
   { this is called by Android activity onCreate, so Java activity

@@ -206,7 +206,6 @@
         <DCCReference Include="..\..\src\base\castledynlib.pas"/>
         <DCCReference Include="..\..\src\base\castleinternalclassutils.pas"/>
         <DCCReference Include="..\..\src\base\castleinternalrttiutils.pas"/>
-        <DCCReference Include="..\..\src\base\castleinternalzlib.pas"/>
         <DCCReference Include="..\..\src\base\castleinternalzstream.pas"/>
         <DCCReference Include="..\..\src\base\castlelog.pas"/>
         <DCCReference Include="..\..\src\base\castlemessaging.pas"/>

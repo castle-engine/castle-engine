@@ -71,11 +71,11 @@ begin
       P.Dependencies.Add('fcl-image');
       P.Dependencies.Add('fcl-xml');
       P.Dependencies.Add('fcl-process');
-      P.Dependencies.Add('hash'); { CRC unit used by CastleInternalGzio }
+      P.Dependencies.Add('hash'); { CRC unit used by paszlib }
       if Defaults.OS <> Android then
         P.Dependencies.Add('fcl-web');
       P.Dependencies.Add('pasjpeg');
-      P.Dependencies.Add('paszlib'); { used by FpReadTiff, and its ZStream unit is used by CastleTiledMap, CastleInternalOpenTypeFont }
+      P.Dependencies.Add('paszlib'); { Used by CastleInternalZStream and friends }
       P.Dependencies.Add('regexpr');
       {$if (FPC_FULLVERSION >= 30301) and declared(DynArrayRefCount)}
       { Used by X3DLoadInternalSvg, fcl-svg uses also fcl-css.
@@ -309,9 +309,8 @@ begin
     P.Targets.AddUnit('castlecolors.pas');
     P.Targets.AddUnit('castledynlib.pas');
     P.Targets.AddUnit('castleinternalclassutils.pas');
-    P.Targets.AddUnit('castleinternalgzio.pas');
+    P.Targets.AddUnit('castleinternalcompatzstream.pas');
     P.Targets.AddUnit('castleinternalrttiutils.pas');
-    P.Targets.AddUnit('castleinternalzlib.pas');
     P.Targets.AddUnit('castleinternalzstream.pas');
     P.Targets.AddUnit('castlelog.pas');
     P.Targets.AddUnit('castlemessaging.pas');
