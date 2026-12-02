@@ -41,7 +41,8 @@ type
 
 implementation
 
-uses CastleInternalZStream, CastleClassUtils, CastleDownload, CastleFilesUtils;
+uses CastleInternalZStream, CastleClassUtils, CastleDownload, CastleFilesUtils,
+  CastleStringUtils;
 
 const
   { Gzip header (magic number) at the beginning of gzip-compressed data,
@@ -139,6 +140,12 @@ var
   Expected: Utf8String;
 begin
   Expected := FileToString('castle-data:/gzipped_x3d/sphere.x3dv');
+  { Expected contents of sphere.x3dv.gz have Unix line endings,
+    regardless of the current platform.
+    In contrast, the sphere.x3dv is text and has native line endings thanks
+    to our .gitattributes settings.
+    So force Expected to have Unix line endings. }
+  Expected := StringReplace(Expected, #13, '', [rfReplaceAll]);
   AssertTrue(Copy(Expected, 1, 4) = '#X3D');
 
   // make sure we test something meaningful: input is really compressed
