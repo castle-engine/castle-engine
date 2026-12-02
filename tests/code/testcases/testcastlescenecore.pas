@@ -21,16 +21,24 @@ interface
 
 uses
   Classes, SysUtils,
-  CastleTester, CastleSceneCore, X3DNodes;
+  CastleTester, CastleSceneCore, X3DNodes, X3DFields, X3DTime;
 
 type
   TTestSceneCore = class(TCastleTestCase)
   strict private
     SearchingForDescription: string;
     WarningFlag: Boolean;
+    { Used by TestTimeSensorCycleEvents. }
+    CycleEventsLog: TStringList;
+    LastFraction: Single;
     function SearchingForDescriptionCallback(Node: TX3DNode): Pointer;
     procedure NodeMultipleTimesWarning(const Category, S: string);
     procedure OnWarningFlag(const Category, S: string);
+    { Used by TestTimeSensorCycleEvents. }
+    procedure CycleEventReceive(
+      const Event: TX3DEvent; const Value: TX3DField; const Time: TX3DTime);
+    procedure FractionReceive(
+      const Event: TX3DEvent; const Value: TX3DField; const Time: TX3DTime);
     { Load scene and expect a warning during loading.
       Raises error if no warnings occurred. }
     procedure LoadSceneRequireWarning(const Scene: TCastleSceneCore; const Url: String);
@@ -90,12 +98,16 @@ type
     { Anchor to "other_file#viewpoint_name" changes camera
       to the viewpoint_name immediately, without animated transition. }
     procedure TestAnchorViewpointImmediate;
+    { TimeSensor sends cycleCount, cycleComplete, cycleCompleteTime
+      (for both looping and non-looping sensors),
+      in correct order relative to cycleTime and isActive. }
+    procedure TestTimeSensorCycleEvents;
   end;
 
 implementation
 
 uses X3DLoad, CastleVectors, CastleShapes,
-  CastleTimeUtils, CastleStringUtils, X3DFields, CastleViewport, CastleBoxes,
+  CastleTimeUtils, CastleStringUtils, CastleViewport, CastleBoxes,
   CastleFilesUtils, CastleScene, CastleTransform, CastleApplicationProperties,
   CastleUriUtils, CastleColors, CastleRenderOptions, CastleTestUtils,
   CastleCameras, CastleUtils;
@@ -1919,6 +1931,199 @@ begin
   finally
     ApplicationProperties.OnWarning.Remove({$ifdef FPC}@{$endif}OnWarningRaiseException);
   end;
+end;
+
+procedure TTestSceneCore.CycleEventReceive(
+  const Event: TX3DEvent; const Value: TX3DField; const Time: TX3DTime);
+
+  function FieldToString(const Field: TX3DField): String;
+  begin
+    if Field is TSFBool then
+      Result := BoolToStr(TSFBool(Field).Value, true)
+    else
+    if Field is TSFInt32 then
+      Result := IntToStr(TSFInt32(Field).Value)
+    else
+    if Field is TSFTime then
+      Result := FormatDot('%.2f', [TSFTime(Field).Value])
+    else
+      raise Exception.CreateFmt('Unexpected field type %s', [Field.ClassName]);
+  end;
+
+begin
+  CycleEventsLog.Add(
+    (Event.ParentNode as TX3DNode).X3DName + '.' +
+    Event.X3DName + '=' + FieldToString(Value));
+end;
+
+procedure TTestSceneCore.FractionReceive(
+  const Event: TX3DEvent; const Value: TX3DField; const Time: TX3DTime);
+begin
+  LastFraction := (Value as TSFFloat).Value;
+end;
+
+procedure TTestSceneCore.TestTimeSensorCycleEvents;
+var
+  Scene: TCastleSceneCore;
+  LoopSensor, OnceSensor, LateLoopSensor: TTimeSensorNode;
+
+  procedure ObserveEvents(const Sensor: TTimeSensorNode);
+  begin
+    Sensor.EventIsActive.AddNotification({$ifdef FPC}@{$endif} CycleEventReceive);
+    Sensor.EventCycleTime.AddNotification({$ifdef FPC}@{$endif} CycleEventReceive);
+    Sensor.EventCycleCount.AddNotification({$ifdef FPC}@{$endif} CycleEventReceive);
+    Sensor.EventCycleComplete.AddNotification({$ifdef FPC}@{$endif} CycleEventReceive);
+    Sensor.EventCycleCompleteTime.AddNotification({$ifdef FPC}@{$endif} CycleEventReceive);
+  end;
+
+  { Events sent by given sensor (since last AssertEvents), separated by spaces. }
+  function SensorEvents(const Sensor: TTimeSensorNode): String;
+  var
+    S, Prefix: String;
+  begin
+    Result := '';
+    Prefix := Sensor.X3DName + '.';
+    for S in CycleEventsLog do
+      if IsPrefix(Prefix, S, false) then
+        Result := SAppendPart(Result, ' ', PrefixRemove(Prefix, S, false));
+  end;
+
+  { Check events sent by each sensor (since last AssertEvents).
+    We check events of each sensor separately,
+    as order of processing sensors (relative to each other) doesn't matter. }
+  procedure AssertEvents(const ExpectedLoop, ExpectedOnce, ExpectedLateLoop: String);
+  begin
+    AssertEquals(ExpectedLoop, SensorEvents(LoopSensor));
+    AssertEquals(ExpectedOnce, SensorEvents(OnceSensor));
+    AssertEquals(ExpectedLateLoop, SensorEvents(LateLoopSensor));
+    CycleEventsLog.Clear;
+  end;
+
+begin
+  CycleEventsLog := TStringList.Create;
+  try
+    Scene := TCastleSceneCore.Create(nil);
+    try
+      Scene.Load('castle-data:/time_sensor_cycle_events.x3dv');
+
+      LoopSensor := Scene.Node(TTimeSensorNode, 'LoopSensor') as TTimeSensorNode;
+      OnceSensor := Scene.Node(TTimeSensorNode, 'OnceSensor') as TTimeSensorNode;
+      LateLoopSensor := Scene.Node(TTimeSensorNode, 'LateLoopSensor') as TTimeSensorNode;
+      ObserveEvents(LoopSensor);
+      ObserveEvents(OnceSensor);
+      ObserveEvents(LateLoopSensor);
+      OnceSensor.EventFraction_changed.AddNotification({$ifdef FPC}@{$endif} FractionReceive);
+
+      Scene.ProcessEvents := true;
+      { Start time at 10, so all sensors start now
+        (LoopSensor, OnceSensor have startTime = 10,
+        LateLoopSensor has startTime = 4.5).
+
+        Note: We use time increase 0.7 below, so that the expected
+        cycle boundaries are never close to the time values we pass. }
+      Scene.ResetTime(10);
+
+      { At start: isActive, cycleCount = 0, and cycleTime.
+        For LateLoopSensor, cycleTime is the start of the current cycle
+        (4.5 + 2 * 2 = 8.5),
+        and it doesn't report cycles completed before it was active. }
+      AssertEvents(
+        'isActive=True cycleCount=0 cycleTime=10.00',
+        'isActive=True cycleCount=0 cycleTime=10.00',
+        'isActive=True cycleCount=0 cycleTime=8.50');
+
+      { At each cycle end: cycleCount, cycleComplete, cycleCompleteTime,
+        and only then (if looping) cycleTime of the next cycle.
+        cycleCompleteTime and cycleTime are exact cycle boundaries,
+        not the current time. }
+
+      Scene.IncreaseTime(0.7); // time 10.7
+      AssertEvents('', '',
+        'cycleCount=1 cycleComplete=True cycleCompleteTime=10.50 cycleTime=10.50');
+
+      Scene.IncreaseTime(0.7); // time 11.4
+      AssertEvents('', '', '');
+
+      Scene.IncreaseTime(0.7); // time 12.1
+      AssertEvents(
+        'cycleCount=1 cycleComplete=True cycleCompleteTime=12.00 cycleTime=12.00',
+        '', '');
+
+      Scene.IncreaseTime(0.7); // time 12.8
+      AssertEvents('', '',
+        'cycleCount=2 cycleComplete=True cycleCompleteTime=12.50 cycleTime=12.50');
+
+      { Non-looping OnceSensor completes its cycle:
+        cycleCount, cycleComplete, cycleCompleteTime are sent too,
+        before isActive = FALSE. }
+      LastFraction := -1;
+      Scene.IncreaseTime(0.7); // time 13.5
+      AssertEvents('',
+        'cycleCount=1 cycleComplete=True cycleCompleteTime=13.00 isActive=False',
+        '');
+      { Last fraction_changed of non-looping sensor shows the end of animation. }
+      AssertTrue(LastFraction >= 1);
+
+      Scene.IncreaseTime(0.7); // time 14.2
+      AssertEvents(
+        'cycleCount=2 cycleComplete=True cycleCompleteTime=14.00 cycleTime=14.00',
+        '', '');
+
+      { Restart non-looping OnceSensor: cycleCount starts again from 0. }
+      OnceSensor.StartTime := Scene.Time;
+      AssertEvents('', 'isActive=True cycleCount=0 cycleTime=14.20', '');
+
+      Scene.IncreaseTime(0.7); // time 14.9
+      AssertEvents('', '',
+        'cycleCount=3 cycleComplete=True cycleCompleteTime=14.50 cycleTime=14.50');
+
+      Scene.IncreaseTime(0.7); // time 15.6
+      AssertEvents('', '', '');
+
+      Scene.IncreaseTime(0.7); // time 16.3
+      AssertEvents(
+        'cycleCount=3 cycleComplete=True cycleCompleteTime=16.00 cycleTime=16.00',
+        '', '');
+
+      Scene.IncreaseTime(0.7); // time 17.0
+      AssertEvents('', '',
+        'cycleCount=4 cycleComplete=True cycleCompleteTime=16.50 cycleTime=16.50');
+
+      LastFraction := -1;
+      Scene.IncreaseTime(0.7); // time 17.7
+      AssertEvents('',
+        'cycleCount=1 cycleComplete=True cycleCompleteTime=17.20 isActive=False',
+        '');
+      AssertTrue(LastFraction >= 1);
+
+      { Nothing more from OnceSensor, it remains stopped. }
+      Scene.IncreaseTime(0.7); // time 18.4
+      AssertEvents(
+        'cycleCount=4 cycleComplete=True cycleCompleteTime=18.00 cycleTime=18.00',
+        '', '');
+
+      { Large time increase crosses multiple cycles at once:
+        events are sent once, cycleCount increases by the number of crossed cycles,
+        cycleCompleteTime and cycleTime are at the last crossed cycle boundary. }
+      Scene.IncreaseTime(5); // time 23.4
+      AssertEvents(
+        'cycleCount=6 cycleComplete=True cycleCompleteTime=22.00 cycleTime=22.00',
+        '',
+        'cycleCount=7 cycleComplete=True cycleCompleteTime=22.50 cycleTime=22.50');
+
+      { Large time increase over the end of non-looping sensor:
+        it completes only 1 cycle, at exact time of its end. }
+      OnceSensor.StartTime := Scene.Time;
+      AssertEvents('', 'isActive=True cycleCount=0 cycleTime=23.40', '');
+      LastFraction := -1;
+      Scene.IncreaseTime(10); // time 33.4
+      AssertEvents(
+        'cycleCount=11 cycleComplete=True cycleCompleteTime=32.00 cycleTime=32.00',
+        'cycleCount=1 cycleComplete=True cycleCompleteTime=26.40 isActive=False',
+        'cycleCount=12 cycleComplete=True cycleCompleteTime=32.50 cycleTime=32.50');
+      AssertTrue(LastFraction >= 1);
+    finally FreeAndNil(Scene) end;
+  finally FreeAndNil(CycleEventsLog) end;
 end;
 
 initialization
