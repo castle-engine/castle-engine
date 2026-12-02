@@ -63,6 +63,7 @@ type
     FDecompressStream: TStream;
     FSource: TStream;
     FOwnsSource: Boolean;
+    FSomethingRead: Boolean;
   public
     constructor Create(const AStream: TStream; const AOwnsSource: Boolean);
     destructor Destroy; override;
@@ -227,6 +228,7 @@ end;
 
 function TGZipStreamDecompress.Read(var Buffer; Count: Longint): Longint;
 begin
+  FSomethingRead := true;
   if FGzipped then
     Result := FDecompressStream.Read(Buffer, Count)
   else
@@ -236,8 +238,36 @@ end;
 function TGZipStreamDecompress.Seek(const Offset: Int64; Origin: TSeekOrigin): Int64;
 begin
   if FGzipped then
-    Result := FDecompressStream.Seek(Offset, Origin)
-  else
+  begin
+    { Do not use FDecompressStream.Seek as TGZipDecompressionStream.Seek
+      (from FPC ZStream implementation) has a bug: it calls
+      "inherited Seek" for cases it cannot handle correctly,
+      but this calls TStream.Seek(Int64), which then calls TStream.Seek(LongInt),
+      which will again call TGZipDecompressionStream.Seek,
+      causing infinite recursion.
+
+      TODO: Submit FPC bug.
+
+      In general: Seek implementations in TStream descendants should never
+      call "inherited Seek". You either not override Seek(Int64)
+      (so Seek(LongInt) will raise exception),
+      or you override Seek(Int64) without ever calling inherited.
+      (Assuming here that we never want to touch Seek(LongInt), I consider it
+      deprecated.) }
+    //Result := FDecompressStream.Seek(Offset, Origin);
+
+    { Accept trivial Seek calls.
+      Seek(soCurrent, 0) is used by TStream.GetSize.
+      (Though TStream.GetSize also uses Seek(0, soEnd) so it will just
+      raise exception for this.)
+      Seek(0, soBeginning) is used by TStream.CopyFrom.
+    }
+    if ( (Origin = soCurrent) and (Offset = 0) ) or
+       ( (Origin = soBeginning) and (Offset = 0) and (not FSomethingRead) ) then
+      Exit(0);
+
+    raise EStreamNotImplementedSeek.Create('TGZipStreamDecompress.Seek not supported');
+  end else
     Result := FSourceWrapper.Seek(Offset, Origin);
 end;
 

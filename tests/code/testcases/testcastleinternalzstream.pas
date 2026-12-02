@@ -32,6 +32,11 @@ type
     procedure TestReadUncompressed;
     { Write gzip-compressed data, and read it back. }
     procedure TestWriteGzip;
+    { Call Position, Size, Seek on TGZipStreamDecompress
+      (before reading, after reading 1 byte, after reading everything).
+      Make sure they return expected values or raise expected exceptions,
+      and never hang. }
+    procedure TestSizeSeek;
   end;
 
 implementation
@@ -237,6 +242,73 @@ begin
     AssertEquals(Original, ReadDecompressed(
       TForwardOnlyStream.Create(Compressed, false), true));
   finally FreeAndNil(Compressed) end;
+end;
+
+procedure TTestCastleInternalZStream.TestSizeSeek;
+
+  procedure AssertSeekFails(const Gz: TStream; const Offset: Int64; const Origin: TSeekOrigin);
+  begin
+    try
+      Fail('Seek should raise EStreamNotImplementedSeek, but returned ' +
+        IntToStr(Gz.Seek(Offset, Origin)));
+    except
+      on EStreamNotImplementedSeek do ; // expected
+    end;
+  end;
+
+  { Check Position, Size, Seek on Gz.
+    SomethingRead says whether something was already read from Gz. }
+  procedure CheckSizeSeek(const Gz: TStream; const SomethingRead: Boolean);
+  begin
+    // position in decompressed data is not known, always 0
+    AssertEquals(0, Gz.Position);
+    AssertEquals(0, Gz.Seek(0, soCurrent));
+
+    // size of decompressed data is not known
+    try
+      Fail('Size should raise EStreamNotImplementedSeek, but returned ' +
+        IntToStr(Gz.Size));
+    except
+      on EStreamNotImplementedSeek do ; // expected
+    end;
+
+    // Seek(0, soBeginning) is allowed only before reading anything
+    if SomethingRead then
+      AssertSeekFails(Gz, 0, soBeginning)
+    else
+      AssertEquals(0, Gz.Seek(0, soBeginning));
+
+    AssertSeekFails(Gz, 1, soBeginning);
+    AssertSeekFails(Gz, 1, soCurrent);
+    AssertSeekFails(Gz, -1, soCurrent);
+    AssertSeekFails(Gz, 0, soEnd);
+  end;
+
+const
+  CompressedUrl = 'castle-data:/gzipped_x3d/sphere.x3dv.gz';
+var
+  Gz: TGZipStreamDecompress;
+  B: Byte;
+begin
+  // nothing read yet
+  Gz := TGZipStreamDecompress.Create(Download(CompressedUrl), true);
+  try
+    CheckSizeSeek(Gz, false);
+  finally FreeAndNil(Gz) end;
+
+  // read 1 byte
+  Gz := TGZipStreamDecompress.Create(Download(CompressedUrl), true);
+  try
+    Gz.ReadBuffer(B, 1);
+    CheckSizeSeek(Gz, true);
+  finally FreeAndNil(Gz) end;
+
+  // read until the end
+  Gz := TGZipStreamDecompress.Create(Download(CompressedUrl), true);
+  try
+    ReadGrowingStreamToString(Gz);
+    CheckSizeSeek(Gz, true);
+  finally FreeAndNil(Gz) end;
 end;
 
 initialization
