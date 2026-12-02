@@ -80,6 +80,16 @@ type
     { Test loading MorphTargets, MorphTarget, CoordinateInterpolator1D
       and routing interpolator output to MorphTargets.weights. }
     procedure TestMorphTargets;
+    { Load changes camera to the initial viewpoint immediately,
+      without animated transition.
+      But later viewpoint binding (not from Load) is still animated. }
+    procedure TestLoadViewpointImmediate;
+    { Like castle-model-viewer "Reopen": camera set right after Load remains.
+      See https://github.com/castle-engine/castle-model-viewer/issues/150 . }
+    procedure TestReloadKeepsCamera;
+    { Anchor to "other_file#viewpoint_name" changes camera
+      to the viewpoint_name immediately, without animated transition. }
+    procedure TestAnchorViewpointImmediate;
   end;
 
 implementation
@@ -1780,6 +1790,132 @@ begin
       Interpolator.EventSet_fraction.Send(1, Scene.NextEventTime);
       AssertWeights(MorphTargets, 0, 0);
     finally FreeAndNil(Scene) end;
+  finally
+    ApplicationProperties.OnWarning.Remove({$ifdef FPC}@{$endif}OnWarningRaiseException);
+  end;
+end;
+
+{ Create viewport with Scene as MainScene and AutoCamera,
+  so that camera follows the viewpoint bound in Scene,
+  like in castle-model-viewer. Scene is owned by the viewport. }
+function CreateViewportWithMainScene(out Scene: TCastleScene): TCastleViewport;
+begin
+  Result := TCastleViewport.Create(nil);
+  Scene := TCastleScene.Create(Result);
+  Scene.ProcessEvents := true;
+  Result.Items.Add(Scene);
+  {$warnings off} // using deprecated AutoCamera and MainScene, castle-model-viewer relies on them
+  Result.AutoCamera := true;
+  Result.Items.MainScene := Scene;
+  {$warnings on}
+end;
+
+procedure TTestSceneCore.TestLoadViewpointImmediate;
+var
+  Viewport: TCastleViewport;
+  Scene: TCastleScene;
+  RemoveMe: TRemoveType;
+begin
+  { Note: Our test models have explictly NavigationInfo.transitionType = LINEAR,
+    (though this is the default anyway for NavigationInfo
+    and it is also used when no NavigationInfo is defined)
+    so viewpoint changes are animated unless Load makes them immediate. }
+
+  Viewport := CreateViewportWithMainScene(Scene);
+  try
+    { Load into empty scene. }
+    Scene.Load('castle-data:/viewpoint_immediate/first.x3dv');
+    AssertFalse(Viewport.Camera.Animation);
+    AssertVectorEquals(Vector3(0, 0, 5), Viewport.Camera.Translation);
+
+    { Load into scene that already has a bound viewpoint,
+      like opening a new file in castle-model-viewer. }
+    Scene.Load('castle-data:/viewpoint_immediate/second.x3dv');
+    AssertFalse(Viewport.Camera.Animation);
+    AssertVectorEquals(Vector3(0, 0, 10), Viewport.Camera.Translation);
+
+    { Binding a viewpoint later (not from Load) is animated.
+      This checks that Load did not leave transitions disabled.
+      It also checks that this test can detect animated transitions at all. }
+    (Scene.Node(TViewpointNode, 'SecondViewpoint') as TViewpointNode).Bound := true;
+    AssertTrue(Viewport.Camera.Animation);
+    AssertVectorEquals(Vector3(0, 0, 10), Viewport.Camera.Translation);
+
+    RemoveMe := rtNone;
+    Viewport.Camera.Update(2, RemoveMe); // longer than NavigationInfo.transitionTime
+    AssertFalse(Viewport.Camera.Animation);
+    AssertVectorEquals(Vector3(0, 0, 20), Viewport.Camera.Translation);
+  finally FreeAndNil(Viewport) end;
+end;
+
+procedure TTestSceneCore.TestReloadKeepsCamera;
+var
+  Viewport: TCastleViewport;
+  Scene: TCastleScene;
+  RemoveMe: TRemoveType;
+  Pos, Dir, Up: TVector3;
+begin
+  Viewport := CreateViewportWithMainScene(Scene);
+  try
+    Scene.Load('castle-data:/viewpoint_immediate/second.x3dv');
+
+    { User moves camera away from the viewpoint. }
+    Viewport.Camera.SetWorldView(
+      Vector3(1, 2, 3), Vector3(1, 0, 0), Vector3(0, 1, 0));
+
+    { Reopen, like castle-model-viewer does:
+      save camera, load the same file again, restore camera. }
+    Viewport.Camera.GetWorldView(Pos, Dir, Up);
+    Scene.Load('castle-data:/viewpoint_immediate/second.x3dv');
+    AssertFalse(Viewport.Camera.Animation);
+    AssertVectorEquals(Vector3(0, 0, 10), Viewport.Camera.Translation);
+    Viewport.Camera.SetWorldView(Pos, Dir, Up);
+
+    { Time passes. If Load started an animated transition,
+      it would now override the restored camera. }
+    RemoveMe := rtNone;
+    Viewport.Camera.Update(2, RemoveMe);
+    AssertVectorEquals(Vector3(1, 2, 3), Viewport.Camera.Translation);
+    AssertVectorEquals(Vector3(1, 0, 0), Viewport.Camera.Direction);
+  finally FreeAndNil(Viewport) end;
+end;
+
+procedure TTestSceneCore.TestAnchorViewpointImmediate;
+var
+  Viewport: TCastleViewport;
+  Scene: TCastleScene;
+  Collision: TRayCollision;
+begin
+  { Raise exception on warnings, e.g. when Anchor cannot load the file
+    or cannot find the viewpoint (TAnchorNode.LoadAnchor only makes
+    warnings then). }
+  ApplicationProperties.OnWarning.Add({$ifdef FPC}@{$endif}OnWarningRaiseException);
+  try
+    Viewport := CreateViewportWithMainScene(Scene);
+    try
+      { Necessary to have Triangle in TRayCollisionNode,
+        and thus make pointing device sensors (like Anchor) work. }
+      Scene.PreciseCollisions := true;
+      Scene.Load('castle-data:/viewpoint_immediate/first.x3dv');
+      AssertVectorEquals(Vector3(0, 0, 5), Viewport.Camera.Translation);
+
+      { Click on the box inside Anchor with url "second.x3dv#SecondViewpoint". }
+      Collision := Viewport.Items.WorldRay(Vector3(0, 0, 3), Vector3(0, 0, -1));
+      try
+        AssertTrue(Collision <> nil);
+        AssertTrue(Collision.First.Item = Scene);
+        AssertTrue(Collision.First.Triangle <> nil);
+        AssertTrue(Scene.PointingDevicePress(Collision.First, Collision.Distance));
+      finally FreeAndNil(Collision) end;
+
+      { Anchor loaded second.x3dv and bound SecondViewpoint,
+        not the first viewpoint in that file. }
+      AssertTrue(Scene.ViewpointStack.Top <> nil);
+      AssertEquals('SecondViewpoint', Scene.ViewpointStack.Top.X3DName);
+
+      AssertFalse(Viewport.Camera.Animation);
+      AssertVectorEquals(Vector3(0, 0, 20), Viewport.Camera.Translation);
+    finally FreeAndNil(Viewport) end;
   finally
     ApplicationProperties.OnWarning.Remove({$ifdef FPC}@{$endif}OnWarningRaiseException);
   end;
