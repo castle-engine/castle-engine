@@ -4499,17 +4499,27 @@ begin
       ScheduleHeadlightOnFromNavigationInfoInChangedAll := false;
       UpdateHeadlightOnFromNavigationInfo;
     end;
-
-    ForceTeleportTransitions := false;
-
-    if LogShapes then
-      WritelnLogMultiline('Shapes tree', Shapes.DebugInfo);
   finally
     BackgroundStack.EndChangesSchedule;
     FogStack.EndChangesSchedule;
     NavigationInfoStack.EndChangesSchedule;
     ViewpointStack.EndChangesSchedule;
   end;
+
+  { This has to be done after ViewpointStack.EndChangesSchedule.
+    Reason: ViewpointStack.EndChangesSchedule may cause events related
+    to bound viewpoint changes, which in turn change the camera
+    to show current viewpoint (by TCastleSceneCore.InternalUpdateCamera).
+    At that point, ForceTeleportTransitions must be true to just instantly
+    show the new viewpoint without any transition.
+
+    Our model viewer's "keep camera when reopening" also assumes that initial
+    viewpoint is set instantly (so it can be overridden by setting camera
+    right after loading), see https://github.com/castle-engine/castle-model-viewer/issues/150 . }
+  ForceTeleportTransitions := false;
+
+  if LogShapes then
+    WritelnLogMultiline('Shapes tree', Shapes.DebugInfo);
 
   finally Dec(InternalDirty) end;
 
