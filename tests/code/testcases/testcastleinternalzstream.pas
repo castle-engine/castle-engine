@@ -140,12 +140,9 @@ var
   Expected: Utf8String;
 begin
   Expected := FileToString('castle-data:/gzipped_x3d/sphere.x3dv');
-  { Expected contents of sphere.x3dv.gz have Unix line endings,
-    regardless of the current platform.
-    In contrast, the sphere.x3dv is text and has native line endings thanks
-    to our .gitattributes settings.
-    So force Expected to have Unix line endings. }
-  Expected := StringReplace(Expected, #13, '', [rfReplaceAll]);
+  { Note that sphere.x3dv must have line endings matching decompressed
+    sphere.x3dv.gz (Unix line endings), because our .gitattributes says
+    to treat .x3dv as binary. }
   AssertTrue(Copy(Expected, 1, 4) = '#X3D');
 
   // make sure we test something meaningful: input is really compressed
