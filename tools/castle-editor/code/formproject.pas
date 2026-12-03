@@ -279,6 +279,9 @@ type
     { Icons for ShellListView1, large (for "Icons" view).
       Same order as ShellIcons. }
     ShellIconsLarge: TImageList;
+    { Alt versions of ShellIcons, ShellIconsLarge for dark theme. }
+    ShellIconsDark: TImageList;
+    ShellIconsLargeDark: TImageList;
     MenuItemShellListView: TMenuItem;
     MenuItemShellListViewDetails: TMenuItem;
     MenuItemShellListViewIcons: TMenuItem;
@@ -1840,8 +1843,15 @@ procedure TProjectForm.FormCreate(Sender: TObject);
       '- Pascal files open in the code editor.' + NL +
       '- Other files open in OS default applications.';
     ShellListView1.PopupMenu := ShellListPopupMenu;
-    ShellListView1.SmallImages := ShellIcons;
-    ShellListView1.LargeImages := ShellIconsLarge;
+    if UseIconsAndColorsForDarkTheme then
+    begin
+      ShellListView1.SmallImages := ShellIconsDark;
+      ShellListView1.LargeImages := ShellIconsLargeDark;
+    end else
+    begin
+      ShellListView1.SmallImages := ShellIcons;
+      ShellListView1.LargeImages := ShellIconsLarge;
+    end;
     ShellListView1.OnFileAdded := @ShellListViewFileAdded;
     ShellListView1.DragMode := dmAutomatic;
 
