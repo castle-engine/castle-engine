@@ -874,5 +874,47 @@ object PreferencesForm: TPreferencesForm
       TabOrder = 1
       OnClick = ButtonOpenCgePathClick
     end
+    object LabelEditorTheme: TLabel
+      AnchorSideLeft.Control = ButtonOpenCgePath
+      AnchorSideTop.Control = ButtonOpenCgePath
+      AnchorSideTop.Side = asrBottom
+      Left = 8
+      Height = 23
+      Top = 211
+      Width = 105
+      BorderSpacing.Top = 27
+      Caption = 'Editor Theme'
+      ParentFont = False
+    end
+    object ComboBoxEditorTheme: TComboBox
+      AnchorSideLeft.Control = LabelEditorTheme
+      AnchorSideTop.Control = LabelEditorTheme
+      AnchorSideTop.Side = asrBottom
+      Left = 8
+      Height = 31
+      Top = 234
+      Width = 320
+      ItemHeight = 23
+      Items.Strings = (
+        'Follow System Setting'
+        'Light'
+        'Dark'
+      )
+      ParentFont = False
+      Style = csDropDownList
+      TabOrder = 2
+    end
+    object LabelEditorThemeHint: TLabel
+      AnchorSideLeft.Control = ComboBoxEditorTheme
+      AnchorSideTop.Control = ComboBoxEditorTheme
+      AnchorSideTop.Side = asrBottom
+      Left = 8
+      Height = 23
+      Top = 265
+      Width = 300
+      Caption = 'Restart the editor to apply the change.'
+      Font.Style = [fsItalic]
+      ParentFont = False
+    end
   end
 end

@@ -1,0 +1,4 @@
+Copied from https://github.com/zamtmn/metadarkstyle.git
+Commit 57b8544a4c3e59ccf7f9298d68f09e86c9085b6e (2026-11-09)
+by tools/castle-editor/components/metadarkstyle/update.sh .
+Do not modify files in this directory, rerun update.sh instead.
