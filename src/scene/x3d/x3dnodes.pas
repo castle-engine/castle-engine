@@ -235,6 +235,7 @@ type
   {$I x3dnodes_97_hanim.inc}
   {$I x3dnodes_castle.inc}
   {$I x3dnodes_instantreality.inc}
+  {$I x3dnodes_materialextensions.inc}
 
   {$I x3dnodes_x3dunknownnode.inc}
   {$I x3dnodes_x3dinterfacedeclaration.inc}
@@ -344,6 +345,7 @@ uses Math, StrUtils, URIParser, TypInfo,
 {$I x3dnodes_97_hanim.inc}
 {$I x3dnodes_castle.inc}
 {$I x3dnodes_instantreality.inc}
+{$I x3dnodes_materialextensions.inc}
 
 { Auto-generated nodes code }
 {$I auto_generated_node_helpers/x3dnodes_abstractvrml1camera_1.inc}
@@ -353,6 +355,7 @@ uses Math, StrUtils, URIParser, TypInfo,
 {$I auto_generated_node_helpers/x3dnodes_abstractvrml1transformation_1.inc}
 {$I auto_generated_node_helpers/x3dnodes_acousticproperties.inc}
 {$I auto_generated_node_helpers/x3dnodes_anchor.inc}
+{$I auto_generated_node_helpers/x3dnodes_anisotropymaterialextension.inc}
 {$I auto_generated_node_helpers/x3dnodes_appearance.inc}
 {$I auto_generated_node_helpers/x3dnodes_arc2d.inc}
 {$I auto_generated_node_helpers/x3dnodes_arcclose2d.inc}
@@ -370,6 +373,7 @@ uses Math, StrUtils, URIParser, TypInfo,
 {$I auto_generated_node_helpers/x3dnodes_cadlayer.inc}
 {$I auto_generated_node_helpers/x3dnodes_cadpart.inc}
 {$I auto_generated_node_helpers/x3dnodes_circle2d.inc}
+{$I auto_generated_node_helpers/x3dnodes_clearcoatmaterialextension.inc}
 {$I auto_generated_node_helpers/x3dnodes_clipplane.inc}
 {$I auto_generated_node_helpers/x3dnodes_color.inc}
 {$I auto_generated_node_helpers/x3dnodes_colorinterpolator.inc}
@@ -397,13 +401,16 @@ uses Math, StrUtils, URIParser, TypInfo,
 {$I auto_generated_node_helpers/x3dnodes_cylinder.inc}
 {$I auto_generated_node_helpers/x3dnodes_cylinder_1.inc}
 {$I auto_generated_node_helpers/x3dnodes_cylindersensor.inc}
+{$I auto_generated_node_helpers/x3dnodes_diffusetransmissionmaterialextension.inc}
 {$I auto_generated_node_helpers/x3dnodes_directionallight.inc}
 {$I auto_generated_node_helpers/x3dnodes_directionallight_1.inc}
 {$I auto_generated_node_helpers/x3dnodes_disk2d.inc}
+{$I auto_generated_node_helpers/x3dnodes_dispersionmaterialextension.inc}
 {$I auto_generated_node_helpers/x3dnodes_easeineaseout.inc}
 {$I auto_generated_node_helpers/x3dnodes_effect.inc}
 {$I auto_generated_node_helpers/x3dnodes_effectpart.inc}
 {$I auto_generated_node_helpers/x3dnodes_elevationgrid.inc}
+{$I auto_generated_node_helpers/x3dnodes_emissivestrengthmaterialextension.inc}
 {$I auto_generated_node_helpers/x3dnodes_environment.inc}
 {$I auto_generated_node_helpers/x3dnodes_environmentlight.inc}
 {$I auto_generated_node_helpers/x3dnodes_extrusion.inc}
@@ -420,6 +427,7 @@ uses Math, StrUtils, URIParser, TypInfo,
 {$I auto_generated_node_helpers/x3dnodes_hanimhumanoid.inc}
 {$I auto_generated_node_helpers/x3dnodes_hanimjoint.inc}
 {$I auto_generated_node_helpers/x3dnodes_hanimmotion.inc}
+{$I auto_generated_node_helpers/x3dnodes_hanimpose.inc}
 {$I auto_generated_node_helpers/x3dnodes_hanimsegment.inc}
 {$I auto_generated_node_helpers/x3dnodes_hanimsite.inc}
 {$I auto_generated_node_helpers/x3dnodes_imagebackground.inc}
@@ -441,6 +449,8 @@ uses Math, StrUtils, URIParser, TypInfo,
 {$I auto_generated_node_helpers/x3dnodes_inlineloadcontrol.inc}
 {$I auto_generated_node_helpers/x3dnodes_integersequencer.inc}
 {$I auto_generated_node_helpers/x3dnodes_integertrigger.inc}
+{$I auto_generated_node_helpers/x3dnodes_iormaterialextension.inc}
+{$I auto_generated_node_helpers/x3dnodes_iridescencematerialextension.inc}
 {$I auto_generated_node_helpers/x3dnodes_kambiappearance.inc}
 {$I auto_generated_node_helpers/x3dnodes_kambiinline.inc}
 {$I auto_generated_node_helpers/x3dnodes_kambinavigationinfo.inc}
@@ -508,10 +518,12 @@ uses Math, StrUtils, URIParser, TypInfo,
 {$I auto_generated_node_helpers/x3dnodes_quadset.inc}
 {$I auto_generated_node_helpers/x3dnodes_rectangle2d.inc}
 {$I auto_generated_node_helpers/x3dnodes_renderedtexture.inc}
+{$I auto_generated_node_helpers/x3dnodes_retroreflectionmaterialextension.inc}
 {$I auto_generated_node_helpers/x3dnodes_rotation_1.inc}
 {$I auto_generated_node_helpers/x3dnodes_rotationxyz_1.inc}
 {$I auto_generated_node_helpers/x3dnodes_scalarinterpolator.inc}
 {$I auto_generated_node_helpers/x3dnodes_scale_1.inc}
+{$I auto_generated_node_helpers/x3dnodes_scattermaterialextension.inc}
 {$I auto_generated_node_helpers/x3dnodes_screeneffect.inc}
 {$I auto_generated_node_helpers/x3dnodes_script.inc}
 {$I auto_generated_node_helpers/x3dnodes_separator_1.inc}
@@ -519,8 +531,10 @@ uses Math, StrUtils, URIParser, TypInfo,
 {$I auto_generated_node_helpers/x3dnodes_shaderprogram.inc}
 {$I auto_generated_node_helpers/x3dnodes_shadertexture.inc}
 {$I auto_generated_node_helpers/x3dnodes_shape.inc}
+{$I auto_generated_node_helpers/x3dnodes_sheenmaterialextension.inc}
 {$I auto_generated_node_helpers/x3dnodes_skin.inc}
 {$I auto_generated_node_helpers/x3dnodes_sound.inc}
+{$I auto_generated_node_helpers/x3dnodes_specularmaterialextension.inc}
 {$I auto_generated_node_helpers/x3dnodes_sphere.inc}
 {$I auto_generated_node_helpers/x3dnodes_sphere_1.inc}
 {$I auto_generated_node_helpers/x3dnodes_spheresensor.inc}
@@ -559,6 +573,7 @@ uses Math, StrUtils, URIParser, TypInfo,
 {$I auto_generated_node_helpers/x3dnodes_transformsensor.inc}
 {$I auto_generated_node_helpers/x3dnodes_transformseparator_1.inc}
 {$I auto_generated_node_helpers/x3dnodes_translation_1.inc}
+{$I auto_generated_node_helpers/x3dnodes_transmissionmaterialextension.inc}
 {$I auto_generated_node_helpers/x3dnodes_trianglefanset.inc}
 {$I auto_generated_node_helpers/x3dnodes_triangleset.inc}
 {$I auto_generated_node_helpers/x3dnodes_triangleset2d.inc}
@@ -569,6 +584,7 @@ uses Math, StrUtils, URIParser, TypInfo,
 {$I auto_generated_node_helpers/x3dnodes_vectorinterpolator.inc}
 {$I auto_generated_node_helpers/x3dnodes_viewpointmirror.inc}
 {$I auto_generated_node_helpers/x3dnodes_visibilitysensor.inc}
+{$I auto_generated_node_helpers/x3dnodes_volumematerialextension.inc}
 {$I auto_generated_node_helpers/x3dnodes_worldinfo.inc}
 {$I auto_generated_node_helpers/x3dnodes_wwwanchor_1.inc}
 {$I auto_generated_node_helpers/x3dnodes_wwwinline_1.inc}
@@ -594,6 +610,7 @@ uses Math, StrUtils, URIParser, TypInfo,
 {$I auto_generated_node_helpers/x3dnodes_x3dinterpolatornode.inc}
 {$I auto_generated_node_helpers/x3dnodes_x3dkeydevicesensornode.inc}
 {$I auto_generated_node_helpers/x3dnodes_x3dlightnode.inc}
+{$I auto_generated_node_helpers/x3dnodes_x3dmaterialextensionnode.inc}
 {$I auto_generated_node_helpers/x3dnodes_x3dmaterialnode.inc}
 {$I auto_generated_node_helpers/x3dnodes_x3dmetadatanode.inc}
 {$I auto_generated_node_helpers/x3dnodes_x3dnetworksensornode.inc}
@@ -730,6 +747,7 @@ initialization
   RegisterVRML97HAnimNodes;
   RegisterCastleEngineNodes;
   RegisterInstantRealityNodes;
+  RegisterMaterialExtensionsNodes;
 
   { X3D components registration : }
 

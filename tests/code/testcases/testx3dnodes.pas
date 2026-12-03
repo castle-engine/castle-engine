@@ -725,6 +725,7 @@ const
     just perfect. }
   ContainerFieldStr =
     'Anchor=children' + NL +
+    'AnisotropyMaterialExtension=extensions' + NL +
     { There's a bug about this in X3D spec, see Appearance node implementation comments. }
     'Appearance=appearance' + NL +
     'Arc2D=geometry' + NL +
@@ -745,6 +746,7 @@ const
     'CADLayer=children' + NL +
     'CADPart=children' + NL +
     'Circle2D=geometry' + NL +
+    'ClearcoatMaterialExtension=extensions' + NL +
     { There's a bug about this in X3D spec, see ClipPlane node implementation comments. }
     'ClipPlane=children' + NL +
     'CollidableOffset=children' + NL +
@@ -772,13 +774,16 @@ const
     'CoordinateInterpolator2D=children' + NL +
     'Cylinder=geometry' + NL +
     'CylinderSensor=children' + NL +
+    'DiffuseTransmissionMaterialExtension=extensions' + NL +
     'DirectionalLight=children' + NL +
     'DISEntityManager=children' + NL +
     'DISEntityTypeMapping=children' + NL +
     'Disk2D=geometry' + NL +
+    'DispersionMaterialExtension=extensions' + NL +
     'DoubleAxisHingeJoint=joints' + NL +
     'EaseInEaseOut=children' + NL +
     'ElevationGrid=geometry' + NL +
+    'EmissiveStrengthMaterialExtension=extensions' + NL +
     'EspduTransform=children' + NL +
     'ExplosionEmitter=emitter' + NL +
     'Extrusion=geometry' + NL +
@@ -803,6 +808,7 @@ const
     'HAnimDisplacer=displacers' + NL +
     'HAnimHumanoid=children' + NL +
     'HAnimJoint=children' + NL +
+    'HAnimPose=children' + NL +
     'HAnimSegment=children' + NL +
     'HAnimSite=children' + NL +
     'ImageCubeMapTexture=texture' + NL +
@@ -817,6 +823,8 @@ const
     'Inline=children' + NL +
     'IntegerSequencer=children' + NL +
     'IntegerTrigger=children' + NL +
+    'IORMaterialExtension=extensions' + NL +
+    'IridescenceMaterialExtension=extensions' + NL +
     'KeySensor=children' + NL +
     'Layer=layers' + NL +
     'LayerSet=children' + NL +
@@ -889,20 +897,24 @@ const
     'QuadSet=geometry' + NL +
     'ReceiverPdu=children' + NL +
     'Rectangle2D=geometry' + NL +
+    'RetroreflectionMaterialExtension=extensions' + NL +
     'RigidBody=bodies' + NL +
     'RigidBodyCollection=children' + NL +
     'ScalarChaser=children' + NL +
     'ScalarInterpolator=children' + NL +
+    'ScatterMaterialExtension=extensions' + NL +
     'ScreenFontStyle=fontStyle' + NL +
     'ScreenGroup=children' + NL +
     'Script=children' + NL +
     'ShaderPart=parts' + NL +
     'ShaderProgram=programs' + NL +
     'Shape=children' + NL +
+    'SheenMaterialExtension=extensions' + NL +
     'SignalPdu=children' + NL +
     'SingleAxisHingeJoint=joints' + NL +
     'SliderJoint=joints' + NL +
     'Sound=children' + NL +
+    'SpecularMaterialExtension=extensions' + NL +
     'Sphere=geometry' + NL +
     'SphereSensor=children' + NL +
     'SplinePositionInterpolator=children' + NL +
@@ -932,6 +944,7 @@ const
     'TouchSensor=children' + NL +
     'Transform=children' + NL +
     'TransformSensor=children' + NL +
+    'TransmissionMaterialExtension=extensions' + NL +
     'TransmitterPdu=children' + NL +
     'TriangleFanSet=geometry' + NL +
     'TriangleSet=geometry' + NL +
@@ -944,6 +957,7 @@ const
     'Viewport=children' + NL +
     'VisibilitySensor=children' + NL +
     'VolumeEmitter=emitter' + NL +
+    'VolumeMaterialExtension=extensions' + NL +
     'VolumePickSensor=children' + NL +
     'WindPhysicsModel=physics' + NL +
     'WorldInfo=children';

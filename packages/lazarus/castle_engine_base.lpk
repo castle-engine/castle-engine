@@ -60,7 +60,7 @@ This is the same license as used by Lazarus LCL and FPC RTL.
 See https://castle-engine.io/license for details.
 "/>
     <Version Major="6" Minor="93" Release="1"/>
-    <Files Count="1222">
+    <Files Count="1238">
       <Item1>
         <Filename Value="../../src/audio/castleinternalabstractsoundbackend.pas"/>
         <UnitName Value="CastleInternalAbstractSoundBackend"/>
@@ -4979,6 +4979,70 @@ See https://castle-engine.io/license for details.
         <Filename Value="../../src/scene/x3d/auto_generated_node_helpers/x3dnodes_coordinateinterpolator1d.inc"/>
         <Type Value="Include"/>
       </Item1219>
+      <Item1223>
+        <Filename Value="../../src/scene/x3d/x3dnodes_materialextensions.inc"/>
+        <Type Value="Include"/>
+      </Item1223>
+      <Item1224>
+        <Filename Value="../../src/scene/x3d/auto_generated_node_helpers/x3dnodes_hanimpose.inc"/>
+        <Type Value="Include"/>
+      </Item1224>
+      <Item1225>
+        <Filename Value="../../src/scene/x3d/auto_generated_node_helpers/x3dnodes_x3dmaterialextensionnode.inc"/>
+        <Type Value="Include"/>
+      </Item1225>
+      <Item1226>
+        <Filename Value="../../src/scene/x3d/auto_generated_node_helpers/x3dnodes_anisotropymaterialextension.inc"/>
+        <Type Value="Include"/>
+      </Item1226>
+      <Item1227>
+        <Filename Value="../../src/scene/x3d/auto_generated_node_helpers/x3dnodes_clearcoatmaterialextension.inc"/>
+        <Type Value="Include"/>
+      </Item1227>
+      <Item1228>
+        <Filename Value="../../src/scene/x3d/auto_generated_node_helpers/x3dnodes_diffusetransmissionmaterialextension.inc"/>
+        <Type Value="Include"/>
+      </Item1228>
+      <Item1229>
+        <Filename Value="../../src/scene/x3d/auto_generated_node_helpers/x3dnodes_dispersionmaterialextension.inc"/>
+        <Type Value="Include"/>
+      </Item1229>
+      <Item1230>
+        <Filename Value="../../src/scene/x3d/auto_generated_node_helpers/x3dnodes_emissivestrengthmaterialextension.inc"/>
+        <Type Value="Include"/>
+      </Item1230>
+      <Item1231>
+        <Filename Value="../../src/scene/x3d/auto_generated_node_helpers/x3dnodes_iormaterialextension.inc"/>
+        <Type Value="Include"/>
+      </Item1231>
+      <Item1232>
+        <Filename Value="../../src/scene/x3d/auto_generated_node_helpers/x3dnodes_iridescencematerialextension.inc"/>
+        <Type Value="Include"/>
+      </Item1232>
+      <Item1233>
+        <Filename Value="../../src/scene/x3d/auto_generated_node_helpers/x3dnodes_retroreflectionmaterialextension.inc"/>
+        <Type Value="Include"/>
+      </Item1233>
+      <Item1234>
+        <Filename Value="../../src/scene/x3d/auto_generated_node_helpers/x3dnodes_scattermaterialextension.inc"/>
+        <Type Value="Include"/>
+      </Item1234>
+      <Item1235>
+        <Filename Value="../../src/scene/x3d/auto_generated_node_helpers/x3dnodes_sheenmaterialextension.inc"/>
+        <Type Value="Include"/>
+      </Item1235>
+      <Item1236>
+        <Filename Value="../../src/scene/x3d/auto_generated_node_helpers/x3dnodes_specularmaterialextension.inc"/>
+        <Type Value="Include"/>
+      </Item1236>
+      <Item1237>
+        <Filename Value="../../src/scene/x3d/auto_generated_node_helpers/x3dnodes_transmissionmaterialextension.inc"/>
+        <Type Value="Include"/>
+      </Item1237>
+      <Item1238>
+        <Filename Value="../../src/scene/x3d/auto_generated_node_helpers/x3dnodes_volumematerialextension.inc"/>
+        <Type Value="Include"/>
+      </Item1238>
     </Files>
     <CompatibilityMode Value="True"/>
     <RequiredPkgs Count="1">
