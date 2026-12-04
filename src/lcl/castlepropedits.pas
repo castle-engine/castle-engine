@@ -54,7 +54,8 @@ uses // FPC and LCL units
   CastleInternalRegionDialog,
   CastleSoundEngine, CastleFonts,
   CastleScriptParser, CastleInternalLclDesign, CastleTerrain, CastleLog,
-  CastleEditorAccess, CastleRenderOptions, CastleThirdPersonNavigation;
+  CastleEditorAccess, CastleRenderOptions, CastleThirdPersonNavigation,
+  CastleLivingBehaviors;
 
 { Wrap given floating-point expression in CastleScript in "deg(...)".
   If it's already wrapped, leave it as-is.}
@@ -253,6 +254,22 @@ begin
     TThirdPersonAnimationPropertyEditor);
   RegisterPropertyEditor(TypeInfo(String), TCastleThirdPersonNavigation, 'AnimationFall',
     TThirdPersonAnimationPropertyEditor);
+
+  { animations on TCastleMoveAttack }
+  RegisterPropertyEditor(TypeInfo(String), TCastleMoveAttack, 'AnimationIdle',
+    TCastleMoveAttackAnimationPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(String), TCastleMoveAttack, 'AnimationMove',
+    TCastleMoveAttackAnimationPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(String), TCastleMoveAttack, 'AnimationAttack',
+    TCastleMoveAttackAnimationPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(String), TCastleMoveAttack, 'AnimationFireMissile',
+    TCastleMoveAttackAnimationPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(String), TCastleMoveAttack, 'AnimationDie',
+    TCastleMoveAttackAnimationPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(String), TCastleMoveAttack, 'AnimationDieBack',
+    TCastleMoveAttackAnimationPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(String), TCastleMoveAttack, 'AnimationHurt',
+    TCastleMoveAttackAnimationPropertyEditor);
 
   // various RegisterComponentEditor
   RegisterComponentEditor(TCastleTransform, TCastleTransformComponentEditor);

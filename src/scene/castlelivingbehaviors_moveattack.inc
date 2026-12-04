@@ -1629,12 +1629,21 @@ end;
 function TCastleMoveAttack.PropertySections(
   const PropertyName: String): TPropertySections;
 begin
-  //case PropertyName of
-    // '...': // TODO expose new props
-    //   Result := [psBasic];
-    // else
-      Result := inherited PropertySections(PropertyName);
-  //end;
+  if ArrayContainsString(PropertyName, [
+       'Enemy', 'SoundAttackHit', 'SoundAttackStart',
+       'AnimationIdle', 'AnimationMove', 'AnimationAttack', 'AnimationFireMissile',
+       'AnimationDie', 'AnimationDieBack', 'AnimationHurt',
+       'AttackMinDelay', 'AttackMaxDistance', 'AttackTime', 'AttackMaxAngle',
+       'AttackDamage',
+       'FireMissileTime', 'FireMissileMinDelay', 'FireMissileMaxDistance',
+       'FireMissileMaxAngle', 'FireMissileHeight',
+       'MoveSpeed', 'RunAwayLife', 'RunAwayDistance', 'PreferredDistance',
+       'RandomMoveDistance', 'MaxHeightAcceptableToFall',
+       'VisibilityAngle', 'SmellDistance', 'RemoveDead'
+     ]) then
+    Result := [psBasic]
+  else
+    Result := inherited PropertySections(PropertyName);
 end;
 
 function TCastleMoveAttack.AnimationIdleStored: Boolean;
