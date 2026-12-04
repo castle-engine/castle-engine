@@ -160,6 +160,7 @@ type
     { We need Parent to be TCastleScene, to control animations on it. }
     function ParentValid: Boolean;
   protected
+    procedure Loaded; override;
     procedure SetState(const Value: TState); virtual;
     procedure ParentAfterAttach; override;
     function CanAttachToParent(const NewParent: TCastleTransform;
@@ -674,11 +675,27 @@ begin
   end;
 end;
 
+procedure TCastleMoveAttack.Loaded;
+begin
+  inherited;
+  UpdateAnimation;
+end;
+
 procedure TCastleMoveAttack.UpdateAnimation;
 var
   Loop: Boolean;
   AnimationName: String;
 begin
+  if IsLoading then
+    { Delay this to Loaded.
+
+      This avoids unnecessary warnings about "animation not found" during
+      deserializing, when some animation names are still at their default
+      (e.g. AnimationIdle is still DefaultAnimationIdle, even though
+      it was customized in design) but other animation names
+      are being set (and cause UpdateAnimation). }
+    Exit;
+
   case FState of
     stateIdle       : AnimationName := AnimationIdle;
     stateMove       : AnimationName := AnimationMove;
@@ -695,16 +712,21 @@ begin
   if FCurrentAnimation <> AnimationName then
   begin
     FCurrentAnimation := AnimationName;
-    // TODO: just abort for now if csLoading in Parent.ComponentStyle, hoping we'll call UpdateAnimation later.
+    // TODO: abort for now if csLoading in Parent.ComponentStyle,
+    // hoping we'll call UpdateAnimation later.
     // We should do it later, once parent is loaded.
-    if (not (csLoading in Parent.ComponentState)) and
-       (not (Parent as TCastleScene).PlayAnimation(FCurrentAnimation, Loop)) then
-      WritelnWarning('Cannot find animation "%s" on %s', [FCurrentAnimation, Name]);
+    if ParentValid and (not (csLoading in Parent.ComponentState)) then
+    begin
+      if not ((Parent as TCastleScene).PlayAnimation(FCurrentAnimation, Loop)) then
+        WritelnWarning('Cannot find animation "%s" on %s', [FCurrentAnimation, Name]);
+    end;
   end;
 end;
 
 function TCastleMoveAttack.Living: TCastleLiving;
 begin
+  if not ParentValid then
+    Exit(nil);
   Result := Parent.FindBehavior(TCastleLiving) as TCastleLiving;
 end;
 
@@ -1657,7 +1679,7 @@ end;
 
 function TCastleMoveAttack.ParentValid: Boolean;
 begin
-  Result := Parent is TCastleScene;
+  Result := Parent is TCastleScene; // also checks Parent <> nil
 end;
 
 procedure TCastleMoveAttack.SetAnimationIdle(const Value: String);
@@ -1666,7 +1688,7 @@ begin
   begin
     FAnimationIdle := Value;
     { Update animation shown in editor, e.g. to display new animation when we change AnimationIdle. }
-    if CastleDesignMode and ParentValid then
+    if CastleDesignMode then
       UpdateAnimation;
   end;
 end;
@@ -1676,7 +1698,7 @@ begin
   if FAnimationMove <> Value then
   begin
     FAnimationMove := Value;
-    if CastleDesignMode and ParentValid then
+    if CastleDesignMode then
       UpdateAnimation;
   end;
 end;
@@ -1686,7 +1708,7 @@ begin
   if FAnimationAttack <> Value then
   begin
     FAnimationAttack := Value;
-    if CastleDesignMode and ParentValid then
+    if CastleDesignMode then
       UpdateAnimation;
   end;
 end;
@@ -1696,7 +1718,7 @@ begin
   if FAnimationFireMissile <> Value then
   begin
     FAnimationFireMissile := Value;
-    if CastleDesignMode and ParentValid then
+    if CastleDesignMode then
       UpdateAnimation;
   end;
 end;
@@ -1706,7 +1728,7 @@ begin
   if FAnimationDie <> Value then
   begin
     FAnimationDie := Value;
-    if CastleDesignMode and ParentValid then
+    if CastleDesignMode then
       UpdateAnimation;
   end;
 end;
@@ -1716,7 +1738,7 @@ begin
   if FAnimationDieBack <> Value then
   begin
     FAnimationDieBack := Value;
-    if CastleDesignMode and ParentValid then
+    if CastleDesignMode then
       UpdateAnimation;
   end;
 end;
@@ -1726,7 +1748,7 @@ begin
   if FAnimationHurt <> Value then
   begin
     FAnimationHurt := Value;
-    if CastleDesignMode and ParentValid then
+    if CastleDesignMode then
       UpdateAnimation;
   end;
 end;
