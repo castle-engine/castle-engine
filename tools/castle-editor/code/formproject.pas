@@ -273,7 +273,19 @@ type
     MenuItemShellTreeSeparator13123: TMenuItem;
     MenuItemShellTreeRefresh: TMenuItem;
     PanelWarnings: TPanel;
+    { Icons for ShellListView1, small (for "Details" and "List" views).
+      Order must match TShellFileKind (see ShellFileKindIcon). }
     ShellIcons: TImageList;
+    { Icons for ShellListView1, large (for "Icons" view).
+      Same order as ShellIcons. }
+    ShellIconsLarge: TImageList;
+    { Alt versions of ShellIcons, ShellIconsLarge for dark theme. }
+    ShellIconsDark: TImageList;
+    ShellIconsLargeDark: TImageList;
+    MenuItemShellListView: TMenuItem;
+    MenuItemShellListViewDetails: TMenuItem;
+    MenuItemShellListViewIcons: TMenuItem;
+    MenuItemShellListViewList: TMenuItem;
     ListWarnings: TListBox;
     MenuItemRename: TMenuItem;
     MenuItemRedo: TMenuItem;
@@ -505,8 +517,25 @@ type
     procedure MenuItemSwitchProjectClick(Sender: TObject);
     procedure ProcessUpdateTimerTimer(Sender: TObject);
     procedure ShellListPopupMenuPopup(Sender: TObject);
+    procedure MenuItemShellListViewStyleClick(Sender: TObject);
   private
     type
+      { Kind of file, as shown in ShellListView1 (determines icon)
+        and as used to decide how to open it (in ShellListViewDoubleClick).
+        Adding new types to be handled in ShellListViewDoubleClick
+        also extending different types in FrameViewFile, warrant extending
+        this list to indicate to use "editor treats this file type
+        differently than others". }
+      TShellFileKind = (
+        sfkOther,
+        sfkImage,
+        sfkSpriteSheet,
+        sfkScene,
+        sfkDesign,
+        sfkPascal,
+        sfkLazarusProject,
+        sfkSound
+      );
       // Argument for RefreshFiles
       TRefreshFiles = (
         // only files (not directories) within current directory changed
@@ -585,6 +614,10 @@ type
     procedure ShellListViewDoubleClick(Sender: TObject);
     procedure ShellListViewSelectItem(Sender: TObject; Item: TListItem;
       Selected: Boolean);
+    { Determine kind of the file (not a directory), based on file name. }
+    function ShellFileKind(const FileName: String): TShellFileKind;
+    { Set icon of newly added file in ShellListView1. }
+    procedure ShellListViewFileAdded(Sender: TObject; Item: TListItem);
     procedure ShowNewUnitForm(const AUnitType: TNewUnitType;
       const UnitOutputDirFromFileBrowser: Boolean);
     function ShowStatistics: Boolean;
@@ -1792,11 +1825,11 @@ procedure TProjectForm.FormCreate(Sender: TObject);
     ShellListView1.Parent := TabFiles;
     ShellListView1.Align := alClient;
     ShellListView1.ReadOnly := True;
-    ShellListView1.SortColumn := 0;
     ShellListView1.TabOrder := 1;
     ShellListView1.ObjectTypes := [otNonFolders, otFolders];
-    { Without this, files are in undefined order
-      (it seems SortColumn=0 above doesn't work). }
+    { Note: TCastleShellListView sorts by itself (by default by name,
+      folders first; user can click on column headers to change sorting).
+      This only determines the initial order when reading files from disk. }
     ShellListView1.FileSortType := fstFoldersFirst;
     ShellListView1.ExcludeMask := ExcludeMask;
     ShellListView1.OnDblClick := @ShellListViewDoubleClick;
@@ -1810,7 +1843,16 @@ procedure TProjectForm.FormCreate(Sender: TObject);
       '- Pascal files open in the code editor.' + NL +
       '- Other files open in OS default applications.';
     ShellListView1.PopupMenu := ShellListPopupMenu;
-    ShellListView1.SmallImages := ShellIcons;
+    if UseIconsAndColorsForDarkTheme then
+    begin
+      ShellListView1.SmallImages := ShellIconsDark;
+      ShellListView1.LargeImages := ShellIconsLargeDark;
+    end else
+    begin
+      ShellListView1.SmallImages := ShellIcons;
+      ShellListView1.LargeImages := ShellIconsLarge;
+    end;
+    ShellListView1.OnFileAdded := @ShellListViewFileAdded;
     ShellListView1.DragMode := dmAutomatic;
 
     ShellTreeView1.ShellListView := ShellListView1;
@@ -2918,6 +2960,91 @@ begin
   ActionCopyUrl.Enabled := ShellListView1.Selected <> nil;
 end;
 
+procedure TProjectForm.MenuItemShellListViewStyleClick(Sender: TObject);
+var
+  SavedSelectedFileNameInRoot: String;
+begin
+  SavedSelectedFileNameInRoot := ShellListView1.SelectedFileNameInRoot;
+
+  if Sender = MenuItemShellListViewIcons then
+    ShellListView1.ViewStyle := vsIcon
+  else
+  if Sender = MenuItemShellListViewList then
+    ShellListView1.ViewStyle := vsList
+  else
+    ShellListView1.ViewStyle := vsReport;
+  (Sender as TMenuItem).Checked := true;
+
+  // keep the selected item visible after changing the layout
+  Inc(ShellListViewUpdating);
+  try
+    ShellListView1.SelectedFileNameInRoot := SavedSelectedFileNameInRoot;
+    if ShellListView1.Selected <> nil then
+      ShellListView1.Selected.MakeVisible(false);
+  finally
+    Dec(ShellListViewUpdating);
+  end;
+end;
+
+function TProjectForm.ShellFileKind(const FileName: String): TShellFileKind;
+var
+  Url, Ext: String;
+begin
+  Url := FilenameToUriSafe(FileName);
+  Ext := ExtractFileExt(FileName);
+
+  { Check for images first because TCastleScene can now load images. }
+  if LoadImage_FileFilters.Matches(Url) then
+    Result := sfkImage
+  else
+  { Check for Castle Sprite Sheets before scenes,
+    because TCastleScene can also load sprite sheets. }
+  if UriMimeType(Url) = 'application/x-castle-sprite-sheet' then
+    Result := sfkSpriteSheet
+  else
+  if TFileFilterList.Matches(LoadScene_FileFilters, Url) then
+    Result := sfkScene
+  else
+  if AnsiSameText(Ext, '.castle-user-interface') or
+     AnsiSameText(Ext, '.castle-transform') or
+     AnsiSameText(Ext, '.castle-component') then
+    Result := sfkDesign
+  else
+  if AnsiSameText(Ext, '.pas') or
+     AnsiSameText(Ext, '.inc') or
+     AnsiSameText(Ext, '.pp') or
+     AnsiSameText(Ext, '.lpr') or
+     AnsiSameText(Ext, '.dpr') then
+    Result := sfkPascal
+  else
+  if AnsiSameText(Ext, '.lpi') then
+    Result := sfkLazarusProject
+  else
+  if TFileFilterList.Matches(LoadSound_FileFilters, Url) then
+    Result := sfkSound
+  else
+    Result := sfkOther;
+end;
+
+procedure TProjectForm.ShellListViewFileAdded(Sender: TObject; Item: TListItem);
+const
+  { Index in ShellIcons, ShellIconsLarge for each TShellFileKind.
+    Index 0 is a directory (set by TCastleShellListView). }
+  ShellFileKindIcon: array [TShellFileKind] of Integer = (
+    1, // sfkOther
+    2, // sfkImage
+    3, // sfkSpriteSheet
+    4, // sfkScene
+    5, // sfkDesign
+    6, // sfkPascal
+    6, // sfkLazarusProject
+    7  // sfkSound
+  );
+begin
+  if Item.Data = ShellListItemFile then
+    Item.ImageIndex := ShellFileKindIcon[ShellFileKind(ShellListView1.GetPathFromItem(Item))];
+end;
+
 procedure TProjectForm.FreeProcess;
 begin
   FreeAndNil(RunningProcess);
@@ -3289,7 +3416,7 @@ procedure TProjectForm.ShellListViewDoubleClick(Sender: TObject);
   end;
 
 var
-  SelectedFileName, Ext, SelectedURL: String;
+  SelectedFileName, SelectedURL: String;
 begin
   { Forcefully stop dragging.
 
@@ -3330,58 +3457,31 @@ begin
     end;
 
     SelectedURL := FilenameToUriSafe(SelectedFileName);
-    Ext := ExtractFileExt(SelectedFileName);
 
-    { Check for images first because TCastleScene can now load images. }
-    if LoadImage_FileFilters.Matches(SelectedURL) then
-    begin
-      OpenWithCastleTool('castle-image-viewer', SelectedURL, [SelectedURL]);
-      Exit;
+    case ShellFileKind(SelectedFileName) of
+      sfkImage:
+        OpenWithCastleTool('castle-image-viewer', SelectedURL, [SelectedURL]);
+      sfkSpriteSheet:
+        begin
+          { Open Castle Sprite Sheets in sprite editor }
+          if SpriteSheetEditorForm = nil then
+            SpriteSheetEditorForm := TSpriteSheetEditorForm.Create(Application);
+          SpriteSheetEditorForm.Show;
+          SpriteSheetEditorForm.OpenSpriteSheet(SelectedURL, true);
+        end;
+      sfkScene:
+        OpenWithCastleTool('castle-model-viewer', SelectedURL,
+          ['--project', ProjectPathUrl, SelectedURL]);
+      sfkDesign:
+        ProposeOpenDesign(SelectedURL);
+      sfkPascal:
+        OpenPascal(SelectedFileName);
+      sfkLazarusProject:
+        OpenLazarusProject(SelectedFileName);
+      else // sfkSound, sfkOther
+        if not OpenDocument(SelectedFileName) then
+          ErrorBox(Format('Opening "%s" failed.', [SelectedFileName]));
     end;
-
-    { Check for Castle Sprite Sheets, to open them in sprite editor }
-    if (UriMimeType(SelectedURL) = 'application/x-castle-sprite-sheet') then
-    begin
-      if SpriteSheetEditorForm = nil then
-        SpriteSheetEditorForm := TSpriteSheetEditorForm.Create(Application);
-      SpriteSheetEditorForm.Show;
-      SpriteSheetEditorForm.OpenSpriteSheet(SelectedURL, true);
-      Exit;
-    end;
-
-    if TFileFilterList.Matches(LoadScene_FileFilters, SelectedURL) then
-    begin
-      OpenWithCastleTool('castle-model-viewer', SelectedURL,
-        ['--project', ProjectPathUrl, SelectedURL]);
-      Exit;
-    end;
-
-    if AnsiSameText(Ext, '.castle-user-interface') or
-       AnsiSameText(Ext, '.castle-transform') or
-       AnsiSameText(Ext, '.castle-component') then
-    begin
-      ProposeOpenDesign(SelectedURL);
-      Exit;
-    end;
-
-    if AnsiSameText(Ext, '.pas') or
-       AnsiSameText(Ext, '.inc') or
-       AnsiSameText(Ext, '.pp') or
-       AnsiSameText(Ext, '.lpr') or
-       AnsiSameText(Ext, '.dpr') then
-    begin
-      OpenPascal(SelectedFileName);
-      Exit;
-    end;
-
-    if AnsiSameText(Ext, '.lpi') then
-    begin
-      OpenLazarusProject(SelectedFileName);
-      Exit;
-    end;
-
-    if not OpenDocument(SelectedFileName) then
-      ErrorBox(Format('Opening "%s" failed.', [SelectedFileName]));
   end;
 end;
 
@@ -3422,6 +3522,8 @@ procedure TProjectForm.BuildToolCall(const Commands: array of String;
   begin
     if Compiler <> DefaultCompiler then
       Params.Add('--compiler=' + CompilerToString(Compiler));
+    if MSBuildDontPassEnginePaths then
+      Params.Add('--msbuild-dont-pass-engine-paths');
   end;
 
   procedure AddPackageFormatParameters(const Params: TStrings; const Format: TPackageFormat);
@@ -3496,7 +3598,10 @@ begin
       AddModeParameters(QueueItem.Parameters);
     // add --compiler parameter
     if (Command = 'compile') or
-       (Command = 'package') then
+       (Command = 'package') or
+       (Command = 'install') or
+       (Command = 'uninstall') or
+       (Command = 'run') then
       AddCompilerParameters(QueueItem.Parameters);
     // add --target, --os, --cpu parameters
     if (Command = 'compile') or

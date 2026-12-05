@@ -1,0 +1,31 @@
+#X3D V4.0 utf8
+PROFILE Interchange
+
+# Test TimeSensor events cycleCount, cycleComplete, cycleCompleteTime
+# (and their order relative to cycleTime, isActive).
+# Used by TTestSceneCore.TestTimeSensorCycleEvents,
+# which sets time origin to 10 (by ResetTime(10)).
+# (Note: we don't use time origin 0, as then LateLoopSensor would need
+# negative startTime, which would be < default stopTime = 0,
+# and so it would be considered stopped.)
+# See also demo-models/x3d/time_sensor_cycle_events.x3dv for a visual demo.
+
+DEF LoopSensor TimeSensor {
+  cycleInterval 2
+  loop TRUE
+  startTime 10
+}
+
+DEF OnceSensor TimeSensor {
+  cycleInterval 3
+  loop FALSE
+  startTime 10
+}
+
+# Looping sensor activated when startTime is already in the past
+# and some cycles (before activation) already passed.
+DEF LateLoopSensor TimeSensor {
+  cycleInterval 2
+  loop TRUE
+  startTime 4.5
+}

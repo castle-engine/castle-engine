@@ -142,6 +142,26 @@ HAnimMotion : X3DChildNode {
     range: [0,Inf)
 }
 
+HAnimPose : X3DChildNode {
+  SFString [in,out] name               ""
+  MFNode   [in,out] children           []
+    range: HAnimJoint
+  SFString [in,out] description        ""
+    change: chNone
+  SFBool   [in,out] enabled            TRUE
+  SFInt32  [in,out] loa                -1
+    range: [-1,5]
+  SFTime   [in,out] transitionDuration 0
+    range: [0,Inf)
+  SFBool   [in]     commencePose
+  SFBool   [in]     resetAllJoints
+  SFFloat  [in]     set_fraction
+    range: [0,1]
+  SFTime   [in]     set_startTime
+    range: [0,Inf)
+  SFBool   [out]    isActive
+}
+
 HAnimSegment : X3DGroupingNode {
   SFVec3f  [in,out] centerOfMass     0 0 0
     range: (-Inf,Inf)

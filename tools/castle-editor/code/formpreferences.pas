@@ -27,7 +27,12 @@ type
     ButtonOpenCgePath: TButton;
     ButtonRegisterLazarusPackages: TButton;
     ButtonPanel1: TButtonPanel;
+    CheckBoxMSBuildDontPassEnginePaths: TCheckBox;
     CheckBoxMuteOnRun: TCheckBox;
+    { Items order must match TEditorTheme. }
+    ComboBoxEditorTheme: TComboBox;
+    LabelEditorTheme: TLabel;
+    LabelEditorThemeHint: TLabel;
     DirectoryEditAndroidHome: TDirectoryEdit;
     DirectoryEditJavaHome: TDirectoryEdit;
     DirectoryEditFpc: TDirectoryEdit;
@@ -49,6 +54,8 @@ type
     LabelCodeEditorLazarus: TLabel;
     LabelCodeEditorDelphi: TLabel;
     LabelCompilerFpc: TLabel;
+    LabelDontPassEnginePathsDocsWww: TLabel;
+    LabelDontPassEnginePathsHint: TLabel;
     LabelCodeEditorVSCode: TLabel;
     LabelCgePath: TLabel;
     LabelCgePathAutoDetected: TLabel;
@@ -105,6 +112,7 @@ type
     procedure FormCloseQuery(Sender: TObject; var CanClose: boolean);
     procedure FormShow(Sender: TObject);
     procedure LabelAndroidDocsWwwClick(Sender: TObject);
+    procedure LabelDontPassEnginePathsDocsWwwClick(Sender: TObject);
     procedure LabelLazarusWebsiteClick(Sender: TObject);
     procedure ListPagesClick(Sender: TObject);
     procedure RadioCodeEditorAnyChange(Sender: TObject);
@@ -127,7 +135,7 @@ uses CastleOpenDocument, CastleUtils, CastleLog, CastleSoundEngine,
   CastleInternalProcess,
   ToolCompilerInfo, ToolFpcVersion, ToolCommonUtils, ToolManifest,
   ToolProcessRun,
-  EditorUtils, ProjectUtils;
+  EditorUtils, ProjectUtils, EditorTheme;
 
 {$R *.lfm}
 
@@ -298,6 +306,12 @@ begin
   OriginalLazarusCustomPath := LazarusCustomPath;
   OriginalCastleEngineOverridePath := CastleEngineOverridePath;
 
+  // theme is only configurable on platforms where we support it
+  LabelEditorTheme.Visible := EditorThemeSupported;
+  ComboBoxEditorTheme.Visible := EditorThemeSupported;
+  LabelEditorThemeHint.Visible := EditorThemeSupported;
+  ComboBoxEditorTheme.ItemIndex := Ord(PreferredEditorTheme);
+
   // Note that making any RadioCodeEditorXxx checked will uncheck the others
   case CodeEditor of
     ceAutodetect: RadioCodeEditorAutodetect.Checked := true;
@@ -318,6 +332,7 @@ begin
     coDelphi    : RadioCompilerDelphi.Checked := true;
     else raise EInternalError.Create('Compiler?');
   end;
+  CheckBoxMSBuildDontPassEnginePaths.Checked := MSBuildDontPassEnginePaths;
 
   // sound tab
   TrackVolume.Position := Round(EditorVolume * TrackVolume.Max);
@@ -327,6 +342,11 @@ end;
 procedure TPreferencesForm.LabelAndroidDocsWwwClick(Sender: TObject);
 begin
   OpenUrl('https://castle-engine.io/android');
+end;
+
+procedure TPreferencesForm.LabelDontPassEnginePathsDocsWwwClick(Sender: TObject);
+begin
+  OpenUrl('https://castle-engine.io/delphi_packages');
 end;
 
 procedure TPreferencesForm.FormClose(Sender: TObject;
@@ -368,6 +388,10 @@ begin
   begin
     { copy UI -> global variables }
 
+    // general tab
+    if ComboBoxEditorTheme.ItemIndex <> -1 then
+      PreferredEditorTheme := TEditorTheme(ComboBoxEditorTheme.ItemIndex);
+
     // code editor tab
     if RadioCodeEditorCustom.Checked then
       CodeEditor := ceCustom
@@ -401,6 +425,7 @@ begin
       Compiler := coDelphi
     else
       raise EInternalError.Create('Cannot determine Compiler choice, no radio selected');
+    MSBuildDontPassEnginePaths := CheckBoxMSBuildDontPassEnginePaths.Checked;
 
     // sound tab
     EditorVolume := TrackVolume.Position / TrackVolume.Max;
