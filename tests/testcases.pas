@@ -46,6 +46,7 @@ uses
   TestCastleBoxes,
   TestCastleFrustum,
   TestCastleInternalGLShadowVolumes,
+  TestCastleInternalFreeTypeH,
   TestCastleFonts,
   TestCastleInternalOpenTypeFont,
   TestCastleTransform,
@@ -103,7 +104,8 @@ uses
   TestCastleZip,
   TestCastleInternalUrlUtils,
   TestCastleTransformManipulate,
-  TestCastleSteam;
+  TestCastleSteam,
+  TestCastleInternalZStream;
 
 implementation
 

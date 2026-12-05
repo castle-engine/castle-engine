@@ -68,6 +68,23 @@ const
     '32x32',
     '48x48'
   );
+
+  { File browser icons (ShellIconsDark, ShellIconsLargeDark in formproject.lfm).
+    Only "inactive" color is needed for them. }
+  ShellIconsToProcessNames: array [0..7] of String = (
+    'folder',
+    'file',
+    'image',
+    'film',
+    'box',
+    'layout',
+    'code',
+    'music'
+  );
+  ShellIconsToProcessSizes: array [0..1] of String = (
+    '24x24',
+    '48x48'
+  );
 var
   NameIndex, SizeIndex: Integer;
   BaseFileName: String;
@@ -91,5 +108,16 @@ begin
       ProcessIcon(IconsToProcessPath + BaseFileName,
         ExportedDarkDisabledPath + BaseFileName,
         ColorDisabled);
+    end;
+
+  for NameIndex := 0 to High(ShellIconsToProcessNames) do
+    for SizeIndex := 0 to High(ShellIconsToProcessSizes) do
+    begin
+      BaseFileName :=
+        ShellIconsToProcessNames[NameIndex] + '_' +
+        ShellIconsToProcessSizes[SizeIndex] + '.png';
+      ProcessIcon(IconsToProcessPath + BaseFileName,
+        ExportedDarkInactivePath + BaseFileName,
+        ColorInactive);
     end;
 end.

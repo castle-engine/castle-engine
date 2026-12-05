@@ -30,7 +30,7 @@ uses Classes, Generics.Collections,
 {$I castlelivingbehaviors_living.inc}
 {$I castlelivingbehaviors_damage.inc}
 {$I castlelivingbehaviors_moveattack.inc}
-{$I castlelivingbehaviors_missile.inc}
+{.$I castlelivingbehaviors_missile.inc}
 {$undef read_interface}
 
 implementation
@@ -43,10 +43,11 @@ uses SysUtils, Math,
 {$I castlelivingbehaviors_living.inc}
 {$I castlelivingbehaviors_damage.inc}
 {$I castlelivingbehaviors_moveattack.inc}
-{$I castlelivingbehaviors_missile.inc}
+{.$I castlelivingbehaviors_missile.inc}
 
 initialization
   RegisterSerializableComponent(TCastleLiving, ['Living (Early Preview - Functionality Will Change!)', 'Living']);
   RegisterSerializableComponent(TCastleMoveAttack, ['Living (Early Preview - Functionality Will Change!)', 'Move Attack']);
-  RegisterSerializableComponent(TCastleMoveAttack, ['Living (Early Preview - Functionality Will Change!)', 'Missile']);
+  // TODO: not ready yet
+  // RegisterSerializableComponent(TCastleMissile, ['Living (Early Preview - Functionality Will Change!)', 'Missile']);
 end.

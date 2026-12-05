@@ -68,7 +68,7 @@
         <PackageName Value="castle_engine_base"/>
       </Item2>
     </RequiredPackages>
-    <Units Count="111">
+    <Units Count="112">
       <Unit0>
         <Filename Value="castle_tester_standalone.dpr"/>
         <IsPartOfProject Value="True"/>
@@ -619,6 +619,11 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="TestCastleInternalOpenTypeFont"/>
       </Unit110>
+      <Unit111>
+        <Filename Value="code/testcases/testcastleinternalzstream.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="TestCastleInternalZStream"/>
+      </Unit111>
     </Units>
   </ProjectOptions>
   <CompilerOptions>
