@@ -44,6 +44,7 @@ begin
       and it is harmless, there's no problem with build tool not using faster LibPng. }
     if not InternalDisableDynamicLibraries then
     begin
+      (* We don't load zlib explicitly anymore.
       if not CastleZLibInitialized then
         WritelnLog('Initializing dynamic Zlib library failed.' + NL +
           '  Note that it may also cause failures to initialize libraries that require Zlib, like LibPng.'
@@ -53,6 +54,7 @@ begin
           '  We advise to build your applications using Castle Game Engine editor or (command-line) build tool, that will automatically place the required DLL files.'
           {$endif}
         );
+      *)
 
       if not CastlePngInitialized then
         WritelnLog('Initializing dynamic LibPng library failed.' + NL +

@@ -45,7 +45,6 @@ contains
   castledynlib in '..\..\src\base\castledynlib.pas',
   castleinternalclassutils in '..\..\src\base\castleinternalclassutils.pas',
   castleinternalrttiutils in '..\..\src\base\castleinternalrttiutils.pas',
-  castleinternalzlib in '..\..\src\base\castleinternalzlib.pas',
   castleinternalzstream in '..\..\src\base\castleinternalzstream.pas',
   castlelog in '..\..\src\base\castlelog.pas',
   castlemessaging in '..\..\src\base\castlemessaging.pas',

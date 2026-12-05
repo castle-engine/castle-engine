@@ -36,8 +36,6 @@ uses
   castleclassutils,
   castlecolors,
   castledynlib,
-  castleinternalgzio,
-  castleinternalzlib,
   castleinternalzstream,
   castlelog,
   castlemessaging,

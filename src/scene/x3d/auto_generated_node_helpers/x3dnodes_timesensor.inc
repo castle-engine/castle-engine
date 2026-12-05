@@ -45,6 +45,18 @@
     {  }
     property CycleInterval: TFloatTime read GetCycleInterval write SetCycleInterval;
 
+    strict private FEventCycleComplete: TSFBoolEvent;
+    { Event sends @true when a cycle completes. }
+    public property EventCycleComplete: TSFBoolEvent read FEventCycleComplete;
+
+    strict private FEventCycleCompleteTime: TSFTimeEvent;
+    { Event sends the time when a cycle completes. }
+    public property EventCycleCompleteTime: TSFTimeEvent read FEventCycleCompleteTime;
+
+    strict private FEventCycleCount: TSFInt32Event;
+    { Event sends the number of completed cycles. Moreover, when the time sensor starts working, this event sends 0. }
+    public property EventCycleCount: TSFInt32Event read FEventCycleCount;
+
     strict private FEventCycleTime: TSFTimeEvent;
     {  }
     public property EventCycleTime: TSFTimeEvent read FEventCycleTime;
@@ -150,6 +162,15 @@ begin
   FFdCycleInterval := TSFTime.Create(Self, True, 'cycleInterval', 1);
    FdCycleInterval.ChangeAlways := chVisibleNonGeometry;
   AddField(FFdCycleInterval);
+
+  FEventCycleComplete := TSFBoolEvent.Create(Self, 'cycleComplete', false);
+  AddEvent(FEventCycleComplete);
+
+  FEventCycleCompleteTime := TSFTimeEvent.Create(Self, 'cycleCompleteTime', false);
+  AddEvent(FEventCycleCompleteTime);
+
+  FEventCycleCount := TSFInt32Event.Create(Self, 'cycleCount', false);
+  AddEvent(FEventCycleCount);
 
   FEventCycleTime := TSFTimeEvent.Create(Self, 'cycleTime', false);
   AddEvent(FEventCycleTime);

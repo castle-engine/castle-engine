@@ -495,13 +495,16 @@ type
       Valid only if fvDetectedWholeSceneManifold in Validities. }
     FDetectedWholeSceneManifold: Boolean;
 
-    { All InternalUpdateCamera calls will disable smooth (animated)
-      transitions when this is true.
-      This is set to true by @link(Load),
-      when ChangedAll is scheduled, so that first camera bindings
-      (in particular after LoadAnchor, when the already existing camera
-      is changed) will have immediate transitions in newly loaded file.
-      ChangedAll sets this back to false at the end. }
+    { InternalUpdateCamera calls never do animated
+      camera transitions when this is @true.
+
+      This is set to @true temporarily by @link(Load)
+      (and reset back to @false by @link(ChangedAll) right within that
+      @link(Load) call).
+      May also be set by other code.
+
+      This way first viewpoint binding will immediately change the camera,
+      without animated transition. }
     ForceTeleportTransitions: boolean;
 
     WatchForTransitionComplete: boolean;
@@ -3396,10 +3399,8 @@ begin
     So only schedule it. }
   ScheduleHeadlightOnFromNavigationInfoInChangedAll := true;
 
-  { Disable smooth camera transitions up to the of next ChangedAll.
-    This way initial Viewpoint at loading (this will also catch
-    a viewpoint given as #viewpoint_name at LoadAnchor, see there for
-    comments) will be set immediately. }
+  { Disable smooth camera transitions up to the end of next ChangedAll.
+    This way initial Viewpoint at loading will be set immediately. }
   ForceTeleportTransitions := true;
 
   { Call ChangedAll instead of ScheduleChangedAll.
@@ -4499,17 +4500,29 @@ begin
       ScheduleHeadlightOnFromNavigationInfoInChangedAll := false;
       UpdateHeadlightOnFromNavigationInfo;
     end;
-
-    ForceTeleportTransitions := false;
-
-    if LogShapes then
-      WritelnLogMultiline('Shapes tree', Shapes.DebugInfo);
   finally
     BackgroundStack.EndChangesSchedule;
     FogStack.EndChangesSchedule;
     NavigationInfoStack.EndChangesSchedule;
     ViewpointStack.EndChangesSchedule;
   end;
+
+  { This has to be done after ViewpointStack.EndChangesSchedule.
+    Reason: ViewpointStack.EndChangesSchedule may cause events related
+    to bound viewpoint changes, which in turn change the camera
+    to show current viewpoint (by TCastleSceneCore.InternalUpdateCamera).
+
+    At that point, ForceTeleportTransitions must be true (when this is called
+    from Load, which sets ForceTeleportTransitions:=true) to just instantly
+    show the new viewpoint without any transition.
+
+    Our model viewer's "keep camera when reopening" also assumes that initial
+    viewpoint is set instantly (so it can be overridden by setting camera
+    right after loading), see https://github.com/castle-engine/castle-model-viewer/issues/150 . }
+  ForceTeleportTransitions := false;
+
+  if LogShapes then
+    WritelnLogMultiline('Shapes tree', Shapes.DebugInfo);
 
   finally Dec(InternalDirty) end;
 
@@ -6181,6 +6194,7 @@ function TCastleSceneCore.PointingDevicePressRelease(const DoPress: boolean;
   var
     NewRootNode: TX3DRootNode;
     NewViewpoint: TAbstractViewpointNode;
+    SavedForceTeleportTransitions: Boolean;
   begin
     Result := Anchor.LoadAnchor(NewRootNode, NewViewpoint, RootNode);
     if Result then
@@ -6192,16 +6206,19 @@ function TCastleSceneCore.PointingDevicePressRelease(const DoPress: boolean;
       if NewRootNode <> nil then
         Load(NewRootNode, true, [slDisableResetTime]);
 
-      { When NewRootNode <> nil, it's important here that we know
-        we're inside BeginChangesSchedule.
-
-        This means that ForceTeleportTransitions (set to true by Load)
-        is still true during the following Set_Bind := true call.
-        That's because ChangedAll (that resets ForceTeleportTransitions
-        to false) was not called yet. }
-
       if NewViewpoint <> nil then
-        NewViewpoint.Bound := true;
+      begin
+        SavedForceTeleportTransitions := ForceTeleportTransitions;
+        { Make sure camera is updated to show NewViewpoint immediately
+          when it is in new model. }
+        if NewRootNode <> nil then
+          ForceTeleportTransitions := true;
+        try
+          NewViewpoint.Bound := true;
+        finally
+          ForceTeleportTransitions := SavedForceTeleportTransitions;
+        end;
+      end;
     end;
   end;
 
