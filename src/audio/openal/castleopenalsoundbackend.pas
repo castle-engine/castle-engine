@@ -210,6 +210,8 @@ type
     WasAlreadyOpenDevice: String;
     TimeContextOpen: TTimerResult;
 
+    { Create the reverb effect and slot, when the OpenAL implementation
+      can do it. Otherwise leave FReverbSlot and FReverbEffect 0. }
     procedure CreateReverb;
     procedure FreeReverb;
 
@@ -564,17 +566,20 @@ begin
 end;
 
 procedure TOpenALSoundSourceBackend.UpdateReverbSend;
+var
+  SendSlot: TALuint;
 begin
+  if SoundEngine.ReverbSlot = 0 then
+    Exit;
+
   { Spatial sounds go also to the auxiliary effect slot with the reverb.
     When the reverb is disabled, the slot has no effect, so nothing is added. }
-  if SoundEngine.ReverbSlot <> 0 then
-  begin
-    if FSpatial then
-      alSource3i(ALSource, AL_AUXILIARY_SEND_FILTER, SoundEngine.ReverbSlot, 0, AL_FILTER_NULL)
-    else
-      alSource3i(ALSource, AL_AUXILIARY_SEND_FILTER, AL_EFFECTSLOT_NULL, 0, AL_FILTER_NULL);
-    {$ifdef CASTLE_OPENAL_DEBUG} CheckAL('alSource3i(.., AL_AUXILIARY_SEND_FILTER, ..) ' + {$include %FILE%} + ':' + {$include %LINE%}, true); {$endif}
-  end;
+  if FSpatial then
+    SendSlot := SoundEngine.ReverbSlot
+  else
+    SendSlot := AL_EFFECTSLOT_NULL;
+  alSource3i(ALSource, AL_AUXILIARY_SEND_FILTER, SendSlot, 0, AL_FILTER_NULL);
+  {$ifdef CASTLE_OPENAL_DEBUG} CheckAL('alSource3i(.., AL_AUXILIARY_SEND_FILTER, ..) ' + {$include %FILE%} + ':' + {$include %LINE%}, true); {$endif}
 end;
 
 procedure TOpenALSoundSourceBackend.ContextClose;
@@ -1048,6 +1053,20 @@ begin
 end;
 
 procedure TOpenALSoundEngineBackend.CreateReverb;
+
+  { Make FReverbEffect of the given type, @false if the type is not supported. }
+  function TrySetEffectType(const EffectType: TALint): Boolean;
+  begin
+    alEffecti(FReverbEffect, AL_EFFECT_TYPE, EffectType);
+    Result := alGetError() = AL_NO_ERROR;
+  end;
+
+  procedure DeleteEffect;
+  begin
+    alDeleteEffects(1, @FReverbEffect);
+    FReverbEffect := 0;
+  end;
+
 begin
   FReverbSlot := 0;
   FReverbEffect := 0;
@@ -1065,25 +1084,18 @@ begin
   end;
 
   { The EAX reverb has more parameters, use it when possible. }
-  alEffecti(FReverbEffect, AL_EFFECT_TYPE, AL_EFFECT_EAXREVERB);
-  FReverbEAX := alGetError() = AL_NO_ERROR;
-  if not FReverbEAX then
+  FReverbEAX := TrySetEffectType(AL_EFFECT_EAXREVERB);
+  if not (FReverbEAX or TrySetEffectType(AL_EFFECT_REVERB)) then
   begin
-    alEffecti(FReverbEffect, AL_EFFECT_TYPE, AL_EFFECT_REVERB);
-    if alGetError() <> AL_NO_ERROR then
-    begin
-      alDeleteEffects(1, @FReverbEffect);
-      FReverbEffect := 0;
-      Exit;
-    end;
+    DeleteEffect;
+    Exit;
   end;
 
   alGenAuxiliaryEffectSlots(1, @FReverbSlot);
   if alGetError() <> AL_NO_ERROR then
   begin
     FReverbSlot := 0;
-    alDeleteEffects(1, @FReverbEffect);
-    FReverbEffect := 0;
+    DeleteEffect;
     Exit;
   end;
   { No effect in the slot until the reverb is enabled. }
@@ -1112,11 +1124,68 @@ begin
 end;
 
 procedure TOpenALSoundEngineBackend.SetReverb(const Value: TSoundReverbParameters);
-var
-  ReflectionsPan, LateReverbPan: TVector3;
+
+  { Set a float parameter of FReverbEffect, clamped to the range
+    the EFX specification allows (OpenAL reports an error outside of it). }
+  procedure SetClamped(const Param: TALenum; const ParamValue, MinValue, MaxValue: Single);
+  begin
+    alEffectf(FReverbEffect, Param, Clamped(ParamValue, MinValue, MaxValue));
+  end;
+
+  procedure SetEaxReverbParameters;
+  var
+    ReflectionsPan, LateReverbPan: TVector3;
+  begin
+    SetClamped(AL_EAXREVERB_DENSITY, Value.Density, 0.0, 1.0);
+    SetClamped(AL_EAXREVERB_DIFFUSION, Value.Diffusion, 0.0, 1.0);
+    SetClamped(AL_EAXREVERB_GAIN, Value.Gain, 0.0, 1.0);
+    SetClamped(AL_EAXREVERB_GAINHF, Value.GainHF, 0.0, 1.0);
+    SetClamped(AL_EAXREVERB_GAINLF, Value.GainLF, 0.0, 1.0);
+    SetClamped(AL_EAXREVERB_DECAY_TIME, Value.DecayTime, 0.1, 20.0);
+    SetClamped(AL_EAXREVERB_DECAY_HFRATIO, Value.DecayHFRatio, 0.1, 2.0);
+    SetClamped(AL_EAXREVERB_DECAY_LFRATIO, Value.DecayLFRatio, 0.1, 2.0);
+    SetClamped(AL_EAXREVERB_REFLECTIONS_GAIN, Value.ReflectionsGain, 0.0, 3.16);
+    SetClamped(AL_EAXREVERB_REFLECTIONS_DELAY, Value.ReflectionsDelay, 0.0, 0.3);
+    SetClamped(AL_EAXREVERB_LATE_REVERB_GAIN, Value.LateReverbGain, 0.0, 10.0);
+    SetClamped(AL_EAXREVERB_LATE_REVERB_DELAY, Value.LateReverbDelay, 0.0, 0.1);
+    SetClamped(AL_EAXREVERB_ECHO_TIME, Value.EchoTime, 0.075, 0.25);
+    SetClamped(AL_EAXREVERB_ECHO_DEPTH, Value.EchoDepth, 0.0, 1.0);
+    SetClamped(AL_EAXREVERB_MODULATION_TIME, Value.ModulationTime, 0.04, 4.0);
+    SetClamped(AL_EAXREVERB_MODULATION_DEPTH, Value.ModulationDepth, 0.0, 1.0);
+    SetClamped(AL_EAXREVERB_AIR_ABSORPTION_GAINHF, Value.AirAbsorptionGainHF, 0.892, 1.0);
+    SetClamped(AL_EAXREVERB_HFREFERENCE, Value.HFReference, 1000.0, 20000.0);
+    SetClamped(AL_EAXREVERB_LFREFERENCE, Value.LFReference, 20.0, 1000.0);
+    SetClamped(AL_EAXREVERB_ROOM_ROLLOFF_FACTOR, Value.RoomRolloffFactor, 0.0, 10.0);
+    alEffecti(FReverbEffect, AL_EAXREVERB_DECAY_HFLIMIT, BoolToAL[Value.DecayHFLimit]);
+    { Copy the vectors, as alEffectfv takes a pointer to non-const data. }
+    ReflectionsPan := Value.ReflectionsPan;
+    LateReverbPan := Value.LateReverbPan;
+    alEffectfv(FReverbEffect, AL_EAXREVERB_REFLECTIONS_PAN, @ReflectionsPan);
+    alEffectfv(FReverbEffect, AL_EAXREVERB_LATE_REVERB_PAN, @LateReverbPan);
+  end;
+
+  { Set the parameters of the standard reverb, a subset of the EAX reverb ones. }
+  procedure SetStandardReverbParameters;
+  begin
+    SetClamped(AL_REVERB_DENSITY, Value.Density, 0.0, 1.0);
+    SetClamped(AL_REVERB_DIFFUSION, Value.Diffusion, 0.0, 1.0);
+    SetClamped(AL_REVERB_GAIN, Value.Gain, 0.0, 1.0);
+    SetClamped(AL_REVERB_GAINHF, Value.GainHF, 0.0, 1.0);
+    SetClamped(AL_REVERB_DECAY_TIME, Value.DecayTime, 0.1, 20.0);
+    SetClamped(AL_REVERB_DECAY_HFRATIO, Value.DecayHFRatio, 0.1, 2.0);
+    SetClamped(AL_REVERB_REFLECTIONS_GAIN, Value.ReflectionsGain, 0.0, 3.16);
+    SetClamped(AL_REVERB_REFLECTIONS_DELAY, Value.ReflectionsDelay, 0.0, 0.3);
+    SetClamped(AL_REVERB_LATE_REVERB_GAIN, Value.LateReverbGain, 0.0, 10.0);
+    SetClamped(AL_REVERB_LATE_REVERB_DELAY, Value.LateReverbDelay, 0.0, 0.1);
+    SetClamped(AL_REVERB_AIR_ABSORPTION_GAINHF, Value.AirAbsorptionGainHF, 0.892, 1.0);
+    SetClamped(AL_REVERB_ROOM_ROLLOFF_FACTOR, Value.RoomRolloffFactor, 0.0, 10.0);
+    alEffecti(FReverbEffect, AL_REVERB_DECAY_HFLIMIT, BoolToAL[Value.DecayHFLimit]);
+  end;
+
 begin
   if FReverbSlot = 0 then
     Exit;
+
   if not Value.Enabled then
   begin
     alAuxiliaryEffectSloti(FReverbSlot, AL_EFFECTSLOT_EFFECT, AL_EFFECT_NULL);
@@ -1125,48 +1194,9 @@ begin
   end;
 
   if FReverbEAX then
-  begin
-    ReflectionsPan := Value.ReflectionsPan;
-    LateReverbPan := Value.LateReverbPan;
-    alEffectf(FReverbEffect, AL_EAXREVERB_DENSITY, Clamped(Value.Density, 0.0, 1.0));
-    alEffectf(FReverbEffect, AL_EAXREVERB_DIFFUSION, Clamped(Value.Diffusion, 0.0, 1.0));
-    alEffectf(FReverbEffect, AL_EAXREVERB_GAIN, Clamped(Value.Gain, 0.0, 1.0));
-    alEffectf(FReverbEffect, AL_EAXREVERB_GAINHF, Clamped(Value.GainHF, 0.0, 1.0));
-    alEffectf(FReverbEffect, AL_EAXREVERB_GAINLF, Clamped(Value.GainLF, 0.0, 1.0));
-    alEffectf(FReverbEffect, AL_EAXREVERB_DECAY_TIME, Clamped(Value.DecayTime, 0.1, 20.0));
-    alEffectf(FReverbEffect, AL_EAXREVERB_DECAY_HFRATIO, Clamped(Value.DecayHFRatio, 0.1, 2.0));
-    alEffectf(FReverbEffect, AL_EAXREVERB_DECAY_LFRATIO, Clamped(Value.DecayLFRatio, 0.1, 2.0));
-    alEffectf(FReverbEffect, AL_EAXREVERB_REFLECTIONS_GAIN, Clamped(Value.ReflectionsGain, 0.0, 3.16));
-    alEffectf(FReverbEffect, AL_EAXREVERB_REFLECTIONS_DELAY, Clamped(Value.ReflectionsDelay, 0.0, 0.3));
-    alEffectf(FReverbEffect, AL_EAXREVERB_LATE_REVERB_GAIN, Clamped(Value.LateReverbGain, 0.0, 10.0));
-    alEffectf(FReverbEffect, AL_EAXREVERB_LATE_REVERB_DELAY, Clamped(Value.LateReverbDelay, 0.0, 0.1));
-    alEffectf(FReverbEffect, AL_EAXREVERB_ECHO_TIME, Clamped(Value.EchoTime, 0.075, 0.25));
-    alEffectf(FReverbEffect, AL_EAXREVERB_ECHO_DEPTH, Clamped(Value.EchoDepth, 0.0, 1.0));
-    alEffectf(FReverbEffect, AL_EAXREVERB_MODULATION_TIME, Clamped(Value.ModulationTime, 0.04, 4.0));
-    alEffectf(FReverbEffect, AL_EAXREVERB_MODULATION_DEPTH, Clamped(Value.ModulationDepth, 0.0, 1.0));
-    alEffectf(FReverbEffect, AL_EAXREVERB_AIR_ABSORPTION_GAINHF, Clamped(Value.AirAbsorptionGainHF, 0.892, 1.0));
-    alEffectf(FReverbEffect, AL_EAXREVERB_HFREFERENCE, Clamped(Value.HFReference, 1000.0, 20000.0));
-    alEffectf(FReverbEffect, AL_EAXREVERB_LFREFERENCE, Clamped(Value.LFReference, 20.0, 1000.0));
-    alEffectf(FReverbEffect, AL_EAXREVERB_ROOM_ROLLOFF_FACTOR, Clamped(Value.RoomRolloffFactor, 0.0, 10.0));
-    alEffecti(FReverbEffect, AL_EAXREVERB_DECAY_HFLIMIT, BoolToAL[Value.DecayHFLimit]);
-    alEffectfv(FReverbEffect, AL_EAXREVERB_REFLECTIONS_PAN, @ReflectionsPan);
-    alEffectfv(FReverbEffect, AL_EAXREVERB_LATE_REVERB_PAN, @LateReverbPan);
-  end else
-  begin
-    alEffectf(FReverbEffect, AL_REVERB_DENSITY, Clamped(Value.Density, 0.0, 1.0));
-    alEffectf(FReverbEffect, AL_REVERB_DIFFUSION, Clamped(Value.Diffusion, 0.0, 1.0));
-    alEffectf(FReverbEffect, AL_REVERB_GAIN, Clamped(Value.Gain, 0.0, 1.0));
-    alEffectf(FReverbEffect, AL_REVERB_GAINHF, Clamped(Value.GainHF, 0.0, 1.0));
-    alEffectf(FReverbEffect, AL_REVERB_DECAY_TIME, Clamped(Value.DecayTime, 0.1, 20.0));
-    alEffectf(FReverbEffect, AL_REVERB_DECAY_HFRATIO, Clamped(Value.DecayHFRatio, 0.1, 2.0));
-    alEffectf(FReverbEffect, AL_REVERB_REFLECTIONS_GAIN, Clamped(Value.ReflectionsGain, 0.0, 3.16));
-    alEffectf(FReverbEffect, AL_REVERB_REFLECTIONS_DELAY, Clamped(Value.ReflectionsDelay, 0.0, 0.3));
-    alEffectf(FReverbEffect, AL_REVERB_LATE_REVERB_GAIN, Clamped(Value.LateReverbGain, 0.0, 10.0));
-    alEffectf(FReverbEffect, AL_REVERB_LATE_REVERB_DELAY, Clamped(Value.LateReverbDelay, 0.0, 0.1));
-    alEffectf(FReverbEffect, AL_REVERB_AIR_ABSORPTION_GAINHF, Clamped(Value.AirAbsorptionGainHF, 0.892, 1.0));
-    alEffectf(FReverbEffect, AL_REVERB_ROOM_ROLLOFF_FACTOR, Clamped(Value.RoomRolloffFactor, 0.0, 10.0));
-    alEffecti(FReverbEffect, AL_REVERB_DECAY_HFLIMIT, BoolToAL[Value.DecayHFLimit]);
-  end;
+    SetEaxReverbParameters
+  else
+    SetStandardReverbParameters;
   CheckAL('setting reverb parameters (alEffectf)', true);
 
   { The slot copies the effect parameters when the effect is attached,

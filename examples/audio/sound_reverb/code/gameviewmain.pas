@@ -52,6 +52,10 @@ type
     procedure ClickCave(Sender: TObject);
     procedure ClickHangar(Sender: TObject);
     procedure ClickNonSpatial(Sender: TObject);
+    { Reset SoundEngine.Reverb to the defaults, to set up an environment. }
+    function StartEnvironment: TCastleSoundReverb;
+    { Enable the reverb set up after StartEnvironment, and show its name. }
+    procedure FinishEnvironment(const AEnvironmentName: String);
     procedure UpdateInfo;
   public
     constructor Create(AOwner: TComponent); override;
@@ -67,6 +71,10 @@ implementation
 
 uses SysUtils, Math,
   CastleUtils;
+
+const
+  { Seconds between the sounds played by SoundSource1. }
+  BlipInterval = 1.2;
 
 { TViewMain ----------------------------------------------------------------- }
 
@@ -92,6 +100,19 @@ begin
   ClickHall(nil);
 end;
 
+function TViewMain.StartEnvironment: TCastleSoundReverb;
+begin
+  Result := SoundEngine.Reverb;
+  Result.SetDefaults;
+end;
+
+procedure TViewMain.FinishEnvironment(const AEnvironmentName: String);
+begin
+  SoundEngine.Reverb.Enabled := true;
+  EnvironmentName := AEnvironmentName;
+  UpdateInfo;
+end;
+
 { The environments below are rough approximations, made by ear.
   Each starts from the defaults (TCastleSoundReverb.SetDefaults)
   and changes the most important parameters:
@@ -110,8 +131,7 @@ procedure TViewMain.ClickSmallRoom(Sender: TObject);
 var
   R: TCastleSoundReverb;
 begin
-  R := SoundEngine.Reverb;
-  R.SetDefaults;
+  R := StartEnvironment;
   R.Density := 0.4;
   R.DecayTime := 0.4;
   R.DecayHFRatio := 0.8;
@@ -119,17 +139,14 @@ begin
   R.ReflectionsDelay := 0.002;
   R.LateReverbGain := 1.0;
   R.LateReverbDelay := 0.003;
-  R.Enabled := true;
-  EnvironmentName := 'Small room';
-  UpdateInfo;
+  FinishEnvironment('Small room');
 end;
 
 procedure TViewMain.ClickBathroom(Sender: TObject);
 var
   R: TCastleSoundReverb;
 begin
-  R := SoundEngine.Reverb;
-  R.SetDefaults;
+  R := StartEnvironment;
   { hard tiles: strong reflections, slowly decaying high frequencies }
   R.Density := 0.2;
   R.DecayTime := 1.5;
@@ -138,34 +155,28 @@ begin
   R.ReflectionsDelay := 0.007;
   R.LateReverbGain := 2.0;
   R.LateReverbDelay := 0.011;
-  R.Enabled := true;
-  EnvironmentName := 'Bathroom';
-  UpdateInfo;
+  FinishEnvironment('Bathroom');
 end;
 
 procedure TViewMain.ClickHall(Sender: TObject);
 var
   R: TCastleSoundReverb;
 begin
-  R := SoundEngine.Reverb;
-  R.SetDefaults;
+  R := StartEnvironment;
   R.DecayTime := 3.0;
   R.DecayHFRatio := 0.6;
   R.ReflectionsGain := 0.25;
   R.ReflectionsDelay := 0.02;
   R.LateReverbGain := 1.2;
   R.LateReverbDelay := 0.03;
-  R.Enabled := true;
-  EnvironmentName := 'Concert hall';
-  UpdateInfo;
+  FinishEnvironment('Concert hall');
 end;
 
 procedure TViewMain.ClickCave(Sender: TObject);
 var
   R: TCastleSoundReverb;
 begin
-  R := SoundEngine.Reverb;
-  R.SetDefaults;
+  R := StartEnvironment;
   { hard rock: high frequencies last as long as the rest }
   R.GainHF := 1.0;
   R.DecayTime := 3.5;
@@ -175,26 +186,21 @@ begin
   R.ReflectionsDelay := 0.015;
   R.LateReverbGain := 0.7;
   R.LateReverbDelay := 0.022;
-  R.Enabled := true;
-  EnvironmentName := 'Cave';
-  UpdateInfo;
+  FinishEnvironment('Cave');
 end;
 
 procedure TViewMain.ClickHangar(Sender: TObject);
 var
   R: TCastleSoundReverb;
 begin
-  R := SoundEngine.Reverb;
-  R.SetDefaults;
+  R := StartEnvironment;
   R.DecayTime := 10.0;
   R.DecayHFRatio := 0.23;
   R.ReflectionsGain := 0.5;
   R.ReflectionsDelay := 0.02;
   R.LateReverbGain := 1.25;
   R.LateReverbDelay := 0.03;
-  R.Enabled := true;
-  EnvironmentName := 'Hangar';
-  UpdateInfo;
+  FinishEnvironment('Hangar');
 end;
 
 procedure TViewMain.ClickNonSpatial(Sender: TObject);
@@ -204,17 +210,21 @@ begin
 end;
 
 procedure TViewMain.UpdateInfo;
+
+  function ReverbSupportInfo: String;
+  begin
+    if not SoundEngine.IsContextOpenSuccess then
+      Result := 'Sound backend not initialized: ' + SoundEngine.InformationSummary
+    else
+    if SoundEngine.ReverbSupported then
+      Result := 'Reverb supported by the sound backend'
+    else
+      Result := 'Reverb NOT supported by this sound backend (e.g. OpenAL without the EFX extension)';
+  end;
+
 var
   R: TCastleSoundReverb;
-  Supported: String;
 begin
-  if not SoundEngine.IsContextOpenSuccess then
-    Supported := 'Sound backend not initialized: ' + SoundEngine.InformationSummary
-  else
-  if SoundEngine.ReverbSupported then
-    Supported := 'Reverb supported by the sound backend'
-  else
-    Supported := 'Reverb NOT supported by this sound backend (e.g. OpenAL without the EFX extension)';
   R := SoundEngine.Reverb;
   LabelInfo.Caption := Format(
     '%s.' + NL +
@@ -222,7 +232,7 @@ begin
     'Decay time %f s, reflections gain %f (delay %f s), late reverb gain %f (delay %f s).' + NL +
     'The green ball plays a sound every second (a spatial sound, with reverb).' + NL +
     'Press + / - to change the decay time. Drag with mouse to rotate the view.', [
-    Supported,
+    ReverbSupportInfo,
     EnvironmentName,
     R.DecayTime,
     R.ReflectionsGain,
@@ -241,7 +251,7 @@ begin
   TimeToBlip := TimeToBlip - SecondsPassed;
   if TimeToBlip <= 0 then
   begin
-    TimeToBlip := 1.2;
+    TimeToBlip := BlipInterval;
     SoundSource1.Play(SoundBlip);
   end;
 end;
