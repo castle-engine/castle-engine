@@ -214,6 +214,56 @@ begin
   end;
 end;
 
+{ Box to check before asking the scene's octree about a collision.
+
+  Checking the bounding box first matters for worlds with many small scenes:
+  the octree of a scene with a few triangles is a single leaf,
+  so without this check every such scene would test all its triangles
+  with every query, even with queries far away from it.
+
+  The result is the given box grown by 1% of its largest size on each side.
+  This way the check never rejects what the octree would accept:
+  the triangle collision routines have their own tolerances,
+  e.g. a ray touching a triangle edge that lies on the bounding box side
+  is a collision.
+
+  It is called for every scene at every collision query, so it doesn't use
+  TBox3D.MaxSize (which builds an open array for MaxValue). }
+function BoxWithCollisionMargin(const Box: TBox3D): TBox3D;
+var
+  Size: TVector3;
+begin
+  if Box.IsEmpty then
+    Exit(Box);
+  Size := Box.Data[1] - Box.Data[0];
+  Result := Box.Grow(0.01 * Max(Size.X, Max(Size.Y, Size.Z)));
+end;
+
+{ Can the segment collide with the box, judging only by their extents
+  along each axis. This is a conservative and very fast test:
+  when it returns @true, the segment may still miss the box. }
+function SegmentMayCollideBox(const Box: TBox3D; const Pos1, Pos2: TVector3): Boolean;
+var
+  I: Integer;
+begin
+  if Box.IsEmpty then
+    Exit(false);
+  for I := 0 to 2 do
+    if ((Pos1.Data[I] < Box.Data[0].Data[I]) and (Pos2.Data[I] < Box.Data[0].Data[I])) or
+       ((Pos1.Data[I] > Box.Data[1].Data[I]) and (Pos2.Data[I] > Box.Data[1].Data[I])) then
+      Exit(false);
+  Result := true;
+end;
+
+{ Does the ray start inside the box or enter it. }
+function RayCollidesBox(const Box: TBox3D; const RayOrigin, RayDirection: TVector3): Boolean;
+var
+  Entrance: TVector3;
+begin
+  Result := (not Box.IsEmpty) and
+    Box.TryRayEntrance(Entrance, RayOrigin, RayDirection);
+end;
+
 function TCastleSceneCore.LocalSegmentCollision(const Pos1, Pos2: TVector3;
   const TrianglesToIgnoreFunc: TTriangleIgnoreFunc;
   const ALineOfSight: boolean): boolean;
@@ -224,8 +274,9 @@ begin
   begin
     if UseInternalOctreeCollisions then
     begin
-      Result := InternalOctreeCollisions.IsSegmentCollision(
-        Pos1, Pos2, nil, false, TrianglesToIgnoreFunc)
+      Result := SegmentMayCollideBox(BoxWithCollisionMargin(LocalBoundingBoxNoChildren), Pos1, Pos2) and
+        InternalOctreeCollisions.IsSegmentCollision(
+          Pos1, Pos2, nil, false, TrianglesToIgnoreFunc)
     end else
     begin
       Result := LocalBoundingBoxNoChildren.SegmentCollision(Pos1, Pos2);
@@ -246,8 +297,9 @@ begin
   begin
     if UseInternalOctreeCollisions then
     begin
-      Result := InternalOctreeCollisions.IsSphereCollision(
-        Pos, Radius, nil, TrianglesToIgnoreFunc)
+      Result := BoxWithCollisionMargin(LocalBoundingBoxNoChildren).SphereCollision(Pos, Radius) and
+        InternalOctreeCollisions.IsSphereCollision(
+          Pos, Radius, nil, TrianglesToIgnoreFunc)
     end else
     begin
       Result := LocalBoundingBoxNoChildren.SphereCollision(Pos, Radius);
@@ -320,8 +372,9 @@ begin
   begin
     if UseInternalOctreeCollisions then
     begin
-      Result := InternalOctreeCollisions.IsBoxCollision(
-        Box,  nil, TrianglesToIgnoreFunc);
+      Result := BoxWithCollisionMargin(LocalBoundingBoxNoChildren).Collision(Box) and
+        InternalOctreeCollisions.IsBoxCollision(
+          Box,  nil, TrianglesToIgnoreFunc);
     end else
     begin
       Result := LocalBoundingBoxNoChildren.Collision(Box);
@@ -347,11 +400,14 @@ begin
   begin
     if UseInternalOctreeCollisions then
     begin
-      Triangle := InternalOctreeCollisions.RayCollision(
-        Intersection, IntersectionDistance, RayOrigin, RayDirection,
-        { ReturnClosestIntersection } true,
-        { TriangleToIgnore } nil,
-        { IgnoreMarginAtStart } false, TrianglesToIgnoreFunc);
+      if RayCollidesBox(BoxWithCollisionMargin(LocalBoundingBoxNoChildren), RayOrigin, RayDirection) then
+        Triangle := InternalOctreeCollisions.RayCollision(
+          Intersection, IntersectionDistance, RayOrigin, RayDirection,
+          { ReturnClosestIntersection } true,
+          { TriangleToIgnore } nil,
+          { IgnoreMarginAtStart } false, TrianglesToIgnoreFunc)
+      else
+        Triangle := nil;
       if Triangle <> nil then
       begin
         Result := TRayCollision.Create;
