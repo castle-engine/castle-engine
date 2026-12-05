@@ -214,44 +214,35 @@ begin
   end;
 end;
 
-{ The scene's bounding box, checked before asking the octree
-  about a collision. It matters for worlds with many small scenes:
-  the octree of a scene with a few triangles is a single leaf,
-  and without this check every such scene would test all its triangles
-  with every query, also the queries far away from it.
+{ Box to check before asking the scene's octree about a collision.
 
-  The box is a little larger (1% of its largest size on each side)
-  than the bounding box, so that the check never rejects what the octree
-  would accept: the triangle collision routines have their own tolerances,
-  e.g. a ray that touches an edge lying on the bounding box side
-  is a collision. }
-function CollisionRejectionBox(const Box: TBox3D): TBox3D;
+  Checking the bounding box first matters for worlds with many small scenes:
+  the octree of a scene with a few triangles is a single leaf,
+  so without this check every such scene would test all its triangles
+  with every query, even with queries far away from it.
+
+  The result is the given box grown by 1% of its largest size on each side.
+  This way the check never rejects what the octree would accept:
+  the triangle collision routines have their own tolerances,
+  e.g. a ray touching a triangle edge that lies on the bounding box side
+  is a collision.
+
+  It is called for every scene at every collision query, so it doesn't use
+  TBox3D.MaxSize (which builds an open array for MaxValue). }
+function BoxWithCollisionMargin(const Box: TBox3D): TBox3D;
 var
-  Margin: Single;
+  Size: TVector3;
 begin
-  Result := Box;
-  if not Box.IsEmpty then
-  begin
-    { calculated here, without calling Box.MaxSize and Box.Grow:
-      this is done for every scene at every collision query }
-    Margin := Box.Data[1].X - Box.Data[0].X;
-    if Box.Data[1].Y - Box.Data[0].Y > Margin then
-      Margin := Box.Data[1].Y - Box.Data[0].Y;
-    if Box.Data[1].Z - Box.Data[0].Z > Margin then
-      Margin := Box.Data[1].Z - Box.Data[0].Z;
-    Margin := Margin * 0.01;
-    Result.Data[0].X := Result.Data[0].X - Margin;
-    Result.Data[0].Y := Result.Data[0].Y - Margin;
-    Result.Data[0].Z := Result.Data[0].Z - Margin;
-    Result.Data[1].X := Result.Data[1].X + Margin;
-    Result.Data[1].Y := Result.Data[1].Y + Margin;
-    Result.Data[1].Z := Result.Data[1].Z + Margin;
-  end;
+  if Box.IsEmpty then
+    Exit(Box);
+  Size := Box.Data[1] - Box.Data[0];
+  Result := Box.Grow(0.01 * Max(Size.X, Max(Size.Y, Size.Z)));
 end;
 
-{ Can a segment reach the box: do their axis-aligned extents overlap.
-  A conservative and very cheap test (the segment may still miss the box). }
-function SegmentMayReachBox(const Box: TBox3D; const Pos1, Pos2: TVector3): Boolean;
+{ Can the segment collide with the box, judging only by their extents
+  along each axis. This is a conservative and very fast test:
+  when it returns @true, the segment may still miss the box. }
+function SegmentMayCollideBox(const Box: TBox3D; const Pos1, Pos2: TVector3): Boolean;
 var
   I: Integer;
 begin
@@ -264,6 +255,15 @@ begin
   Result := true;
 end;
 
+{ Does the ray start inside the box or enter it. }
+function RayCollidesBox(const Box: TBox3D; const RayOrigin, RayDirection: TVector3): Boolean;
+var
+  Entrance: TVector3;
+begin
+  Result := (not Box.IsEmpty) and
+    Box.TryRayEntrance(Entrance, RayOrigin, RayDirection);
+end;
+
 function TCastleSceneCore.LocalSegmentCollision(const Pos1, Pos2: TVector3;
   const TrianglesToIgnoreFunc: TTriangleIgnoreFunc;
   const ALineOfSight: boolean): boolean;
@@ -274,7 +274,7 @@ begin
   begin
     if UseInternalOctreeCollisions then
     begin
-      Result := SegmentMayReachBox(CollisionRejectionBox(LocalBoundingBoxNoChildren), Pos1, Pos2) and
+      Result := SegmentMayCollideBox(BoxWithCollisionMargin(LocalBoundingBoxNoChildren), Pos1, Pos2) and
         InternalOctreeCollisions.IsSegmentCollision(
           Pos1, Pos2, nil, false, TrianglesToIgnoreFunc)
     end else
@@ -297,7 +297,7 @@ begin
   begin
     if UseInternalOctreeCollisions then
     begin
-      Result := CollisionRejectionBox(LocalBoundingBoxNoChildren).SphereCollision(Pos, Radius) and
+      Result := BoxWithCollisionMargin(LocalBoundingBoxNoChildren).SphereCollision(Pos, Radius) and
         InternalOctreeCollisions.IsSphereCollision(
           Pos, Radius, nil, TrianglesToIgnoreFunc)
     end else
@@ -372,7 +372,7 @@ begin
   begin
     if UseInternalOctreeCollisions then
     begin
-      Result := CollisionRejectionBox(LocalBoundingBoxNoChildren).Collision(Box) and
+      Result := BoxWithCollisionMargin(LocalBoundingBoxNoChildren).Collision(Box) and
         InternalOctreeCollisions.IsBoxCollision(
           Box,  nil, TrianglesToIgnoreFunc);
     end else
@@ -393,7 +393,6 @@ var
   IntersectionDistance: Single;
   NewNode: PRayCollisionNode;
   NewResult: TRayCollision;
-  LocalBox: TBox3D;
 begin
   Result := nil;
 
@@ -401,11 +400,7 @@ begin
   begin
     if UseInternalOctreeCollisions then
     begin
-      { A ray that starts outside the bounding box and never enters it
-        cannot hit anything: don't ask the octree (see CollisionRejectionBox). }
-      LocalBox := CollisionRejectionBox(LocalBoundingBoxNoChildren);
-      if (not LocalBox.IsEmpty) and
-         LocalBox.TryRayEntrance(Intersection, IntersectionDistance, RayOrigin, RayDirection) then
+      if RayCollidesBox(BoxWithCollisionMargin(LocalBoundingBoxNoChildren), RayOrigin, RayDirection) then
         Triangle := InternalOctreeCollisions.RayCollision(
           Intersection, IntersectionDistance, RayOrigin, RayDirection,
           { ReturnClosestIntersection } true,
