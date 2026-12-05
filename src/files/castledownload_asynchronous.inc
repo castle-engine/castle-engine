@@ -439,7 +439,7 @@ procedure TCastleDownload.Start;
         on E: TObject do
         begin
           { Gracefully handle exceptions from Size.
-            E.g. TGZFileStream raises EZlibError: Compression stream seek error,
+            E.g. CastleInternalZStream raises EZlibError: Compression stream seek error,
             testcase: castle-model-viewer escape_universe/trunk/data/entities/meteorite_4/animations.x3dv }
           FTotalBytes := -1;
           FDownloadedBytes := 0;
@@ -672,14 +672,14 @@ procedure TCastleDownload.SetContentsApplyOptions(UnderlyingStream: TStream);
   var
     NewResult: TMemoryStream;
   begin
-    Result := TGZFileStream.Create(Stream, false);
+    Result := TGZipStreamDecompress.Create(Stream, true);
     try
       Stream := nil; // Stream is owned by Result now
 
       if ForceMemoryStream then
       begin
         { This case happens e.g. when reading .x3d.gz, that is gzipped
-          (must pass through TGZFileStream)
+          (must pass through TGZipStreamDecompress)
           but also needs OnLoadForceMemoryStream. }
         NewResult := TMemoryStream.Create;
         ReadGrowingStream(Result, NewResult, true);
