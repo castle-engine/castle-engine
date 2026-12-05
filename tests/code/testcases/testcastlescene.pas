@@ -221,11 +221,122 @@ begin
   finally DestroyWindowForTest(Window) end;
 end;
 
+{ Helpers for testing effects on global lights.
+
+  The scenes are a floor, lit by a point light from another scene
+  (CastGlobalLights), with an effect that uses a texture of 2 x 1 pixels.
+  The effect projects the texture along the world X axis on the floor,
+  which is 10 units wide: the texture's left pixel on the floor's left (-X)
+  half, its right pixel on the right (+X) half. }
+
+{ Floor with the given material: a box 10 x 10 units wide, its top at Y = 0.
+  Also enables the EyeWorldSpace shader library, which the light effects use
+  to get the world positions of the lit points. }
+function LightEffectFloorScene(const Material: TAbstractMaterialNode): TX3DRootNode;
+var
+  EyeWorldSpaceLibrary: TEffectNode;
+  Shape: TShapeNode;
+  Box: TBoxNode;
+  Transform: TTransformNode;
+begin
+  Result := TX3DRootNode.Create;
+
+  EyeWorldSpaceLibrary := TEffectNode.Create;
+  EyeWorldSpaceLibrary.Language := slGLSL;
+  EyeWorldSpaceLibrary.FdShaderLibraries.Items.Add('castle-shader:/EyeWorldSpace.glsl');
+  Result.AddChildren(EyeWorldSpaceLibrary);
+
+  Box := TBoxNode.CreateWithShape(Shape);
+  Box.Size := Vector3(10, 0.2, 10);
+  Shape.Material := Material;
+  Transform := TTransformNode.Create;
+  Transform.Translation := Vector3(0, -0.1, 0);
+  Transform.AddChildren(Shape);
+  Result.AddChildren(Transform);
+end;
+
+{ Global point light 5 units above the floor's center, with an effect
+  whose fragment shader is EffectCode. The effect's field "test_light_texture"
+  has a texture of 2 x 1 pixels: LeftColor, RightColor. }
+function LightEffectLightScene(const EffectCode: String;
+  const LeftColor, RightColor: TCastleColor): TX3DRootNode;
+var
+  Image: TRGBImage;
+  Texture: TPixelTextureNode;
+  Part: TEffectPartNode;
+  Effect: TEffectNode;
+  Light: TPointLightNode;
+begin
+  Image := TRGBImage.Create(2, 1);
+  Image.Colors[0, 0, 0] := LeftColor;
+  Image.Colors[1, 0, 0] := RightColor;
+  Texture := TPixelTextureNode.Create;
+  Texture.FdImage.Value := Image;
+  Texture.TextureProperties := TTexturePropertiesNode.Create;
+  Texture.TextureProperties.MinificationFilter := minNearest;
+  Texture.TextureProperties.MagnificationFilter := magNearest;
+  Texture.TextureProperties.BoundaryModeS := bmClampToEdge;
+  Texture.TextureProperties.BoundaryModeT := bmClampToEdge;
+
+  Part := TEffectPartNode.Create;
+  Part.ShaderType := stFragment;
+  Part.Contents := EffectCode;
+  Effect := TEffectNode.Create;
+  Effect.Language := slGLSL;
+  Effect.AddCustomField(TSFNode.Create(Effect, true, 'test_light_texture',
+    [TAbstractTextureNode], Texture));
+  Effect.SetParts([Part]);
+
+  Light := TPointLightNode.Create;
+  Light.Global := true;
+  Light.Location := Vector3(0, 5, 0);
+  Light.Attenuation := Vector3(1, 0, 0);
+  Light.Radius := 100;
+  Light.SetEffects([Effect]);
+
+  Result := TX3DRootNode.Create;
+  Result.AddChildren(Light);
+end;
+
+{ Viewport filling the window, looking down at the whole floor. }
+function LightEffectViewport(const Window: TCastleWindow): TCastleViewport;
+begin
+  Result := TCastleViewport.Create(Window);
+  Result.FullSize := true;
+  Result.BackgroundColor := Black;
+  Result.Camera.SetView(
+    Vector3(0, 12, 0),
+    Vector3(0, -1, 0),
+    Vector3(0, 0, -1));
+  Window.Controls.InsertFront(Result);
+end;
+
+{ Render the window, and read the floor colors in the middles
+  of its left and right halves. }
+procedure LightEffectFloorColors(const Window: TCastleWindow;
+  const Viewport: TCastleViewport; out Left, Right: TCastleColor);
+
+  function FloorColor(const Image: TCastleImage; const X: Single): TCastleColor;
+  var
+    ScreenPosition: TVector2;
+  begin
+    ScreenPosition := Viewport.PositionFromWorld(Vector3(X, 0, 0));
+    Result := Image.Colors[Round(ScreenPosition.X), Round(ScreenPosition.Y), 0];
+  end;
+
+var
+  Image: TCastleImage;
+begin
+  Image := Window.SaveScreen;
+  try
+    Left := FloorColor(Image, -2.5);
+    Right := FloorColor(Image, 2.5);
+  finally FreeAndNil(Image) end;
+end;
+
 procedure TTestScene.TestGlobalLightEffectTexture;
 const
-  { The light's effect multiplies the light by the texture,
-    projected along the world X axis on the floor 10 units wide:
-    the texture is black on the left (-X) half, white on the right (+X) half. }
+  { Multiply the light by the texture's red component. }
   EffectCode =
     'uniform mat4 castle_CameraInverseMatrix;' + LineEnding +
     'varying vec4 castle_vertex_eye;' + LineEnding +
@@ -238,85 +349,8 @@ const
 var
   Window: TCastleWindow;
   Viewport: TCastleViewport;
+  FloorMaterial: TMaterialNode;
   LitScene, LightScene: TCastleScene;
-
-  function BuildLitScene: TX3DRootNode;
-  var
-    Library_: TEffectNode;
-    Shape: TShapeNode;
-    Material: TMaterialNode;
-    Box: TBoxNode;
-    Transform: TTransformNode;
-  begin
-    Result := TX3DRootNode.Create;
-
-    { Make castle_CameraInverseMatrix available to the light effect. }
-    Library_ := TEffectNode.Create;
-    Library_.Language := slGLSL;
-    Library_.FdShaderLibraries.Items.Add('castle-shader:/EyeWorldSpace.glsl');
-    Result.AddChildren(Library_);
-
-    Material := TMaterialNode.Create;
-    Material.DiffuseColor := WhiteRGB;
-    Box := TBoxNode.CreateWithShape(Shape);
-    Box.Size := Vector3(10, 0.2, 10);
-    Shape.Material := Material;
-    Transform := TTransformNode.Create;
-    Transform.Translation := Vector3(0, -0.1, 0);
-    Transform.AddChildren(Shape);
-    Result.AddChildren(Transform);
-  end;
-
-  function BuildLightScene: TX3DRootNode;
-  var
-    Light: TPointLightNode;
-    Effect: TEffectNode;
-    Part: TEffectPartNode;
-    Texture: TPixelTextureNode;
-    Image: TRGBImage;
-  begin
-    Image := TRGBImage.Create(2, 1);
-    Image.Colors[0, 0, 0] := Black;
-    Image.Colors[1, 0, 0] := White;
-    Texture := TPixelTextureNode.Create;
-    Texture.FdImage.Value := Image;
-    Texture.TextureProperties := TTexturePropertiesNode.Create;
-    Texture.TextureProperties.MinificationFilter := minNearest;
-    Texture.TextureProperties.MagnificationFilter := magNearest;
-    Texture.TextureProperties.BoundaryModeS := bmClampToEdge;
-    Texture.TextureProperties.BoundaryModeT := bmClampToEdge;
-
-    Effect := TEffectNode.Create;
-    Effect.Language := slGLSL;
-    Effect.AddCustomField(TSFNode.Create(Effect, true, 'test_light_texture',
-      [TAbstractTextureNode], Texture));
-    Part := TEffectPartNode.Create;
-    Part.ShaderType := stFragment;
-    Part.Contents := EffectCode;
-    Effect.SetParts([Part]);
-
-    Light := TPointLightNode.Create;
-    Light.Global := true;
-    Light.Location := Vector3(0, 5, 0);
-    Light.Attenuation := Vector3(1, 0, 0);
-    Light.Radius := 100;
-    Light.SetEffects([Effect]);
-
-    Result := TX3DRootNode.Create;
-    Result.AddChildren(Light);
-  end;
-
-  { Floor color at world (X, 0, 0). }
-  function FloorColor(const Image: TCastleImage; const X: Single): TCastleColor;
-  var
-    P: TVector2;
-  begin
-    P := Viewport.PositionFromWorld(Vector3(X, 0, 0));
-    Result := Image.Colors[Round(P.X), Round(P.Y), 0];
-  end;
-
-var
-  Image: TCastleImage;
   Left, Right: TCastleColor;
 begin
   if not CanCreateWindowForTest then
@@ -331,32 +365,22 @@ begin
     Window.Height := 400;
     Window.Open;
 
-    Viewport := TCastleViewport.Create(Window);
-    Viewport.FullSize := true;
-    Viewport.BackgroundColor := Black;
-    Viewport.Camera.SetView(
-      Vector3(0, 12, 0),
-      Vector3(0, -1, 0),
-      Vector3(0, 0, -1));
-    Window.Controls.InsertFront(Viewport);
+    Viewport := LightEffectViewport(Window);
 
+    FloorMaterial := TMaterialNode.Create;
+    FloorMaterial.DiffuseColor := WhiteRGB;
     LitScene := TCastleScene.Create(Window);
-    LitScene.Load(BuildLitScene, true);
+    LitScene.Load(LightEffectFloorScene(FloorMaterial), true);
     LitScene.RenderOptions.PhongShading := true;
     Viewport.Items.Add(LitScene);
 
     { The light is in another scene, lighting LitScene as a global light. }
     LightScene := TCastleScene.Create(Window);
-    LightScene.Load(BuildLightScene, true);
+    LightScene.Load(LightEffectLightScene(EffectCode, Black, White), true);
     LightScene.CastGlobalLights := true;
     Viewport.Items.Add(LightScene);
 
-    Image := Window.SaveScreen;
-    try
-      Left := FloorColor(Image, -2.5);
-      Right := FloorColor(Image, 2.5);
-    finally FreeAndNil(Image) end;
-
+    LightEffectFloorColors(Window, Viewport, Left, Right);
     // texture is black on the left: no light
     AssertTrue(Left.X < 0.05);
     // texture is white on the right: lit (the texture was bound)
