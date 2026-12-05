@@ -877,17 +877,19 @@ begin
     AddLightContribution(I);
   end;
 
-  FCountCasters := SumCasters;
-  FCountShadowsNotVisible := SumShadowsNotVisible;
-  FCountZPass := SumZPass;
-  FCountZFailNoLightCap := SumZFailNoLightCap;
-  FCountZFailAndLightCap := SumZFailAndLightCap;
-
   { Leave InternalPass like TGLShadowVolumeRenderer.Render does. }
   Params.InternalPass := 1;
 
   if DebugRender then
     RenderDebugShadowVolumes;
+
+  { Store the sums after RenderDebugShadowVolumes:
+    its InitFrustumAndLight calls reset the counters. }
+  FCountCasters := SumCasters;
+  FCountShadowsNotVisible := SumShadowsNotVisible;
+  FCountZPass := SumZPass;
+  FCountZFailNoLightCap := SumZFailNoLightCap;
+  FCountZFailAndLightCap := SumZFailAndLightCap;
 
   // render all transparent stuff, never in shadow
   PassParams.Init;
