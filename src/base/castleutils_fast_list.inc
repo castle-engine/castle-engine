@@ -76,6 +76,10 @@ type
       growing it by a factor (not only to MinimumCapacity)
       to make a series of such calls fast. }
     procedure Grow(const MinimumCapacity: TListSize);
+    { Make room for InsertCount items at Index, moving the following items
+      and increasing Count. The new items are not initialized.
+      Used by @link(Insert) and @link(InsertRange). }
+    procedure InsertSpace(const Index, InsertCount: TListSize);
   public
     destructor Destroy; override;
 
@@ -342,29 +346,29 @@ begin
   end;
 end;
 
-procedure TCastleFastList{$ifndef FPC}<T>{$endif}.Insert(const Index: TListSize; const Item: T);
+procedure TCastleFastList{$ifndef FPC}<T>{$endif}.InsertSpace(const Index, InsertCount: TListSize);
 begin
   if (Index < 0) or (Index > FCount) then
     raise EListError.CreateFmt('List index %d out of bounds (count %d)', [Index, FCount]);
-  if FCount = FCapacity then
-    Grow(FCount + 1);
+  if InsertCount = 0 then
+    Exit;
+  Grow(FCount + InsertCount);
   if Index < FCount then
-    System.Move(Ptr(Index)^, Ptr(Index + 1)^, SizeOf(T) * (FCount - Index));
+    System.Move(Ptr(Index)^, Ptr(Index + InsertCount)^, SizeOf(T) * (FCount - Index));
+  FCount := FCount + InsertCount;
+end;
+
+procedure TCastleFastList{$ifndef FPC}<T>{$endif}.Insert(const Index: TListSize; const Item: T);
+begin
+  InsertSpace(Index, 1);
   Ptr(Index)^ := Item;
-  Inc(FCount);
 end;
 
 procedure TCastleFastList{$ifndef FPC}<T>{$endif}.InsertRange(const Index: TListSize; const A: array of T);
 begin
-  if (Index < 0) or (Index > FCount) then
-    raise EListError.CreateFmt('List index %d out of bounds (count %d)', [Index, FCount]);
-  if Length(A) = 0 then
-    Exit;
-  Grow(FCount + Length(A));
-  if Index < FCount then
-    System.Move(Ptr(Index)^, Ptr(Index + Length(A))^, SizeOf(T) * (FCount - Index));
-  System.Move(A[0], Ptr(Index)^, SizeOf(T) * Length(A));
-  FCount := FCount + Length(A);
+  InsertSpace(Index, Length(A));
+  if Length(A) <> 0 then
+    System.Move(A[0], Ptr(Index)^, SizeOf(T) * Length(A));
 end;
 
 procedure TCastleFastList{$ifndef FPC}<T>{$endif}.Delete(const Index: TListSize);
@@ -489,30 +493,24 @@ begin
 end;
 
 procedure TCastleFastList{$ifndef FPC}<T>{$endif}.AddRange(const A: array of T);
-var
-  OldCount: TListSize;
 begin
   if Length(A) = 0 then
     Exit;
-  OldCount := FCount;
-  Grow(OldCount + Length(A));
-  System.Move(A[0], Ptr(OldCount)^, SizeOf(T) * Length(A));
-  FCount := OldCount + Length(A);
+  Grow(FCount + Length(A));
+  System.Move(A[0], Ptr(FCount)^, SizeOf(T) * Length(A));
+  FCount := FCount + Length(A);
 end;
 
 procedure TCastleFastList{$ifndef FPC}<T>{$endif}.AddSubRange(
   const Source: TCastleFastList {$ifndef FPC}<T>{$endif};
   const Index, AddCount: TListSize);
-var
-  OldCount: TListSize;
 begin
   if AddCount = 0 then
     Exit;
-  OldCount := FCount;
-  Grow(OldCount + AddCount);
-  { Source may be Self, so take its pointer after Grow }
-  System.Move(Source.Ptr(Index)^, Ptr(OldCount)^, SizeOf(T) * AddCount);
-  FCount := OldCount + AddCount;
+  Grow(FCount + AddCount);
+  { Source may be Self, whose memory Grow may move, so take its pointer after Grow. }
+  System.Move(Source.Ptr(Index)^, Ptr(FCount)^, SizeOf(T) * AddCount);
+  FCount := FCount + AddCount;
 end;
 
 procedure TCastleFastList{$ifndef FPC}<T>{$endif}.AssignLerpRange(const Fraction: Single;

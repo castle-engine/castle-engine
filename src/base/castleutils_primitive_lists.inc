@@ -392,8 +392,10 @@ procedure TSingleList.Sort;
       I := Lo;
       J := Hi;
       repeat
-        while L[I] < Pivot do Inc(I);
-        while L[J] > Pivot do Dec(J);
+        while L[I] < Pivot do
+          Inc(I);
+        while L[J] > Pivot do
+          Dec(J);
         if I <= J then
         begin
           Tmp := L[I];
@@ -403,7 +405,8 @@ procedure TSingleList.Sort;
           Dec(J);
         end;
       until I > J;
-      { recurse into the smaller part, loop on the larger }
+      { Recurse into the smaller part and loop on the larger one,
+        so the recursion depth stays logarithmic even in the worst case. }
       if J - Lo < Hi - I then
       begin
         QuickSort(Lo, J);

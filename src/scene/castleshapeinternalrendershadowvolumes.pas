@@ -106,9 +106,11 @@ begin
 end;
 
 var
-  { Lists used by RenderSilhouetteShadowVolume, shared by all calls.
-    They keep their memory (TCastleFastList descendants only grow),
-    so they are not allocated again for every shape and light. }
+  { Lists used by RenderSilhouetteShadowVolume, shared by all its calls.
+    They keep their memory between calls (TCastleFastList only grows),
+    so they are not allocated again for every shape and light.
+    Creating them in every call took 1/3 of that method's time
+    in levels with thousands of small shadow casters. }
   ScratchVertexes: TVector4List;
   ScratchTrianglesPlaneSide: TBooleanList;
 
@@ -422,15 +424,6 @@ begin
 
   Triangles := TrianglesListShadowCasters;
 
-  { The lists are shared by all calls (ScratchXxx) and keep their memory.
-    Creating lists here, and so growing them from zero for every shape
-    and light, took 1/3 of this method's time when a level has thousands
-    of small shadow casters. }
-  if ScratchVertexes = nil then
-  begin
-    ScratchVertexes := TVector4List.Create;
-    ScratchTrianglesPlaneSide := TBooleanList.Create;
-  end;
   TrianglesPlaneSide := ScratchTrianglesPlaneSide;
   Vertexes := ScratchVertexes;
   Vertexes.Clear;
@@ -529,6 +522,8 @@ begin
 end;
 
 initialization
+  ScratchVertexes := TVector4List.Create;
+  ScratchTrianglesPlaneSide := TBooleanList.Create;
 finalization
   FreeAndNil(ScratchVertexes);
   FreeAndNil(ScratchTrianglesPlaneSide);
