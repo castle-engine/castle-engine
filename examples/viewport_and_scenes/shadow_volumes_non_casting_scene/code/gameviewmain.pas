@@ -25,8 +25,8 @@
 
   Then we measure how long MainViewport.PrepareResources takes for it.
   When the level doesn't cast shadows, preparing it should not calculate
-  shadow volume edges, which for such a mesh takes a long time
-  (the calculation is quadratic in the number of border edges). }
+  shadow volume edges: for a mesh with this many border edges,
+  matching them up takes a long time. }
 unit GameViewMain;
 
 interface
