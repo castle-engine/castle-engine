@@ -109,6 +109,11 @@ type
       and clears FManifold/BordEdges variables. }
     procedure InvalidateManifoldAndBorderEdges;
 
+    { Are ManifoldEdges and BorderEdges already calculated (and valid).
+      Unlike reading ManifoldEdges or BorderEdges, this doesn't calculate them,
+      so it can test when the (possibly time-consuming) calculation happens. }
+    function ManifoldAndBorderEdgesCalculated: Boolean;
+
     { Removes svTrianglesListShadowCasters from Validities,
       and clears FTrianglesListShadowCasters variable. }
     procedure InvalidateTrianglesListShadowCasters;
@@ -417,6 +422,11 @@ function TShapeShadowVolumes.BorderEdges: TEdgeList;
 begin
   CalculateIfNeededManifoldAndBorderEdges;
   Result := FBorderEdges;
+end;
+
+function TShapeShadowVolumes.ManifoldAndBorderEdgesCalculated: Boolean;
+begin
+  Result := svManifoldAndBorderEdges in Validities;
 end;
 
 procedure TShapeShadowVolumes.InvalidateManifoldAndBorderEdges;
