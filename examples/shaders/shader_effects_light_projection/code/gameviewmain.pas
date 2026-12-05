@@ -63,8 +63,11 @@ uses SysUtils,
   CastleUtils;
 
 const
+  { The light circles at this height, around the Y axis. }
   LightHeight = 6.0;
-  LightOrbit = 1.5;
+  LightOrbitRadius = 1.5;
+  { Angle (in radians) the light moves along its orbit in a second. }
+  LightOrbitSpeed = 0.4;
   ImageNames: array [0..2] of String = (
     'stained glass',
     'window panes',
@@ -78,9 +81,12 @@ begin
 end;
 
 procedure TViewMain.UpdateLight;
+var
+  Angle: Single;
 begin
+  Angle := LightTime * LightOrbitSpeed;
   LightScene.Translation := Vector3(
-    Cos(LightTime * 0.4) * LightOrbit, LightHeight, Sin(LightTime * 0.4) * LightOrbit);
+    Cos(Angle) * LightOrbitRadius, LightHeight, Sin(Angle) * LightOrbitRadius);
   { The light is at (0, 0, 0) in LightScene,
     so its world position is the LightScene translation.
     Send, not just set the value, to update the shader uniform. }

@@ -213,14 +213,13 @@ type
       const Params: TRenderParams);
 
     { Prepare the textures used by our global lights (InternalGlobalLights):
-      textures inside the light's effects (in SFNode / MFNode fields of
-      Effect nodes in the light's "effects" field), and the textures of
-      EnvironmentLight.
+      the textures in the SFNode and MFNode fields of the Effect nodes
+      in each light's "effects" field, and the textures of EnvironmentLight.
 
-      Global lights may light shapes in other scenes, and shapes
+      Global lights may light shapes in other scenes, but shapes
       only prepare the textures of the lights in their own scene
       (TShape.EnumerateTextures goes over the shape's State.Lights),
-      so the scene owning the light takes care of it.
+      so the scene owning the lights prepares them.
 
       Preparing is a quick no-op for textures already prepared.
       Texture nodes release their resources themselves, when freed
@@ -1187,62 +1186,70 @@ end;
 
 procedure TCastleScene.PrepareGlobalLightsTextures;
 
-  procedure HandleTexture(const Tex: TX3DNode); forward;
+  procedure PrepareTexture(const Node: TX3DNode); forward;
 
-  { Textures in SFNode / MFNode fields of the nodes (Effect nodes). }
-  procedure HandleNodesFields(const Nodes: TMFNode);
+  { Prepare the textures in the SFNode and MFNode fields of an Effect node. }
+  procedure PrepareEffectTextures(const Effect: TEffectNode);
   var
-    I, J, K: Integer;
-    IDecls: TX3DInterfaceDeclarationList;
+    I, J: Integer;
     Field: TX3DField;
   begin
-    for I := 0 to Nodes.Count - 1 do
+    for I := 0 to Effect.InterfaceDeclarations.Count - 1 do
     begin
-      { Other nodes are not allowed in the effects fields,
-        they are only warned about when loading. }
-      if not (Nodes[I] is TEffectNode) then
-        Continue;
-      IDecls := Nodes[I].InterfaceDeclarations;
-      for J := 0 to IDecls.Count - 1 do
-      begin
-        Field := IDecls.Items[J].Field;
-        if Field is TSFNode then
-          HandleTexture(TSFNode(Field).Value)
-        else
-        if Field is TMFNode then
-          for K := 0 to TMFNode(Field).Count - 1 do
-            HandleTexture(TMFNode(Field)[K]);
-      end;
+      Field := Effect.InterfaceDeclarations.Items[I].Field;
+      if Field is TSFNode then
+        PrepareTexture(TSFNode(Field).Value)
+      else
+      if Field is TMFNode then
+        for J := 0 to TMFNode(Field).Count - 1 do
+          PrepareTexture(TMFNode(Field)[J]);
     end;
   end;
 
-  procedure HandleTexture(const Tex: TX3DNode);
+  { Prepare the textures used by the Effect nodes in an "effects" field. }
+  procedure PrepareEffectsTextures(const Effects: TMFNode);
   var
     I: Integer;
   begin
-    if not (Tex is TAbstractTextureNode) then
+    for I := 0 to Effects.Count - 1 do
+      { Other nodes are not allowed in "effects", loading only warns about them. }
+      if Effects[I] is TEffectNode then
+        PrepareEffectTextures(TEffectNode(Effects[I]));
+  end;
+
+  { Prepare Node if it is a texture, with the textures it uses itself. }
+  procedure PrepareTexture(const Node: TX3DNode);
+  var
+    I: Integer;
+    MultiTexture: TMultiTextureNode;
+  begin
+    if not (Node is TAbstractTextureNode) then
       Exit;
-    { Textures may use more textures through their "effects" field. }
-    if Tex is TAbstractSingleTextureNode then
-      HandleNodesFields(TAbstractSingleTextureNode(Tex).FdEffects);
-    if Tex is TMultiTextureNode then
-      for I := 0 to TMultiTextureNode(Tex).FdTexture.Count - 1 do
-        HandleTexture(TMultiTextureNode(Tex).FdTexture[I]);
-    TTextureResources.Prepare(RenderOptions, TAbstractTextureNode(Tex));
+    if Node is TAbstractSingleTextureNode then
+      PrepareEffectsTextures(TAbstractSingleTextureNode(Node).FdEffects);
+    if Node is TMultiTextureNode then
+    begin
+      MultiTexture := TMultiTextureNode(Node);
+      for I := 0 to MultiTexture.FdTexture.Count - 1 do
+        PrepareTexture(MultiTexture.FdTexture[I]);
+    end;
+    TTextureResources.Prepare(RenderOptions, TAbstractTextureNode(Node));
   end;
 
 var
   I: Integer;
   Light: TAbstractLightNode;
+  EnvironmentLight: TEnvironmentLightNode;
 begin
   for I := 0 to InternalGlobalLights.Count - 1 do
   begin
     Light := InternalGlobalLights.L[I].Node;
-    HandleNodesFields(Light.FdEffects);
+    PrepareEffectsTextures(Light.FdEffects);
     if Light is TEnvironmentLightNode then
     begin
-      HandleTexture(TEnvironmentLightNode(Light).FdDiffuseTexture.Value);
-      HandleTexture(TEnvironmentLightNode(Light).FdSpecularTexture.Value);
+      EnvironmentLight := TEnvironmentLightNode(Light);
+      PrepareTexture(EnvironmentLight.FdDiffuseTexture.Value);
+      PrepareTexture(EnvironmentLight.FdSpecularTexture.Value);
     end;
   end;
 end;
@@ -1827,7 +1834,7 @@ procedure TCastleScene.LocalRender(const Params: TRenderParams);
 begin
   inherited;
 
-  { Prepare textures of our global lights' effects before the frustum culling
+  { Prepare the textures of our global lights before the frustum culling
     below: a scene with only lights has an empty bounding box,
     but its lights may light other scenes. }
   if InternalEnableRendering and
