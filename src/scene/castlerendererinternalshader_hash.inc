@@ -40,15 +40,24 @@
       a given light source. Must be non-zero. }
     procedure AddPointer(Ptr: Pointer; const Multiplier: UInt32 = 1);
 
-    { Add enabled Effect nodes to the hash.
+    { Add the Effect node to the hash.
 
-      Multiplier allows to distinguish the same effects used at different
+      An effect with interface declarations (uniforms) is added by its
+      reference, so only the same node results in the same hash.
+      An effect without them is added by the hash of its code,
+      so equal effects (in different scenes, or created again later)
+      result in the same hash and share a shader program.
+
+      Multiplier allows to distinguish the same effect used at different
       "slots", when the generated shader code depends on the slot.
       E.g. effects on a light source should pass "light number + 1",
       effects on a texture should pass "texture unit + 1".
       This way the same Effect node used on a different light number
       (or texture unit) results in a different hash.
       Must be non-zero. }
+    procedure AddEffect(const Effect: TEffectNode; const Multiplier: UInt32 = 1);
+
+    { Add enabled Effect nodes to the hash, using @link(AddEffect). }
     procedure AddEffects(Nodes: TX3DNodeList; const Multiplier: UInt32 = 1); overload;
     procedure AddEffects(Nodes: TMFNode; const Multiplier: UInt32 = 1); overload;
 
@@ -119,22 +128,39 @@ begin
   Sum := Sum + (Round(F * 1000) + 1) * UniquePrimeNumber;
 end;
 
+procedure TShaderCodeHash.AddEffect(const Effect: TEffectNode; const Multiplier: UInt32);
+var
+  CodeHash, Value: UInt32;
+begin
+  { An effect with uniforms is added by its reference (pointer).
+    Merely equal GLSL source code is not enough to share the shader,
+    because effects with equal source code may still have different
+    uniform values, and sharing them would not be handled correctly here
+    --- we set uniform values on change, not every time before rendering
+    a shape. }
+  if not Effect.InternalCodeHash(CodeHash) then
+  begin
+    AddPointer(Effect, Multiplier);
+    Exit;
+  end;
+
+  Assert(Multiplier <> 0);
+  { "or 1" makes the value non-zero, so that the Multiplier always matters. }
+  Value := (CodeHash or 1) * Multiplier;
+  Sum := Sum + Value;
+  XorValue := XorValue xor Value;
+end;
+
 {$include norqcheckend.inc}
 
 procedure TShaderCodeHash.AddEffects(Nodes: TX3DNodeList; const Multiplier: UInt32);
 var
   I: Integer;
 begin
-  { We add to hash actual Effect node references (pointers), this way ensuring
-    that to share the same shader, effect nodes must be the same.
-    Merely equal GLSL source code is not enough (because effects with equal
-    source code may still have different uniform values, and sharing them
-    would not be handled correctly here --- we set uniform values on change,
-    not every time before rendering shape). }
   for I := 0 to Nodes.Count - 1 do
     if (Nodes[I] is TEffectNode) and
        TEffectNode(Nodes[I]).FdEnabled.Value then
-      AddPointer(Nodes[I], Multiplier);
+      AddEffect(TEffectNode(Nodes[I]), Multiplier);
 end;
 
 procedure TShaderCodeHash.AddEffects(Nodes: TMFNode; const Multiplier: UInt32);
@@ -144,7 +170,7 @@ begin
   for I := 0 to Nodes.Count - 1 do
     if (Nodes[I] is TEffectNode) and
        TEffectNode(Nodes[I]).FdEnabled.Value then
-      AddPointer(Nodes[I], Multiplier);
+      AddEffect(TEffectNode(Nodes[I]), Multiplier);
 end;
 
 function TShaderCodeHash.ToString: String;

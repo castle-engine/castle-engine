@@ -151,6 +151,18 @@
     procedure GroupBeforeTraverse(const State: TX3DGraphTraverseState; var WasPointingDeviceSensor: Boolean); override;
   public
     constructor Create(const AX3DName: String = ''; const ABaseUrl: String = ''); override;
+
+    { Calculate the hash of the effect's shader code (language,
+      shader libraries, parts' types and contents),
+      for the renderer's cache of shader programs.
+
+      Returns @false when the effect has interface declarations (uniforms
+      with values that belong to this node): such effect cannot share
+      a shader program with another Effect node, even one with equal code.
+      An effect without them is fully described by its code, so
+      2 such Effect nodes with equal code can share a shader program.
+      @exclude }
+    function InternalCodeHash(out Hash: UInt32): Boolean;
   {$I auto_generated_node_helpers/x3dnodes_effect.inc}
   end;
 
@@ -160,6 +172,8 @@
   strict private
     ContentsCached: boolean;
     ContentsCache: String;
+    ContentsHashCached: Boolean;
+    ContentsHashCache: UInt32;
     procedure EventUrlReceive(
       const Event: TX3DEvent; const Value: TX3DField; const Time: TX3DTime);
     function GetContents: String;
@@ -178,6 +192,11 @@
 
       Setting this overrides the URL field, to specify only the given shader code. }
     property Contents: String read GetContents write SetContents;
+
+    { Hash of @link(Contents).
+      Calculated once and cached, until the contents change.
+      @exclude }
+    function InternalContentsHash: UInt32;
 
   {$I auto_generated_node_helpers/x3dnodes_effectpart.inc}
   end;
@@ -518,12 +537,79 @@ begin
   CDataField := FdUrl;
 end;
 
+const
+  { Parameters of the FNV-1a hash,
+    see https://en.wikipedia.org/wiki/Fowler%E2%80%93Noll%E2%80%93Vo_hash_function . }
+  FnvOffsetBasis = UInt32(2166136261);
+  FnvPrime = 16777619;
+
+{$include norqcheckbegin.inc}
+
+{ FNV-1a hash of the string's raw bytes (whatever the String encoding is),
+  continuing from the Seed. }
+function StringHashFnv1a(const S: String; const Seed: UInt32): UInt32;
+var
+  P: PByte;
+  I: Integer;
+begin
+  Result := Seed;
+  P := PByte(Pointer(S));
+  for I := 1 to Length(S) * SizeOf(Char) do
+  begin
+    Result := (Result xor P^) * FnvPrime;
+    Inc(P);
+  end;
+end;
+
+function TEffectNode.InternalCodeHash(out Hash: UInt32): Boolean;
+var
+  I: Integer;
+  Part: TEffectPartNode;
+begin
+  Hash := 0;
+  { Uniforms have values that belong to this node, so the code alone
+    doesn't describe the effect. }
+  if InterfaceDeclarations.Count <> 0 then
+    Exit(false);
+
+  Hash := FnvOffsetBasis + UInt32(FdLanguage.EnumValue);
+  for I := 0 to FdShaderLibraries.Count - 1 do
+    Hash := StringHashFnv1a(FdShaderLibraries.Items[I], Hash * 31 + 7);
+  for I := 0 to FdParts.Count - 1 do
+    if FdParts[I] is TEffectPartNode then
+    begin
+      Part := TEffectPartNode(FdParts[I]);
+      Hash :=
+        (Hash * 31 + UInt32(Ord(Part.ShaderType)) + 1) * FnvPrime +
+        Part.InternalContentsHash;
+    end;
+  Result := true;
+end;
+
+{$include norqcheckend.inc}
+
+function TEffectPartNode.InternalContentsHash: UInt32;
+var
+  S: String;
+begin
+  { Call GetContents first: it reloads the contents if needed,
+    and then resets ContentsHashCached. }
+  S := GetContents;
+  if not ContentsHashCached then
+  begin
+    ContentsHashCache := StringHashFnv1a(S, FnvOffsetBasis);
+    ContentsHashCached := true;
+  end;
+  Result := ContentsHashCache;
+end;
+
 function TEffectPartNode.GetContents: String;
 begin
   if not ContentsCached then
   begin
     ContentsCache := ShaderLoadContents(Self, FdUrl);
     ContentsCached := true;
+    ContentsHashCached := false;
   end;
   Result := ContentsCache;
 end;
@@ -536,6 +622,7 @@ begin
   // an optimized way to initialize ContentsCache
   ContentsCache := Value;
   ContentsCached := true;
+  ContentsHashCached := false;
 end;
 
 procedure TEffectPartNode.EventUrlReceive(
