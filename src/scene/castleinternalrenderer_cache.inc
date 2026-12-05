@@ -1056,11 +1056,17 @@ begin
       Shader.LinkProgram(Result.ShaderProgram, ShapeNiceName);
     {$ifdef CASTLE_CANNOT_CATCH_EXCEPTIONS}
     if Result.ShaderProgram.ErrorOnCompileLink then
+    begin
       FreeAndNil(Result.ShaderProgram);
+      { Nothing is compiling now. EnsureFallbackProgram below may link
+        a fallback program, Program_Ready must not finish it again. }
+      Result.Pending := false;
+    end;
     {$endif}
   except on E: EGLSLError do
     begin
       FreeAndNil(Result.ShaderProgram);
+      Result.Pending := false;
       { Note: leave Result assigned and Result.Hash set,
         to avoid reinitializing this shader next time. }
       WritelnWarning('VRML/X3D', Format('Cannot use GLSL shader for shape "%s": %s',
@@ -1098,16 +1104,10 @@ end;
 function TRendererCache.Program_Ready(const ProgramCache: TShaderProgramCache;
   Shader: TShader; const ShapeNiceName: String): Boolean;
 begin
+  { Program_IncReference leaves Pending false when LinkProgramStart failed,
+    so a pending ShaderProgram is never nil. }
   if not ProgramCache.Pending then
     Exit(true);
-
-  { ShaderProgram is nil when LinkProgramStart already failed
-    (with CASTLE_CANNOT_CATCH_EXCEPTIONS) and there is no fallback program. }
-  if ProgramCache.ShaderProgram = nil then
-  begin
-    ProgramCache.Pending := false;
-    Exit(true);
-  end;
 
   if not ProgramCache.ShaderProgram.LinkReady then
     Exit(false);
