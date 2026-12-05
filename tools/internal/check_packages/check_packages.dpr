@@ -711,7 +711,7 @@ begin
 
       // Internal units only for FPC
       'src/audio/castleinternalsoxsoundbackend.pas',
-      'src/base/castleinternalgzio.pas',
+      'src/base/castleinternalcompatzstream.pas',
 
       // Internal unit only for Delphi/Android and Delphi/iOS (would have to go to FMX package, for now we just ignore it)
       'src/audio/castleinternalmediaplayersoundbackend.pas',

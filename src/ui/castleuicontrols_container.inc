@@ -216,6 +216,14 @@
       Descendants note: This is called from constructor,
       so it should not rely on any fields of the container being initialized yet. }
     function CreatePointerLock: TCastleAbstractPointerLock; virtual;
+
+    { Show or hide the on-screen keyboard.
+      These perform the lower-level job of @link(ShowOnScreenKeyboard) and
+      @link(HideOnScreenKeyboard).
+      The Container.ForceCaptureInput is already checked/set around them. }
+    procedure SystemShowOnScreenKeyboard(
+      const CurrentText: String; const PasswordMode: Boolean); virtual;
+    procedure SystemHideOnScreenKeyboard; virtual;
   public
     var
       { Optimize rendering of user interface.
@@ -1167,6 +1175,62 @@
 
     { @exclude }
     procedure InternalSetSafeBorderScaled(const Value: TVector4);
+
+    { Display the on-screen keyboard, sending following events to
+      the indicated control.
+      This control is also set as @link(TCastleContainer.ForceCaptureInput).
+
+      Support depends on the compiler:
+
+      @unorderedList(
+        @item(With FPC, this only works on Android.
+
+          For iOS: see issue https://github.com/castle-engine/castle-engine/issues/554 .
+
+          This also requires adding @code(<service name="keyboard" />)
+          to the Android services in @code(CastleEngineManifest.xml).
+          See example
+          @url(https://github.com/castle-engine/castle-engine/tree/master/examples/mobile/on_screen_keyboard examples/mobile/on_screen_keyboard)
+          and the @url(https://castle-engine.io/android_services Android service) documentation
+          for @url(https://github.com/castle-engine/castle-engine/tree/master/tools/build-tool/data/android/services/keyboard/README.adoc keyboard)
+          service.
+        )
+
+        @item(With Delphi, this works with both Android and iOS using FireMonkey
+          IFMXVirtualKeyboardService.)
+      )
+
+      Note: This will act regardless of the @link(TCastleApplicationProperties.TouchDevice
+      ApplicationProperties.TouchDevice) value. So, if one day we will enable
+      on-screen keyboards also on non-mobile devices, this will also show
+      the keyboard when requested.
+      To limit this to only work on mobile devices, simply call this only
+      when @link(TCastleApplicationProperties.TouchDevice
+      ApplicationProperties.TouchDevice).
+
+      Note: The @link(TCastleEdit) automatically does this,
+      when @link(TCastleEdit.AutoOnScreenKeyboard) is @true.
+      We expect that future UI controls also will handle this automatically,
+      so you should seldom need to call this explicitly.
+
+      @param(KeyboardTarget The control that should receive
+        the on-screen keyboard input.)
+
+      @param(CurrentText The current value of text to be edited.
+        TODO: Ignored with Delphi for now.)
+
+      @param(PasswordMode Indicates whether the text being edited is a password,
+        so it should not be displayed in plain text.
+        TODO: Ignored with Delphi for now.) }
+    procedure ShowOnScreenKeyboard(const KeyboardTarget: TCastleUserInterface;
+      const CurrentText: String; const PasswordMode: Boolean);
+
+    { Hides the on-screen keyboard.
+
+      Acts only when @link(TCastleContainer.ForceCaptureInput) points to
+      the same control. So it will be ignored unless @link(ShowOnScreenKeyboard)
+      was last used on the same control. }
+    procedure HideOnScreenKeyboard(const KeyboardTarget: TCastleUserInterface);
   end;
 
 {$endif read_interface}
@@ -2160,6 +2224,9 @@ function TCastleContainer.EventRelease(const Event: TInputPressRelease): Boolean
     end;
   end;
 
+var
+  IgnoreControl: TCastleUserInterface;
+
   function RecursiveRelease(const C: TCastleUserInterface): Boolean;
   var
     I: Integer;
@@ -2173,6 +2240,7 @@ function TCastleContainer.EventRelease(const Event: TInputPressRelease): Boolean
         { try C.PreviewRelease }
         if (not IsForceCaptureInput(C)) and
            (not IsPointerLockController(C)) and
+           (C <> IgnoreControl) and
            C.PreviewRelease(Event) then
           Exit(true);
 
@@ -2184,6 +2252,7 @@ function TCastleContainer.EventRelease(const Event: TInputPressRelease): Boolean
         { try C.Release }
         if (not IsForceCaptureInput(C)) and
            (not IsPointerLockController(C)) and
+           (C <> IgnoreControl) and
            C.Release(Event) then
           Exit(true);
       finally Dec(C.ProcessingEvents) end;
@@ -2210,8 +2279,10 @@ function TCastleContainer.EventRelease(const Event: TInputPressRelease): Boolean
   var
     I: Integer;
     Capture: TCastleUserInterface;
+    ReleaseCapturedLetsOtherControls: Boolean;
   begin
     Result := false;
+    IgnoreControl := nil;
 
     // pass to ForceCaptureInput
     if UseForceCaptureInput then
@@ -2228,8 +2299,16 @@ function TCastleContainer.EventRelease(const Event: TInputPressRelease): Boolean
         Exit(true);
     end;
 
-    // pass to control holding capture from FCaptureInput
-    if not FCaptureInput.TryGetValue(Event.FingerIndex, Capture) then
+    { Pass to control holding capture from FCaptureInput.
+
+      This is only for mouse / touch events, just like EventPress which only
+      captures for itMouseButton. Other events (keys, game controllers)
+      have FingerIndex = 0 that has no meaning for them, and they should
+      not go to FCaptureInput.
+      Otherwise, releasing a key while the mouse button is pressed
+      would send the key release only to the control capturing the mouse }
+    if (Event.EventType <> itMouseButton) or
+       (not FCaptureInput.TryGetValue(Event.FingerIndex, Capture)) then
       Capture := nil;
     if (Capture <> nil) and not UseControl(Capture) then
     begin
@@ -2248,8 +2327,16 @@ function TCastleContainer.EventRelease(const Event: TInputPressRelease): Boolean
        (not IsForceCaptureInput(Capture)) and
        (not IsPointerLockController(Capture)) then
     begin
+      // cache, in case NonRecursivePreviewAndRelease will free Capture
+      ReleaseCapturedLetsOtherControls := Capture.InternalReleaseCapturedLetsOtherControls;
       Result := NonRecursivePreviewAndRelease(Capture);
-      Exit; // if something is capturing the input, prevent other controls from getting the events
+      IgnoreControl := Capture;
+      { If something is capturing the input, prevent other controls from
+        getting the events. When InternalReleaseCapturedLetsOtherControls=false,
+        this "block others" applies regardless of the NonRecursivePreviewAndRelease
+        result. }
+      if (not ReleaseCapturedLetsOtherControls) or Result then
+        Exit;
     end;
 
     // pass to all Controls with TCastleUserInterface.Release event
@@ -3479,6 +3566,55 @@ end;
 function TCastleContainer.CreatePointerLock: TCastleAbstractPointerLock;
 begin
   Result := TCastleDesktopPointerLock.Create(Self);
+end;
+
+procedure TCastleContainer.ShowOnScreenKeyboard(
+  const KeyboardTarget: TCastleUserInterface;
+  const CurrentText: String; const PasswordMode: Boolean);
+var
+  OldKeyboardTarget: TCastleUserInterface;
+begin
+  OldKeyboardTarget := ForceCaptureInput;
+
+  { Set ForceCaptureInput to control that will show keyboard.
+    Do this before unfocusing the previous control
+    ("OldKeyboardTarget.Focused := false" below),
+    so that its HideOnScreenKeyboard does nothing.
+    This way switching between e.g. two TCastleEdit doesn't hide and immediately
+    show the keyboard again (which causes flicker, and with FMX causes
+    a delayed "keyboard hidden" notification that would unfocus the new control). }
+  ForceCaptureInput := KeyboardTarget;
+
+  { Remove focus from another control }
+  if (OldKeyboardTarget <> nil) and
+     (OldKeyboardTarget <> KeyboardTarget) then
+    OldKeyboardTarget.Focused := false;
+
+  { Send message to open keyboard. }
+  SystemShowOnScreenKeyboard(CurrentText, PasswordMode);
+end;
+
+procedure TCastleContainer.HideOnScreenKeyboard(
+  const KeyboardTarget: TCastleUserInterface);
+begin
+  { Don't hide keyboard if another control has displayed it }
+  if ForceCaptureInput = KeyboardTarget then
+  begin
+    SystemHideOnScreenKeyboard;
+    ForceCaptureInput := nil;
+  end;
+end;
+
+procedure TCastleContainer.SystemShowOnScreenKeyboard(
+  const CurrentText: String; const PasswordMode: Boolean);
+begin
+  Messaging.Send(['castle-show-keyboard', CurrentText,
+    Iff(PasswordMode, 'true', 'false')]);
+end;
+
+procedure TCastleContainer.SystemHideOnScreenKeyboard;
+begin
+  Messaging.Send(['castle-hide-keyboard']);
 end;
 
 {$endif read_implementation}

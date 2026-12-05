@@ -1,6 +1,6 @@
 // -*- compile-command: "./test_single_testcase.sh TTestSceneCore" -*-
 {
-  Copyright 2020-2025 Michalis Kamburelis.
+  Copyright 2020-2026 Michalis Kamburelis.
 
   This file is part of "Castle Game Engine".
 
@@ -21,16 +21,24 @@ interface
 
 uses
   Classes, SysUtils,
-  CastleTester, CastleSceneCore, X3DNodes;
+  CastleTester, CastleSceneCore, X3DNodes, X3DFields, X3DTime;
 
 type
   TTestSceneCore = class(TCastleTestCase)
   strict private
     SearchingForDescription: string;
     WarningFlag: Boolean;
+    { Used by TestTimeSensorCycleEvents. }
+    CycleEventsLog: TStringList;
+    LastFraction: Single;
     function SearchingForDescriptionCallback(Node: TX3DNode): Pointer;
     procedure NodeMultipleTimesWarning(const Category, S: string);
     procedure OnWarningFlag(const Category, S: string);
+    { Used by TestTimeSensorCycleEvents. }
+    procedure CycleEventReceive(
+      const Event: TX3DEvent; const Value: TX3DField; const Time: TX3DTime);
+    procedure FractionReceive(
+      const Event: TX3DEvent; const Value: TX3DField; const Time: TX3DTime);
     { Load scene and expect a warning during loading.
       Raises error if no warnings occurred. }
     procedure LoadSceneRequireWarning(const Scene: TCastleSceneCore; const Url: String);
@@ -74,14 +82,35 @@ type
     procedure TestValidScene;
     procedure TestInternalDetectedWholeSceneManifold;
     procedure TestMaterialInfo;
+    procedure TestRadiusProjectionNearFromSizeOrNot;
+    procedure TestTransformChangeThenChangedAll;
+    procedure TestIsBoundRouteDuringChangedAll;
+    { Test loading MorphTargets, MorphTarget, CoordinateInterpolator1D
+      and routing interpolator output to MorphTargets.weights. }
+    procedure TestMorphTargets;
+    { Load changes camera to the initial viewpoint immediately,
+      without animated transition.
+      But later viewpoint binding (not from Load) is still animated. }
+    procedure TestLoadViewpointImmediate;
+    { Like castle-model-viewer "Reopen": camera set right after Load remains.
+      See https://github.com/castle-engine/castle-model-viewer/issues/150 . }
+    procedure TestReloadKeepsCamera;
+    { Anchor to "other_file#viewpoint_name" changes camera
+      to the viewpoint_name immediately, without animated transition. }
+    procedure TestAnchorViewpointImmediate;
+    { TimeSensor sends cycleCount, cycleComplete, cycleCompleteTime
+      (for both looping and non-looping sensors),
+      in correct order relative to cycleTime and isActive. }
+    procedure TestTimeSensorCycleEvents;
   end;
 
 implementation
 
 uses X3DLoad, CastleVectors, CastleShapes,
-  CastleTimeUtils, CastleStringUtils, X3DFields, CastleViewport, CastleBoxes,
+  CastleTimeUtils, CastleStringUtils, CastleViewport, CastleBoxes,
   CastleFilesUtils, CastleScene, CastleTransform, CastleApplicationProperties,
-  CastleUriUtils, CastleColors, CastleRenderOptions, CastleTestUtils;
+  CastleUriUtils, CastleColors, CastleRenderOptions, CastleTestUtils,
+  CastleCameras, CastleUtils;
 
 procedure TTestSceneCore.TestBorderManifoldEdges;
 var
@@ -1473,6 +1502,628 @@ begin
     AssertTrue((ShapesList[0].State.MainTexture as TImageTextureNode).FdUrl.Count = 1);
     AssertTrue((ShapesList[0].State.MainTexture as TImageTextureNode).FdUrl.Items[0] = 'test_texture_from_material.png');
   finally FreeAndNil(Scene) end;
+end;
+
+procedure TTestSceneCore.TestRadiusProjectionNearFromSizeOrNot;
+
+  function LoadX3DClassicFromString(const FileContents: string): TX3DRootNode;
+  var
+    Stream: TStringStream;
+  begin
+    Stream := TStringStream.Create(FileContents);
+    try
+      Result := LoadNode(Stream, '', 'model/x3d+vrml');
+    finally FreeAndNil(Stream) end;
+  end;
+
+  { Note: Scenes below are not part of any viewport (world), so we cannot use
+    Scene.WorldBoundingBox (would raise ENotAddedToWorld).
+    Scene.LocalBoundingBox is equal, as scene is not transformed. }
+
+  { Test Scene.InternalUpdateCamera/Navigation. }
+  procedure TestIgnoreSize(const Model: String; out Radius, ProjectionNear: Single);
+  var
+    Scene: TCastleSceneCore;
+    Camera: TCastleCamera;
+    Navigation: TCastleNavigation;
+  begin
+    Scene := TCastleSceneCore.Create(nil);
+    try
+      Camera := TCastleCamera.Create(Scene);
+      Navigation := TCastleNavigation.Create(Scene);
+      Scene.Load(LoadX3DClassicFromString(Model), true);
+      Scene.InternalUpdateCamera(Camera, Scene.LocalBoundingBox, false, false);
+      Scene.InternalUpdateNavigation(Navigation);
+      Radius := Navigation.Radius;
+      ProjectionNear := Camera.ProjectionNear;
+    finally FreeAndNil(Scene) end;
+  end;
+
+  { Test Scene.RadiusProjectionNearFromSize. }
+  procedure TestSize(const Model: String; out Radius, ProjectionNear: Single);
+  var
+    Scene: TCastleSceneCore;
+    Camera: TCastleCamera;
+    Navigation: TCastleNavigation;
+  begin
+    Scene := TCastleSceneCore.Create(nil);
+    try
+      Camera := TCastleCamera.Create(Scene);
+      Navigation := TCastleNavigation.Create(Scene);
+      Scene.Load(LoadX3DClassicFromString(Model), true);
+      Scene.RadiusProjectionNearFromSize(Scene.LocalBoundingBox, Camera, Navigation);
+      Radius := Navigation.Radius;
+      ProjectionNear := Camera.ProjectionNear;
+    finally FreeAndNil(Scene) end;
+  end;
+
+const
+  { Copy of WorldBoxSizeToRadius from TCastleSceneCore.RadiusProjectionNearFromSize. }
+  WorldBoxSizeToRadius = 0.005;
+  BoxSize = 123456;
+  Epsilon = 0.001;
+
+  Model_Nothing =
+    '#X3D V4.0 utf8' + NL +
+    'PROFILE Interchange' + NL +
+    'Shape { geometry Box { size 123456 123456 123456 } }';
+
+  Model_EmptyViewpoint =
+    '#X3D V4.0 utf8' + NL +
+    'PROFILE Interchange' + NL +
+    'Viewpoint {}' + NL + // no Viewpoint.nearDistance, so it affects nothing
+    'Shape { geometry Box { size 123456 123456 123456 } }';
+
+  Model_ViewpointNearDistance =
+    '#X3D V4.0 utf8' + NL +
+    'PROFILE Interchange' + NL +
+    'Viewpoint { nearDistance 666 }' + NL +
+    'Shape { geometry Box { size 123456 123456 123456 } }';
+
+  Model_NavigationInfoLargeRadius =
+    '#X3D V4.0 utf8' + NL +
+    'PROFILE Interchange' + NL +
+    // avatarSize affects radius, but does not make projection near larger,
+    // to not cause clipping by adding NavigationInfo.
+    'NavigationInfo {}' + NL +
+    'Shape { geometry Box { size 123456 123456 123456 } }';
+
+  Model_NavigationInfoSmallRadius =
+    '#X3D V4.0 utf8' + NL +
+    'PROFILE Interchange' + NL +
+    // avatarSize affects radius, and forces projection near to also be smaller.
+    'NavigationInfo { avatarSize [0.01 1.6 0.75] }' + NL +
+    'Shape { geometry Box { size 123456 123456 123456 } }';
+
+var
+  Radius, ProjectionNear: Single;
+begin
+  { No Viewpoint, no NavigationInfo,
+    and using InternalUpdateCamera/Navigation so:
+    - default radius (independent of size)
+    - near plane left 0 (TCastleViewport.CalculateProjection would calculate it
+      in real usage) }
+  TestIgnoreSize(Model_Nothing, Radius, ProjectionNear);
+  AssertSameValue(DefaultCameraRadius, Radius, Epsilon);
+  AssertSameValue(0, ProjectionNear, Epsilon);
+
+  { No Viewpoint, no NavigationInfo,
+    and using RadiusProjectionNearFromSize so:
+    - radius corresponds to size
+    - near plane corresponds to size. }
+  TestSize(Model_Nothing, Radius, ProjectionNear);
+  AssertSameValue(BoxSize * WorldBoxSizeToRadius, Radius, Epsilon);
+  AssertSameValue(BoxSize * WorldBoxSizeToRadius * RadiusToProjectionNear, ProjectionNear, Epsilon);
+
+  { Viewpoint without nearDistance changes nothing. }
+  TestIgnoreSize(Model_EmptyViewpoint, Radius, ProjectionNear);
+  AssertSameValue(DefaultCameraRadius, Radius, Epsilon);
+  AssertSameValue(0, ProjectionNear, Epsilon);
+
+  TestSize(Model_EmptyViewpoint, Radius, ProjectionNear);
+  AssertSameValue(BoxSize * WorldBoxSizeToRadius, Radius, Epsilon);
+  AssertSameValue(BoxSize * WorldBoxSizeToRadius * RadiusToProjectionNear, ProjectionNear, Epsilon);
+
+  { Viewpoint.nearDistance determines projection near,
+    radius is not affected by it. }
+  TestIgnoreSize(Model_ViewpointNearDistance, Radius, ProjectionNear);
+  AssertSameValue(DefaultCameraRadius, Radius, Epsilon);
+  AssertSameValue(666, ProjectionNear, Epsilon);
+
+  TestSize(Model_ViewpointNearDistance, Radius, ProjectionNear);
+  AssertSameValue(BoxSize * WorldBoxSizeToRadius, Radius, Epsilon);
+  AssertSameValue(666, ProjectionNear, Epsilon);
+
+  { NavigationInfo with default avatarSize (radius 0.25) determines radius,
+    but projection near is capped by DefaultCameraRadius,
+    regardless of using RadiusProjectionNearFromSize. }
+  TestIgnoreSize(Model_NavigationInfoLargeRadius, Radius, ProjectionNear);
+  AssertSameValue(0.25, Radius, Epsilon);
+  AssertSameValue(DefaultCameraRadius * RadiusToProjectionNear, ProjectionNear, Epsilon);
+
+  TestSize(Model_NavigationInfoLargeRadius, Radius, ProjectionNear);
+  AssertSameValue(0.25, Radius, Epsilon);
+  AssertSameValue(DefaultCameraRadius * RadiusToProjectionNear, ProjectionNear, Epsilon);
+
+  { NavigationInfo with small avatarSize determines radius and projection near,
+    regardless of using RadiusProjectionNearFromSize. }
+  TestIgnoreSize(Model_NavigationInfoSmallRadius, Radius, ProjectionNear);
+  AssertSameValue(0.01, Radius, Epsilon);
+  AssertSameValue(0.01 * RadiusToProjectionNear, ProjectionNear, Epsilon);
+
+  TestSize(Model_NavigationInfoSmallRadius, Radius, ProjectionNear);
+  AssertSameValue(0.01, Radius, Epsilon);
+  AssertSameValue(0.01 * RadiusToProjectionNear, ProjectionNear, Epsilon);
+end;
+
+procedure TTestSceneCore.TestTransformChangeThenChangedAll;
+
+  function NewBoxShape: TShapeNode;
+  begin
+    Result := TShapeNode.Create;
+    Result.Geometry := TBoxNode.Create;
+  end;
+
+var
+  Scene: TCastleScene;
+  Root: TX3DRootNode;
+  Transform: TTransformNode;
+  I: Integer;
+begin
+  { Changing a Transform node schedules its TShapeTreeTransform in
+    TransformationDirty. When ChangedAll happens before the next
+    FinishTransformationChanges (here: a node is added to the scene),
+    the shape tree is freed, and TransformationDirty must not keep
+    the freed instances.
+
+    Without the fix, FinishTransformationChanges (called by IncreaseTime)
+    used freed memory. It shows as EInvalidCast or EAccessViolation
+    when the tests are compiled with heaptrc (-gh), which fills freed memory,
+    otherwise it may corrupt the heap silently. }
+
+  Root := TX3DRootNode.Create;
+  Transform := TTransformNode.Create;
+  Transform.AddChildren(NewBoxShape);
+  Root.AddChildren(Transform);
+
+  Scene := TCastleScene.Create(nil);
+  try
+    Scene.Load(Root, true);
+    for I := 1 to 100 do
+    begin
+      Transform.Translation := Vector3(I, 0, 0);
+      Root.AddChildren(NewBoxShape);
+      Scene.IncreaseTime(0.1);
+    end;
+    { The transformation is applied, in the new shape tree.
+      The moved box spans X in [99, 101], the 100 boxes at the origin [-1, 1]. }
+    AssertSameValue(101, Scene.BoundingBox.Data[1].X, 0.01);
+    AssertSameValue(-1, Scene.BoundingBox.Data[0].X, 0.01);
+  finally
+    FreeAndNil(Scene);
+  end;
+end;
+
+procedure TTestSceneCore.TestIsBoundRouteDuringChangedAll;
+var
+  Scene: TCastleScene;
+  Root: TX3DRootNode;
+  First, Content: TGroupNode;
+  Viewpoint: TViewpointNode;
+  Shape: TShapeNode;
+begin
+  { ChangedAll binds the first Viewpoint (PushIfEmpty during traversing).
+    The isBound event is routed to Content.visible, and changing it
+    causes ScheduleChangedAll.
+
+    Without the fix, isBound was sent immediately, in the middle of
+    traversing, so a nested ChangedAll freed the Shapes tree
+    that the outer ChangedAll was still building (it next traverses Content).
+    Like TestTransformChangeThenChangedAll, this is reliably visible
+    when the tests are compiled with heaptrc (-gh).
+
+    Note that Viewpoint is added after loading.
+    During the 1st ChangedAll (from Load), nodes do not have
+    TX3DNode.Scene assigned yet during traversing,
+    so changing Content.visible would not reach the scene. }
+
+  Root := TX3DRootNode.Create;
+
+  First := TGroupNode.Create;
+  Root.AddChildren(First);
+
+  Shape := TShapeNode.Create;
+  Shape.Geometry := TBoxNode.Create;
+  Content := TGroupNode.Create;
+  Content.Visible := false;
+  Content.AddChildren(Shape);
+  Root.AddChildren(Content);
+
+  Scene := TCastleScene.Create(nil);
+  try
+    Scene.Load(Root, true);
+    AssertTrue(Scene.ViewpointStack.Top = nil);
+    AssertEquals(0, Scene.Shapes.TraverseList(true, true).Count);
+
+    Viewpoint := TViewpointNode.Create;
+    Root.AddRoute(Viewpoint.EventIsBound, Content.FdVisible);
+    { Causes ChangedAll, that binds Viewpoint. }
+    First.AddChildren(Viewpoint);
+
+    AssertTrue(Scene.ViewpointStack.Top = Viewpoint);
+    AssertTrue(Content.Visible);
+    AssertEquals(1, Scene.Shapes.TraverseList(true, true).Count);
+  finally
+    FreeAndNil(Scene);
+  end;
+end;
+
+procedure TTestSceneCore.TestMorphTargets;
+
+  procedure AssertWeights(const MorphTargets: TMorphTargetsNode;
+    const Expected0, Expected1: Single);
+  begin
+    AssertEquals(2, MorphTargets.FdWeights.Items.Count);
+    AssertSameValue(Expected0, MorphTargets.FdWeights.Items[0], 0.001);
+    AssertSameValue(Expected1, MorphTargets.FdWeights.Items[1], 0.001);
+  end;
+
+var
+  Scene: TCastleSceneCore;
+  MorphTargets: TMorphTargetsNode;
+  Interpolator: TCoordinateInterpolator1DNode;
+  Geometry: TIndexedTriangleSetNode;
+begin
+  ApplicationProperties.OnWarning.Add({$ifdef FPC}@{$endif}OnWarningRaiseException);
+  try
+    Scene := TCastleSceneCore.Create(nil);
+    try
+      Scene.Load('castle-data:/morph_targets.x3dv');
+      Scene.ProcessEvents := true;
+
+      Geometry := (Scene.RootNode.FdChildren[0] as TShapeNode).Geometry as TIndexedTriangleSetNode;
+      MorphTargets := Scene.Node(TMorphTargetsNode, '_1') as TMorphTargetsNode;
+      Interpolator := Scene.Node(TCoordinateInterpolator1DNode, 'WeightsInterpolator') as TCoordinateInterpolator1DNode;
+
+      AssertTrue(Geometry.Targets = MorphTargets);
+      AssertEquals(2, MorphTargets.FdTargets.Count);
+      AssertTrue(MorphTargets.FdTargets[0] is TMorphTargetNode);
+      AssertEquals(1, TMorphTargetNode(MorphTargets.FdTargets[0]).FdDisplacements.Count);
+      AssertTrue(TMorphTargetNode(MorphTargets.FdTargets[0]).FdDisplacements[0] is TCoordinateNode);
+      AssertWeights(MorphTargets, 0.5, 0.5);
+
+      // keyValue has 2 values per key, these should be routed to MorphTargets.weights
+      Interpolator.EventSet_fraction.Send(0, Scene.NextEventTime);
+      AssertWeights(MorphTargets, 0, 0);
+      Interpolator.EventSet_fraction.Send(0.375, Scene.NextEventTime);
+      AssertWeights(MorphTargets, 0.5, 1);
+      Interpolator.EventSet_fraction.Send(0.75, Scene.NextEventTime);
+      AssertWeights(MorphTargets, 1, 0);
+      Interpolator.EventSet_fraction.Send(1, Scene.NextEventTime);
+      AssertWeights(MorphTargets, 0, 0);
+    finally FreeAndNil(Scene) end;
+  finally
+    ApplicationProperties.OnWarning.Remove({$ifdef FPC}@{$endif}OnWarningRaiseException);
+  end;
+end;
+
+{ Create viewport with Scene as MainScene and AutoCamera,
+  so that camera follows the viewpoint bound in Scene,
+  like in castle-model-viewer. Scene is owned by the viewport. }
+function CreateViewportWithMainScene(out Scene: TCastleScene): TCastleViewport;
+begin
+  Result := TCastleViewport.Create(nil);
+  Scene := TCastleScene.Create(Result);
+  Scene.ProcessEvents := true;
+  Result.Items.Add(Scene);
+  {$warnings off} // using deprecated AutoCamera and MainScene, castle-model-viewer relies on them
+  Result.AutoCamera := true;
+  Result.Items.MainScene := Scene;
+  {$warnings on}
+end;
+
+procedure TTestSceneCore.TestLoadViewpointImmediate;
+var
+  Viewport: TCastleViewport;
+  Scene: TCastleScene;
+  RemoveMe: TRemoveType;
+begin
+  { Note: Our test models have explictly NavigationInfo.transitionType = LINEAR,
+    (though this is the default anyway for NavigationInfo
+    and it is also used when no NavigationInfo is defined)
+    so viewpoint changes are animated unless Load makes them immediate. }
+
+  Viewport := CreateViewportWithMainScene(Scene);
+  try
+    { Load into empty scene. }
+    Scene.Load('castle-data:/viewpoint_immediate/first.x3dv');
+    AssertFalse(Viewport.Camera.Animation);
+    AssertVectorEquals(Vector3(0, 0, 5), Viewport.Camera.Translation);
+
+    { Load into scene that already has a bound viewpoint,
+      like opening a new file in castle-model-viewer. }
+    Scene.Load('castle-data:/viewpoint_immediate/second.x3dv');
+    AssertFalse(Viewport.Camera.Animation);
+    AssertVectorEquals(Vector3(0, 0, 10), Viewport.Camera.Translation);
+
+    { Binding a viewpoint later (not from Load) is animated.
+      This checks that Load did not leave transitions disabled.
+      It also checks that this test can detect animated transitions at all. }
+    (Scene.Node(TViewpointNode, 'SecondViewpoint') as TViewpointNode).Bound := true;
+    AssertTrue(Viewport.Camera.Animation);
+    AssertVectorEquals(Vector3(0, 0, 10), Viewport.Camera.Translation);
+
+    RemoveMe := rtNone;
+    Viewport.Camera.Update(2, RemoveMe); // longer than NavigationInfo.transitionTime
+    AssertFalse(Viewport.Camera.Animation);
+    AssertVectorEquals(Vector3(0, 0, 20), Viewport.Camera.Translation);
+  finally FreeAndNil(Viewport) end;
+end;
+
+procedure TTestSceneCore.TestReloadKeepsCamera;
+var
+  Viewport: TCastleViewport;
+  Scene: TCastleScene;
+  RemoveMe: TRemoveType;
+  Pos, Dir, Up: TVector3;
+begin
+  Viewport := CreateViewportWithMainScene(Scene);
+  try
+    Scene.Load('castle-data:/viewpoint_immediate/second.x3dv');
+
+    { User moves camera away from the viewpoint. }
+    Viewport.Camera.SetWorldView(
+      Vector3(1, 2, 3), Vector3(1, 0, 0), Vector3(0, 1, 0));
+
+    { Reopen, like castle-model-viewer does:
+      save camera, load the same file again, restore camera. }
+    Viewport.Camera.GetWorldView(Pos, Dir, Up);
+    Scene.Load('castle-data:/viewpoint_immediate/second.x3dv');
+    AssertFalse(Viewport.Camera.Animation);
+    AssertVectorEquals(Vector3(0, 0, 10), Viewport.Camera.Translation);
+    Viewport.Camera.SetWorldView(Pos, Dir, Up);
+
+    { Time passes. If Load started an animated transition,
+      it would now override the restored camera. }
+    RemoveMe := rtNone;
+    Viewport.Camera.Update(2, RemoveMe);
+    AssertVectorEquals(Vector3(1, 2, 3), Viewport.Camera.Translation);
+    AssertVectorEquals(Vector3(1, 0, 0), Viewport.Camera.Direction);
+  finally FreeAndNil(Viewport) end;
+end;
+
+procedure TTestSceneCore.TestAnchorViewpointImmediate;
+var
+  Viewport: TCastleViewport;
+  Scene: TCastleScene;
+  Collision: TRayCollision;
+begin
+  { Raise exception on warnings, e.g. when Anchor cannot load the file
+    or cannot find the viewpoint (TAnchorNode.LoadAnchor only makes
+    warnings then). }
+  ApplicationProperties.OnWarning.Add({$ifdef FPC}@{$endif}OnWarningRaiseException);
+  try
+    Viewport := CreateViewportWithMainScene(Scene);
+    try
+      { Necessary to have Triangle in TRayCollisionNode,
+        and thus make pointing device sensors (like Anchor) work. }
+      Scene.PreciseCollisions := true;
+      Scene.Load('castle-data:/viewpoint_immediate/first.x3dv');
+      AssertVectorEquals(Vector3(0, 0, 5), Viewport.Camera.Translation);
+
+      { Click on the box inside Anchor with url "second.x3dv#SecondViewpoint". }
+      Collision := Viewport.Items.WorldRay(Vector3(0, 0, 3), Vector3(0, 0, -1));
+      try
+        AssertTrue(Collision <> nil);
+        AssertTrue(Collision.First.Item = Scene);
+        AssertTrue(Collision.First.Triangle <> nil);
+        AssertTrue(Scene.PointingDevicePress(Collision.First, Collision.Distance));
+      finally FreeAndNil(Collision) end;
+
+      { Anchor loaded second.x3dv and bound SecondViewpoint,
+        not the first viewpoint in that file. }
+      AssertTrue(Scene.ViewpointStack.Top <> nil);
+      AssertEquals('SecondViewpoint', Scene.ViewpointStack.Top.X3DName);
+
+      AssertFalse(Viewport.Camera.Animation);
+      AssertVectorEquals(Vector3(0, 0, 20), Viewport.Camera.Translation);
+    finally FreeAndNil(Viewport) end;
+  finally
+    ApplicationProperties.OnWarning.Remove({$ifdef FPC}@{$endif}OnWarningRaiseException);
+  end;
+end;
+
+procedure TTestSceneCore.CycleEventReceive(
+  const Event: TX3DEvent; const Value: TX3DField; const Time: TX3DTime);
+
+  function FieldToString(const Field: TX3DField): String;
+  begin
+    if Field is TSFBool then
+      Result := BoolToStr(TSFBool(Field).Value, true)
+    else
+    if Field is TSFInt32 then
+      Result := IntToStr(TSFInt32(Field).Value)
+    else
+    if Field is TSFTime then
+      Result := FormatDot('%.2f', [TSFTime(Field).Value])
+    else
+      raise Exception.CreateFmt('Unexpected field type %s', [Field.ClassName]);
+  end;
+
+begin
+  CycleEventsLog.Add(
+    (Event.ParentNode as TX3DNode).X3DName + '.' +
+    Event.X3DName + '=' + FieldToString(Value));
+end;
+
+procedure TTestSceneCore.FractionReceive(
+  const Event: TX3DEvent; const Value: TX3DField; const Time: TX3DTime);
+begin
+  LastFraction := (Value as TSFFloat).Value;
+end;
+
+procedure TTestSceneCore.TestTimeSensorCycleEvents;
+var
+  Scene: TCastleSceneCore;
+  LoopSensor, OnceSensor, LateLoopSensor: TTimeSensorNode;
+
+  procedure ObserveEvents(const Sensor: TTimeSensorNode);
+  begin
+    Sensor.EventIsActive.AddNotification({$ifdef FPC}@{$endif} CycleEventReceive);
+    Sensor.EventCycleTime.AddNotification({$ifdef FPC}@{$endif} CycleEventReceive);
+    Sensor.EventCycleCount.AddNotification({$ifdef FPC}@{$endif} CycleEventReceive);
+    Sensor.EventCycleComplete.AddNotification({$ifdef FPC}@{$endif} CycleEventReceive);
+    Sensor.EventCycleCompleteTime.AddNotification({$ifdef FPC}@{$endif} CycleEventReceive);
+  end;
+
+  { Events sent by given sensor (since last AssertEvents), separated by spaces. }
+  function SensorEvents(const Sensor: TTimeSensorNode): String;
+  var
+    S, Prefix: String;
+  begin
+    Result := '';
+    Prefix := Sensor.X3DName + '.';
+    for S in CycleEventsLog do
+      if IsPrefix(Prefix, S, false) then
+        Result := SAppendPart(Result, ' ', PrefixRemove(Prefix, S, false));
+  end;
+
+  { Check events sent by each sensor (since last AssertEvents).
+    We check events of each sensor separately,
+    as order of processing sensors (relative to each other) doesn't matter. }
+  procedure AssertEvents(const ExpectedLoop, ExpectedOnce, ExpectedLateLoop: String);
+  begin
+    AssertEquals(ExpectedLoop, SensorEvents(LoopSensor));
+    AssertEquals(ExpectedOnce, SensorEvents(OnceSensor));
+    AssertEquals(ExpectedLateLoop, SensorEvents(LateLoopSensor));
+    CycleEventsLog.Clear;
+  end;
+
+begin
+  CycleEventsLog := TStringList.Create;
+  try
+    Scene := TCastleSceneCore.Create(nil);
+    try
+      Scene.Load('castle-data:/time_sensor_cycle_events.x3dv');
+
+      LoopSensor := Scene.Node(TTimeSensorNode, 'LoopSensor') as TTimeSensorNode;
+      OnceSensor := Scene.Node(TTimeSensorNode, 'OnceSensor') as TTimeSensorNode;
+      LateLoopSensor := Scene.Node(TTimeSensorNode, 'LateLoopSensor') as TTimeSensorNode;
+      ObserveEvents(LoopSensor);
+      ObserveEvents(OnceSensor);
+      ObserveEvents(LateLoopSensor);
+      OnceSensor.EventFraction_changed.AddNotification({$ifdef FPC}@{$endif} FractionReceive);
+
+      Scene.ProcessEvents := true;
+      { Start time at 10, so all sensors start now
+        (LoopSensor, OnceSensor have startTime = 10,
+        LateLoopSensor has startTime = 4.5).
+
+        Note: We use time increase 0.7 below, so that the expected
+        cycle boundaries are never close to the time values we pass. }
+      Scene.ResetTime(10);
+
+      { At start: isActive, cycleCount = 0, and cycleTime.
+        For LateLoopSensor, cycleTime is the start of the current cycle
+        (4.5 + 2 * 2 = 8.5),
+        and it doesn't report cycles completed before it was active. }
+      AssertEvents(
+        'isActive=True cycleCount=0 cycleTime=10.00',
+        'isActive=True cycleCount=0 cycleTime=10.00',
+        'isActive=True cycleCount=0 cycleTime=8.50');
+
+      { At each cycle end: cycleCount, cycleComplete, cycleCompleteTime,
+        and only then (if looping) cycleTime of the next cycle.
+        cycleCompleteTime and cycleTime are exact cycle boundaries,
+        not the current time. }
+
+      Scene.IncreaseTime(0.7); // time 10.7
+      AssertEvents('', '',
+        'cycleCount=1 cycleComplete=True cycleCompleteTime=10.50 cycleTime=10.50');
+
+      Scene.IncreaseTime(0.7); // time 11.4
+      AssertEvents('', '', '');
+
+      Scene.IncreaseTime(0.7); // time 12.1
+      AssertEvents(
+        'cycleCount=1 cycleComplete=True cycleCompleteTime=12.00 cycleTime=12.00',
+        '', '');
+
+      Scene.IncreaseTime(0.7); // time 12.8
+      AssertEvents('', '',
+        'cycleCount=2 cycleComplete=True cycleCompleteTime=12.50 cycleTime=12.50');
+
+      { Non-looping OnceSensor completes its cycle:
+        cycleCount, cycleComplete, cycleCompleteTime are sent too,
+        before isActive = FALSE. }
+      LastFraction := -1;
+      Scene.IncreaseTime(0.7); // time 13.5
+      AssertEvents('',
+        'cycleCount=1 cycleComplete=True cycleCompleteTime=13.00 isActive=False',
+        '');
+      { Last fraction_changed of non-looping sensor shows the end of animation. }
+      AssertTrue(LastFraction >= 1);
+
+      Scene.IncreaseTime(0.7); // time 14.2
+      AssertEvents(
+        'cycleCount=2 cycleComplete=True cycleCompleteTime=14.00 cycleTime=14.00',
+        '', '');
+
+      { Restart non-looping OnceSensor: cycleCount starts again from 0. }
+      OnceSensor.StartTime := Scene.Time;
+      AssertEvents('', 'isActive=True cycleCount=0 cycleTime=14.20', '');
+
+      Scene.IncreaseTime(0.7); // time 14.9
+      AssertEvents('', '',
+        'cycleCount=3 cycleComplete=True cycleCompleteTime=14.50 cycleTime=14.50');
+
+      Scene.IncreaseTime(0.7); // time 15.6
+      AssertEvents('', '', '');
+
+      Scene.IncreaseTime(0.7); // time 16.3
+      AssertEvents(
+        'cycleCount=3 cycleComplete=True cycleCompleteTime=16.00 cycleTime=16.00',
+        '', '');
+
+      Scene.IncreaseTime(0.7); // time 17.0
+      AssertEvents('', '',
+        'cycleCount=4 cycleComplete=True cycleCompleteTime=16.50 cycleTime=16.50');
+
+      LastFraction := -1;
+      Scene.IncreaseTime(0.7); // time 17.7
+      AssertEvents('',
+        'cycleCount=1 cycleComplete=True cycleCompleteTime=17.20 isActive=False',
+        '');
+      AssertTrue(LastFraction >= 1);
+
+      { Nothing more from OnceSensor, it remains stopped. }
+      Scene.IncreaseTime(0.7); // time 18.4
+      AssertEvents(
+        'cycleCount=4 cycleComplete=True cycleCompleteTime=18.00 cycleTime=18.00',
+        '', '');
+
+      { Large time increase crosses multiple cycles at once:
+        events are sent once, cycleCount increases by the number of crossed cycles,
+        cycleCompleteTime and cycleTime are at the last crossed cycle boundary. }
+      Scene.IncreaseTime(5); // time 23.4
+      AssertEvents(
+        'cycleCount=6 cycleComplete=True cycleCompleteTime=22.00 cycleTime=22.00',
+        '',
+        'cycleCount=7 cycleComplete=True cycleCompleteTime=22.50 cycleTime=22.50');
+
+      { Large time increase over the end of non-looping sensor:
+        it completes only 1 cycle, at exact time of its end. }
+      OnceSensor.StartTime := Scene.Time;
+      AssertEvents('', 'isActive=True cycleCount=0 cycleTime=23.40', '');
+      LastFraction := -1;
+      Scene.IncreaseTime(10); // time 33.4
+      AssertEvents(
+        'cycleCount=11 cycleComplete=True cycleCompleteTime=32.00 cycleTime=32.00',
+        'cycleCount=1 cycleComplete=True cycleCompleteTime=26.40 isActive=False',
+        'cycleCount=12 cycleComplete=True cycleCompleteTime=32.50 cycleTime=32.50');
+      AssertTrue(LastFraction >= 1);
+    finally FreeAndNil(Scene) end;
+  finally FreeAndNil(CycleEventsLog) end;
 end;
 
 initialization
