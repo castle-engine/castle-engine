@@ -286,8 +286,17 @@ type
   TShader = class
   private
     type
-      TLinkProgramMode = (lpAll, lpStart, lpFinish);
-    var
+      { What LinkProgramCore does. }
+      TLinkProgramMode = (
+        { Attach the shaders, link and wait for it (LinkProgram). }
+        lpAll,
+        { Attach the shaders and start linking, without waiting
+          for the driver (LinkProgramStart). }
+        lpStart,
+        { Finish linking started by lpStart (LinkProgramFinish). }
+        lpFinish
+      );
+  private
     { When adding new field, remember to clear it in Clear method. }
     { List of effect nodes that determine uniforms of our program. }
     UniformsNodes: TX3DNodeList;
@@ -394,6 +403,10 @@ type
     {$define read_interface_in_shader_class}
     {$I castlerendererinternalshader_geometry_shaders.inc}
     {$undef read_interface_in_shader_class}
+
+    { Generate the shader code and link it (or only start / finish linking,
+      depending on Mode). Implements LinkProgram, LinkProgramStart
+      and LinkProgramFinish. }
     procedure LinkProgramCore(AProgram: TX3DShaderProgram;
       const ShapeNiceName: String; const Mode: TLinkProgramMode);
   public
@@ -2218,8 +2231,9 @@ begin
   end;
 
   try
-    { lpFinish: the code is generated above only to initialize this TShader
-      for SetupUniformsOnce, the program has it already }
+    { With lpFinish, AProgram has the shaders already.
+      The code is generated above only to initialize this TShader
+      for SetupUniformsOnce below. }
     if Mode <> lpFinish then
     begin
       if (Source[stVertex].Count = 0) and
@@ -2238,6 +2252,7 @@ begin
       AProgram.Name := 'TShader:Shape:' + ShapeNiceName;
       if Mode = lpStart then
       begin
+        { The rest (EventIsValid, uniforms) is done by lpFinish. }
         AProgram.LinkStart;
         Exit;
       end;

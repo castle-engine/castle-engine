@@ -1539,8 +1539,9 @@ begin
   FParallelShaderCompile := Shaders and
     HasExtension('GL_ARB_parallel_shader_compile') and
     Assigned(glMaxShaderCompilerThreadsARB);
-  { let the driver use as many threads as it likes
-    (the default is implementation-dependent) }
+  { Let the driver use as many threads as it likes:
+    $FFFFFFFF means the implementation-specific maximum
+    (the default is implementation-dependent). }
   if FParallelShaderCompile then
     glMaxShaderCompilerThreadsARB($FFFFFFFF);
   {$endif}

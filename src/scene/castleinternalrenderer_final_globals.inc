@@ -71,7 +71,7 @@ var
     compiling, see @link(InternalShaderProgramsCompiling).
 
     @exclude Experimental, may change. }
-  InternalParallelShaderCompile: boolean = false;
+  InternalParallelShaderCompile: Boolean = false;
 
   { Global renderer cache.
     This caches common things, like textures, shapes, and much more.
@@ -79,9 +79,11 @@ var
     and everything automatically uses this cache. }
   RendererCache: TRendererCache;
 
-{ How many shader programs the driver is still compiling
-  (with InternalParallelShaderCompile), or only those not done yet
-  (OnlyNotReady). E.g. after TCastleViewport.PrepareResources,
+{ Count the shader programs started with InternalParallelShaderCompile
+  and not finished yet (they are finished when a shape using them is rendered).
+  With OnlyNotReady, count only those the driver is still compiling.
+
+  E.g. after TCastleViewport.PrepareResources,
   wait until @code(InternalShaderProgramsCompiling(true) = 0)
   to show every prepared shape in the first frames.
 

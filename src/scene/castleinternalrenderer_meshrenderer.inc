@@ -1120,8 +1120,8 @@ begin
 
       Assert(Shape.ProgramCache[Pass] <> nil);
 
-      { the driver is still compiling it (InternalParallelShaderCompile):
-        don't draw the shape this time }
+      { The driver is still compiling the program (InternalParallelShaderCompile):
+        don't draw the shape this time, instead of waiting for the driver. }
       if not RendererCache.Program_Ready(Shape.ProgramCache[Pass], Shader, Shape.NiceName) then
       begin
         ProgramNotReady := true;
