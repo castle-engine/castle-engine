@@ -1417,7 +1417,7 @@ uses {$ifdef FPC} ExtInterpolation, FPCanvas, FPImgCanv, {$endif}
       which defined DONT_LINK_EXTRAS. }
     ImagingExtFileFormats,
   {$endif}
-  CastleInternalZLib, CastleStringUtils, CastleFilesUtils, CastleLog, CastleDynLib,
+  CastleStringUtils, CastleFilesUtils, CastleLog, CastleDynLib,
   CastleInternalCompositeImage, CastleDownload, CastleUriUtils, CastleTimeUtils,
   CastleStreamUtils, CastleInternalDataCompression, CastleApplicationProperties;
 
