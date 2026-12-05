@@ -1158,16 +1158,19 @@ begin
       PrepareShapesResources;
     end;
 
-    if ([prRenderSelf, prRenderClones] * Options <> []) and not PreparedRender then
-    begin
-      { We use PreparedRender to avoid potentially expensive iteration
-        over shapes and expensive Renderer.RenderBegin/End. }
-      PreparedRender := true;
-      PrepareRenderShapes;
-    end;
-
     if [prRenderSelf, prRenderClones] * Options <> [] then
+    begin
+      if not PreparedRender then
+      begin
+        { We use PreparedRender to avoid potentially expensive iteration
+          over shapes and expensive Renderer.RenderBegin/End. }
+        PreparedRender := true;
+        PrepareRenderShapes;
+      end;
+      { Every time, not only once like PrepareRenderShapes:
+        the global lights and their textures may change. }
       PrepareGlobalLightsTextures;
+    end;
 
     if prBackground in Options then
       PrepareBackground;
