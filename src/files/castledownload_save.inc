@@ -112,7 +112,7 @@ begin
       UnderlyingStream := RegisteredProtocol.WriteEvent(Url);
       // Compress using gzip, if requested in Options
       if ssoGzip in Options then
-        Result := TGZFileStream.Create(UnderlyingStream, true)
+        Result := TGZipStreamCompress.Create(UnderlyingStream, true)
       else
         Result := UnderlyingStream;
     end else

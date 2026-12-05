@@ -64,6 +64,7 @@
   TTransformNode = class;
   TAbstractCoordinateNode = class;
   TAbstractNormalNode = class;
+  TAbstractTangentNode = class;
   TFogCoordinateNode = class;
   TAbstractTextureCoordinateNode = class;
   TAbstractEnvironmentTextureNode = class;
@@ -73,6 +74,7 @@
   TAbstractTextureTransformNode = class;
   TAbstractSingleTextureCoordinateNode = class;
   TTangentNode = class;
+  TMorphTargetsNode = class;
   TTransformFunctionality = class;
   TTimeDependentFunctionality = class;
   TGeneratedTextureFunctionality = class;
@@ -87,6 +89,7 @@
   TAcousticPropertiesNode = class;
   TPointPropertiesNode = class;
   TNavigationInfoNode = class;
+  TAbstractMaterialExtensionNode = class;
 
   TX3DNodeClass = class of TX3DNode;
 

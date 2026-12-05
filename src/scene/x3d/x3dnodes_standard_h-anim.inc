@@ -202,6 +202,17 @@
   {$I auto_generated_node_helpers/x3dnodes_hanimmotion.inc}
   end;
 
+  { Pose of a humanoid (THAnimHumanoidNode) character.
+    The child joints (THAnimJointNode) specify the rotation, center and scale
+    for the humanoid joints with matching names.
+    Defined in H-Anim 2.1 and X3D 4.1.
+
+    @bold(This node is not (yet) implemented in Castle Game Engine).
+    We parse it, but we don't act on the information in any way. }
+  THAnimPoseNode = class(TAbstractChildNode)
+  {$I auto_generated_node_helpers/x3dnodes_hanimpose.inc}
+  end;
+
   { An attachment point of an animated humanoid,
     to attach something that held, worm or such by a humanoid. }
   THAnimSiteNode = class(TAbstractGroupingNode)
@@ -691,6 +702,7 @@ begin
     THAnimHumanoidNode,
     THAnimJointNode,
     THAnimMotionNode,
+    THAnimPoseNode,
     THAnimSegmentNode,
     THAnimSiteNode
   ]);
