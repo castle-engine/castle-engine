@@ -30,13 +30,17 @@ type
     procedure TestAutoCameraIgnoresGizmos;
     procedure TestAutoProjection;
     procedure TestEffectiveBlendingSort;
+    { Screen effects of the viewport (ScreenSpaceAmbientOcclusion,
+      ScreenSpaceReflections) are freed when the OpenGL context closes,
+      and made again when it opens again. }
+    procedure TestScreenSpaceEffectsContextClose;
   end;
 
 implementation
 
 uses CastleComponentSerialize, CastleUIControls, CastleViewport, CastleCameras,
   Castle2DSceneManager, CastleProjection, CastleUtils, CastleTransform, CastleVectors,
-  CastleScene, CastleBoxes, CastleRenderOptions;
+  CastleScene, CastleBoxes, CastleRenderOptions, CastleWindow, CastleImages;
 
 procedure TTestCastleViewport.TestReadingOldDesigns;
 
@@ -268,6 +272,45 @@ begin
     V.BlendingSort := sort3DGround;
     AssertTrue(sort3DGround = EffectiveBlendingSort(V));
   finally FreeAndNil(V) end;
+end;
+
+procedure TTestCastleViewport.TestScreenSpaceEffectsContextClose;
+var
+  Window: TCastleWindow;
+  Viewport: TCastleViewport;
+  Box: TCastleBox;
+  I: Integer;
+begin
+  if not CanCreateWindowForTest then
+  begin
+    AbortTest;
+    Exit;
+  end;
+
+  Window := CreateWindowForTest;
+  try
+    Viewport := TCastleViewport.Create(Window);
+    Viewport.FullSize := true;
+    Viewport.ScreenSpaceAmbientOcclusion := true;
+    Viewport.ScreenSpaceReflections := true;
+    Box := TCastleBox.Create(Window);
+    Viewport.Items.Add(Box);
+    Viewport.Camera.SetView(
+      Vector3(0, 0, 5),
+      Vector3(0, 0, -1),
+      Vector3(0, 1, 0));
+    Window.Controls.InsertFront(Viewport);
+
+    { Render, close the context (this must free the effects' shaders,
+      or the memory leak checker reports them), then do it again
+      (this must make the effects again, for the new context). }
+    for I := 1 to 2 do
+    begin
+      Window.Open;
+      Window.SaveScreen.Free;
+      Window.Close;
+    end;
+  finally DestroyWindowForTest(Window) end;
 end;
 
 initialization
