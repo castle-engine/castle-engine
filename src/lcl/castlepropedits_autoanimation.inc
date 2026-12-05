@@ -1,6 +1,6 @@
 {%MainUnit castlepropedits.pas}
 {
-  Copyright 2010-2022 Michalis Kamburelis.
+  Copyright 2010-2026 Michalis Kamburelis.
 
   This file is part of "Castle Game Engine".
 
@@ -14,7 +14,15 @@
   ----------------------------------------------------------------------------
 }
 
-{ TCastleSceneCore.AutoAnimation, TCastleThirdPersonNavigation.AnimationXxx property editor. }
+{ Property editors for animation names:
+  - TCastleSceneCore.AutoAnimation,
+  - TCastleThirdPersonNavigation.AnimationXxx,
+  - TCastleMoveAttack.AnimationXxx
+}
+
+const
+  AnimationNamePropAttributes =
+    [paMultiSelect, paValueList, paSortList, paRevertable];
 
 { TSceneAutoAnimationPropertyEditor ------------------------------------------ }
 
@@ -28,7 +36,7 @@ type
 
 function TSceneAutoAnimationPropertyEditor.GetAttributes: TPropertyAttributes;
 begin
-  Result := [paMultiSelect, paValueList, paSortList, paRevertable];
+  Result := AnimationNamePropAttributes;
 end;
 
 procedure TSceneAutoAnimationPropertyEditor.GetValues(Proc: TGetStrProc);
@@ -54,7 +62,7 @@ type
 
 function TThirdPersonAnimationPropertyEditor.GetAttributes: TPropertyAttributes;
 begin
-  Result := [paMultiSelect, paValueList, paSortList, paRevertable];
+  Result := AnimationNamePropAttributes;
 end;
 
 procedure TThirdPersonAnimationPropertyEditor.GetValues(Proc: TGetStrProc);
@@ -68,5 +76,33 @@ begin
   Scene := Nav.Avatar;
   if Scene <> nil then
     for S in Scene.AnimationsList do
+      Proc(S);
+end;
+
+{ TCastleMoveAttackAnimationPropertyEditor ------------------------------------------ }
+
+type
+  { Property editor to select an animation on TCastleMoveAttack.
+    Lists animations of the behavior parent, if it is a TCastleSceneCore. }
+  TCastleMoveAttackAnimationPropertyEditor = class(TStringPropertyEditor)
+  public
+    function GetAttributes: TPropertyAttributes; override;
+    procedure GetValues(Proc: TGetStrProc); override;
+  end;
+
+function TCastleMoveAttackAnimationPropertyEditor.GetAttributes: TPropertyAttributes;
+begin
+  Result := AnimationNamePropAttributes;
+end;
+
+procedure TCastleMoveAttackAnimationPropertyEditor.GetValues(Proc: TGetStrProc);
+var
+  Behavior: TCastleMoveAttack;
+  S: String;
+begin
+  Proc('');
+  Behavior := GetComponent(0) as TCastleMoveAttack;
+  if Behavior.Parent is TCastleSceneCore then
+    for S in TCastleSceneCore(Behavior.Parent).AnimationsList do
       Proc(S);
 end;

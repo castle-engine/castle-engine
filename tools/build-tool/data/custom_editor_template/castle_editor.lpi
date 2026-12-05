@@ -41,7 +41,7 @@
         <PackageName Value="LCL"/>
       </Item4>
     <Item5> <PackageName Value="castle_editor_automatic_package"/> </Item5> </RequiredPackages>
-    <Units Count="31">
+    <Units Count="32">
       <Unit0>
         <Filename Value="castle_editor.lpr"/>
         <IsPartOfProject Value="True"/>
@@ -237,6 +237,11 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="DesignSteam"/>
       </Unit30>
+      <Unit31>
+        <Filename Value="${CASTLE_ENGINE_PATH}tools/castle-editor/code/editortheme.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="EditorTheme"/>
+      </Unit31>
     </Units>
   </ProjectOptions>
   <CompilerOptions>
@@ -247,7 +252,7 @@
     <SearchPaths>
       <IncludeFiles Value="${CASTLE_ENGINE_PATH}src/common_includes;$(ProjOutDir)"/>
       <Libraries Value="../../src/vampyre_imaginglib/src/Extensions/J2KObjects"/>
-      <OtherUnitFiles Value="${CASTLE_ENGINE_PATH}tools/castle-editor/code;${CASTLE_ENGINE_PATH}tools/common-code"/>
+      <OtherUnitFiles Value="${CASTLE_ENGINE_PATH}tools/castle-editor/code;${CASTLE_ENGINE_PATH}tools/common-code;${CASTLE_ENGINE_PATH}tools/castle-editor/components/metadarkstyle/src"/>
       <UnitOutputDirectory Value="lib/$(TargetCPU)-$(TargetOS)"/>
     <Libraries Value="${ABSOLUTE_LIBRARY_PATHS}" /> </SearchPaths>
     <Parsing>
