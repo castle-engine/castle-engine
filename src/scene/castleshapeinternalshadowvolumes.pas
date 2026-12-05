@@ -109,9 +109,9 @@ type
       and clears FManifold/BordEdges variables. }
     procedure InvalidateManifoldAndBorderEdges;
 
-    { Are ManifoldEdges and BorderEdges calculated now (and valid).
-      Useful to test when the (potentially time-consuming) calculation
-      happened, without causing it. }
+    { Are ManifoldEdges and BorderEdges already calculated (and valid).
+      Unlike reading ManifoldEdges or BorderEdges, this doesn't calculate them,
+      so it can test when the (possibly time-consuming) calculation happens. }
     function ManifoldAndBorderEdgesCalculated: Boolean;
 
     { Removes svTrianglesListShadowCasters from Validities,

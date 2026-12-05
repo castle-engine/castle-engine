@@ -51,10 +51,12 @@ type
     LevelCastsShadows: Boolean;
     { Seconds MainViewport.PrepareResources took for SceneLevel. }
     PrepareTime: Double;
-    { Shapes of SceneLevel with shadow volume edges calculated. }
+    { Shapes of SceneLevel with shadow volume edges calculated, and all its shapes. }
     ShapesWithEdges, ShapesCount: Integer;
     function BuildLevel: TX3DRootNode;
     procedure LoadLevel;
+    { Set ShapesWithEdges and ShapesCount. }
+    procedure CountShapesWithEdges;
     procedure UpdateInfo;
   public
     constructor Create(AOwner: TComponent); override;
@@ -69,7 +71,13 @@ var
 implementation
 
 uses SysUtils,
-  CastleUtils, CastleTimeUtils, CastleLog, CastleShapes, CastleColors;
+  CastleUtils, CastleTimeUtils, CastleLog, CastleShapes;
+
+const
+  { Tiles along each side of the level floor at the start. }
+  InitialTilesPerSide = 100;
+  { How much + and - change the tiles along each side. }
+  TilesPerSideStep = 25;
 
 { TViewMain ----------------------------------------------------------------- }
 
@@ -136,10 +144,23 @@ begin
   Result.AddChildren(Shape);
 end;
 
+procedure TViewMain.CountShapesWithEdges;
+var
+  Shape: TShape;
+begin
+  ShapesCount := 0;
+  ShapesWithEdges := 0;
+  for Shape in SceneLevel.Shapes.TraverseList(false) do
+  begin
+    Inc(ShapesCount);
+    if Shape.InternalShadowVolumes.ManifoldAndBorderEdgesCalculated then
+      Inc(ShapesWithEdges);
+  end;
+end;
+
 procedure TViewMain.LoadLevel;
 var
   TimeStart: TTimerResult;
-  Shape: TShape;
 begin
   SceneLevel.Load(BuildLevel, true);
   SceneLevel.CastShadows := LevelCastsShadows;
@@ -151,14 +172,7 @@ begin
   MainViewport.PrepareResources(SceneLevel);
   PrepareTime := TimerSeconds(Timer, TimeStart);
 
-  ShapesCount := 0;
-  ShapesWithEdges := 0;
-  for Shape in SceneLevel.Shapes.TraverseList(false) do
-  begin
-    Inc(ShapesCount);
-    if Shape.InternalShadowVolumes.ManifoldAndBorderEdgesCalculated then
-      Inc(ShapesWithEdges);
-  end;
+  CountShapesWithEdges;
 
   WritelnLog('Level with %d triangles, CastShadows = %s: PrepareResources took %f seconds, shadow volume edges calculated for %d / %d shapes', [
     SceneLevel.TrianglesCount,
@@ -192,7 +206,7 @@ end;
 procedure TViewMain.Start;
 begin
   inherited;
-  TilesPerSide := 100;
+  TilesPerSide := InitialTilesPerSide;
   LevelCastsShadows := false;
   LoadLevel;
 end;
@@ -224,14 +238,15 @@ begin
 
   if Event.IsKey(keyPlus) or Event.IsKey(keyNumpadPlus) then
   begin
-    TilesPerSide := TilesPerSide + 25;
+    TilesPerSide := TilesPerSide + TilesPerSideStep;
     LoadLevel;
     Exit(true);
   end;
 
-  if (Event.IsKey(keyMinus) or Event.IsKey(keyNumpadMinus)) and (TilesPerSide > 25) then
+  if (Event.IsKey(keyMinus) or Event.IsKey(keyNumpadMinus)) and
+     (TilesPerSide > TilesPerSideStep) then
   begin
-    TilesPerSide := TilesPerSide - 25;
+    TilesPerSide := TilesPerSide - TilesPerSideStep;
     LoadLevel;
     Exit(true);
   end;
