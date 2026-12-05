@@ -17,7 +17,7 @@
   using SoundEngine.Reverb (TCastleSoundReverb).
 
   The design (data/gameviewmain.castle-user-interface) has a ball with
-  a TCastleSoundSource. We play a short sound from it every second,
+  a TCastleSoundSource. We play a short sound from it every 1.2 seconds,
   so that the reverb after it is easy to hear.
   The buttons set SoundEngine.Reverb to a few environments.
   The same sound played as non-spatial (button "Play non-spatial")
@@ -230,7 +230,7 @@ begin
     '%s.' + NL +
     'Environment: %s.' + NL +
     'Decay time %f s, reflections gain %f (delay %f s), late reverb gain %f (delay %f s).' + NL +
-    'The green ball plays a sound every second (a spatial sound, with reverb).' + NL +
+    'The green ball plays a sound every 1.2 seconds (a spatial sound, with reverb).' + NL +
     'Press + / - to change the decay time. Drag with mouse to rotate the view.', [
     ReverbSupportInfo,
     EnvironmentName,

@@ -11,7 +11,7 @@ Keys:
 
 ## How it works
 
-The green ball (with a [TCastleSoundSource](https://castle-engine.io/api?id=TCastleSoundSource) behavior, in the design file) plays a short spatial sound every second. The buttons set the parameters of [TCastleSoundReverb](https://castle-engine.io/api?id=TCastleSoundReverb) to a few environments, see [code/gameviewmain.pas](code/gameviewmain.pas). _"Play non-spatial"_ plays the same sound as non-spatial: the reverb doesn't affect it.
+The green ball (with a [TCastleSoundSource](https://castle-engine.io/api?id=TCastleSoundSource) behavior, in the design file) plays a short spatial sound every 1.2 seconds. The buttons set the parameters of [TCastleSoundReverb](https://castle-engine.io/api?id=TCastleSoundReverb) to a few environments, see [code/gameviewmain.pas](code/gameviewmain.pas). _"Play non-spatial"_ plays the same sound as non-spatial: the reverb doesn't affect it.
 
 The reverb needs a sound backend that supports it, see [SoundEngine.ReverbSupported](https://castle-engine.io/api?id=TSoundEngine.ReverbSupported). Right now this is the OpenAL backend with the EFX extension ([OpenAL Soft](https://openal-soft.org/) has it). Without it, the reverb is ignored.
 
