@@ -19,8 +19,13 @@ unit CastleShapeInternalShadowVolumes;
 
 interface
 
-uses Generics.Collections,
-  CastleUtils, CastleVectors, CastleTriangles;
+{ Generics.Collections after CastleUtils: TEdgeQueues must be its TDictionary.
+  CastleUtils has a naive TDictionary instead where
+  CASTLE_WORKAROUND_DICTIONARY_FIND is defined (FPC 3.2.3+ on macOS / x86_64),
+  which can't take a record key (it compares keys with "=" and formats them
+  as strings); its bug is in a descendant's inherited Items, not used here. }
+uses CastleUtils, CastleVectors, CastleTriangles,
+  Generics.Collections;
 
 type
   { Edge, manifold (between exactly two triangles) or border (otherwise).
