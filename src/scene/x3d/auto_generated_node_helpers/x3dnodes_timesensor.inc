@@ -26,6 +26,8 @@
   strict private
     function GetCycleInterval: TFloatTime;
     procedure SetCycleInterval(const Value: TFloatTime);
+    function GetReverse: Boolean;
+    procedure SetReverse(const Value: Boolean);
     function GetEnabled: Boolean;
     procedure SetEnabled(const Value: Boolean);
     function GetFractionIncreasing: Boolean;
@@ -43,6 +45,18 @@
     {  }
     property CycleInterval: TFloatTime read GetCycleInterval write SetCycleInterval;
 
+    strict private FEventCycleComplete: TSFBoolEvent;
+    { Event sends @true when a cycle completes. }
+    public property EventCycleComplete: TSFBoolEvent read FEventCycleComplete;
+
+    strict private FEventCycleCompleteTime: TSFTimeEvent;
+    { Event sends the time when a cycle completes. }
+    public property EventCycleCompleteTime: TSFTimeEvent read FEventCycleCompleteTime;
+
+    strict private FEventCycleCount: TSFInt32Event;
+    { Event sends the number of completed cycles. Moreover, when the time sensor starts working, this event sends 0. }
+    public property EventCycleCount: TSFInt32Event read FEventCycleCount;
+
     strict private FEventCycleTime: TSFTimeEvent;
     {  }
     public property EventCycleTime: TSFTimeEvent read FEventCycleTime;
@@ -55,6 +69,12 @@
     {  }
     public property EventTime: TSFTimeEvent read FEventTime;
 
+    strict private FFdReverse: TSFBool;
+    { Internal wrapper for property @code(Reverse). This wrapper API may change, we advise to access simpler @code(Reverse) instead, if it is defined (TODO: for now, some field types do not have a simpler counterpart). }
+    public property FdReverse: TSFBool read FFdReverse;
+    { If @true, the animations driven by this sensor will play in reverse. This is achieved by sending (using the @link(EventFraction_Changed)) the value of @code( 1 - currentFraction) instead of the normal @code(currentFraction). }
+    property Reverse: Boolean read GetReverse write SetReverse;
+
     strict private FFdEnabled: TSFBool;
     { Internal wrapper for property @code(Enabled). This wrapper API may change, we advise to access simpler @code(Enabled) instead, if it is defined (TODO: for now, some field types do not have a simpler counterpart). }
     public property FdEnabled: TSFBool read FFdEnabled;
@@ -64,7 +84,7 @@
     strict private FFdFractionIncreasing: TSFBool;
     { Internal wrapper for property @code(FractionIncreasing). This wrapper API may change, we advise to access simpler @code(FractionIncreasing) instead, if it is defined (TODO: for now, some field types do not have a simpler counterpart). }
     public property FdFractionIncreasing: TSFBool read FFdFractionIncreasing;
-    {  }
+    { @deprecated When @false, plays animation in reverse. Use @link(Reverse) instead. }
     property FractionIncreasing: Boolean read GetFractionIncreasing write SetFractionIncreasing;
 
     strict private FFdDetectAffectedFields: TSFBool;
@@ -88,6 +108,16 @@ end;
 procedure TTimeSensorNode.SetCycleInterval(const Value: TFloatTime);
 begin
   FdCycleInterval.Send(Value);
+end;
+
+function TTimeSensorNode.GetReverse: Boolean;
+begin
+  Result := FdReverse.Value;
+end;
+
+procedure TTimeSensorNode.SetReverse(const Value: Boolean);
+begin
+  FdReverse.Send(Value);
 end;
 
 function TTimeSensorNode.GetEnabled: Boolean;
@@ -133,6 +163,15 @@ begin
    FdCycleInterval.ChangeAlways := chVisibleNonGeometry;
   AddField(FFdCycleInterval);
 
+  FEventCycleComplete := TSFBoolEvent.Create(Self, 'cycleComplete', false);
+  AddEvent(FEventCycleComplete);
+
+  FEventCycleCompleteTime := TSFTimeEvent.Create(Self, 'cycleCompleteTime', false);
+  AddEvent(FEventCycleCompleteTime);
+
+  FEventCycleCount := TSFInt32Event.Create(Self, 'cycleCount', false);
+  AddEvent(FEventCycleCount);
+
   FEventCycleTime := TSFTimeEvent.Create(Self, 'cycleTime', false);
   AddEvent(FEventCycleTime);
 
@@ -141,6 +180,10 @@ begin
 
   FEventTime := TSFTimeEvent.Create(Self, 'time', false);
   AddEvent(FEventTime);
+
+  FFdReverse := TSFBool.Create(Self, True, 'reverse', false);
+   FdReverse.ChangeAlways := chVisibleNonGeometry;
+  AddField(FFdReverse);
 
   FFdEnabled := TSFBool.Create(Self, True, 'enabled', true);
    FdEnabled.ChangeAlways := chVisibleNonGeometry;

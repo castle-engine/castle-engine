@@ -305,6 +305,11 @@ PhysicalMaterial : X3DOneSidedMaterialNode {
   SFFloat  [in,out] transparency                    0
     range: [0,1]
     doc: Setting @name to value > 0 makes the object partially-transparent. Setting it to 1.0 makes it even invisible (but still collidable). If you want to render the object using blending (which is usually the case for partially-transparent) it is recommended to specify it explicitly using @link(TAppearanceNode.AlphaMode).
+
+  MFNode   [in,out] extensions                      []
+    range: X3DMaterialExtensionNode
+    is-extension: true
+    doc: Material extensions, like @link(TClearcoatMaterialExtensionNode) or @link(TSheenMaterialExtensionNode). @italic(Warning: Functionality of material extensions is not implemented yet. The nodes are defined only for parsing and validation purposes for now.)
 }
 
 PointProperties : X3DAppearanceChildNode {
