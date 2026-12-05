@@ -113,25 +113,31 @@ var
   Floor, Box: TCastleBox;
   LightRed, LightGreen: TCastlePointLight;
 
-  { Color of the rendered floor at given world position. }
-  function FloorColor(const Image: TCastleImage; const X: Single): TCastleColor;
-  var
-    P: TVector2;
-  begin
-    P := Viewport.PositionFromWorld(Vector3(X, 0, 0));
-    Result := Image.Colors[Round(P.X), Round(P.Y), 0];
-  end;
+  { Render, and return the colors of the floor at X = -2 and X = 2. }
+  procedure RenderFloorColors(out ColorLeft, ColorRight: TCastleColor);
 
-  function Render: TCastleImage;
+    function FloorColor(const Image: TCastleImage; const X: Single): TCastleColor;
+    var
+      P: TVector2;
+    begin
+      P := Viewport.PositionFromWorld(Vector3(X, 0, 0));
+      Result := Image.Colors[Round(P.X), Round(P.Y), 0];
+    end;
+
+  var
+    Image: TCastleImage;
   begin
-    Result := Window.SaveScreen;
+    Image := Window.SaveScreen;
+    try
+      ColorLeft := FloorColor(Image, -2);
+      ColorRight := FloorColor(Image, 2);
+    finally FreeAndNil(Image) end;
   end;
 
 const
   Dark = 0.05;
   Lit = 0.2;
 var
-  Image: TCastleImage;
   ColorLeft, ColorRight: TCastleColor;
   LeftBlack, RightBlack: Boolean;
 begin
@@ -194,11 +200,7 @@ begin
 
     { Several lights: each casts its own shadows. }
     Viewport.ShadowVolumesMaxLights := 2;
-    Image := Render;
-    try
-      ColorLeft := FloorColor(Image, -2);
-      ColorRight := FloorColor(Image, 2);
-    finally FreeAndNil(Image) end;
+    RenderFloorColors(ColorLeft, ColorRight);
     // in the green light's shadow, lit by red
     AssertTrue(ColorLeft.X > Lit);
     AssertTrue(ColorLeft.Y < Dark);
@@ -210,11 +212,7 @@ begin
       and other lights with shadowVolumes are off in its shadow,
       so one side is black and the other lit by both lights. }
     Viewport.ShadowVolumesMaxLights := 1;
-    Image := Render;
-    try
-      ColorLeft := FloorColor(Image, -2);
-      ColorRight := FloorColor(Image, 2);
-    finally FreeAndNil(Image) end;
+    RenderFloorColors(ColorLeft, ColorRight);
     LeftBlack := (ColorLeft.X < Dark) and (ColorLeft.Y < Dark);
     RightBlack := (ColorRight.X < Dark) and (ColorRight.Y < Dark);
     AssertTrue(LeftBlack <> RightBlack);
@@ -225,11 +223,7 @@ begin
 
     { Without shadows: both sides lit by both lights. }
     Viewport.ShadowVolumes := false;
-    Image := Render;
-    try
-      ColorLeft := FloorColor(Image, -2);
-      ColorRight := FloorColor(Image, 2);
-    finally FreeAndNil(Image) end;
+    RenderFloorColors(ColorLeft, ColorRight);
     AssertTrue((ColorLeft.X > Lit) and (ColorLeft.Y > Lit));
     AssertTrue((ColorRight.X > Lit) and (ColorRight.Y > Lit));
 

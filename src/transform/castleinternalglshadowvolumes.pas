@@ -720,50 +720,17 @@ const
   { See TGLShadowVolumeRenderer.Render. }
   StencilShadowBits = $FF;
 var
-  SavedDepthBufferUpdate: Boolean;
-  SavedColorChannels: TColorChannels;
-  SavedDepthFunc: TDepthFunction;
-  SavedCullFace, SavedDepthTest, SavedCount: Boolean;
   PassParams: TRenderOnePassParams;
-  I: Integer;
-  SumCasters, SumShadowsNotVisible, SumZPass, SumZFailNoLightCap, SumZFailAndLightCap: Cardinal;
-begin
-  Assert(GLFeatures.ShadowVolumesPossible);
-  Assert(Lights.Count = Length(LightPositions));
+  SumCasters, SumShadowsNotVisible, SumZPass,
+    SumZFailNoLightCap, SumZFailAndLightCap: Cardinal;
 
-  // render opaque stuff that is never in shadow, because it does not receive shadows
-  PassParams.Init;
-  PassParams.UsingBlending := false;
-  PassParams.DisableShadowVolumeCastingLights := false;
-  PassParams.FilterShadowVolumesReceivers := [false];
-  RenderOnePass(Params, PassParams);
-
-  { render opaque stuff that receives shadows, without the shadow casting lights
-    (ambient, emissive, other lights); this also fills the depth buffer }
-  PassParams.Init;
-  PassParams.UsingBlending := false;
-  PassParams.DisableShadowVolumeCastingLights := true;
-  PassParams.ShadowVolumesLights := Lights;
-  PassParams.FilterShadowVolumesReceivers := [true];
-  RenderOnePass(Params, PassParams);
-
-  { The following passes use different shaders (light contribution only),
-    so render them with another InternalPass, to keep both shader programs cached. }
-  Assert(Params.InternalPass = 0);
-  Inc(Params.InternalPass);
-
-  SumCasters := 0;
-  SumShadowsNotVisible := 0;
-  SumZPass := 0;
-  SumZFailNoLightCap := 0;
-  SumZFailAndLightCap := 0;
-
-  for I := 0 to Lights.Count - 1 do
+  { Clear the stencil buffer and render to it the shadow volumes
+    of the light set by the last InitFrustumAndLight call. }
+  procedure RenderShadowVolumesToStencil;
+  var
+    SavedCullFace, SavedDepthTest, SavedDepthBufferUpdate: Boolean;
+    SavedColorChannels: TColorChannels;
   begin
-    { InitFrustumAndLight resets counters, so sum them ourselves }
-    InitFrustumAndLight(FFrustum, LightPositions[I]);
-
-    { Shadow volumes of this light to the stencil buffer. }
     glClear(GL_STENCIL_BUFFER_BIT);
     glEnable(GL_STENCIL_TEST);
       SavedCullFace := RenderContext.CullFace;
@@ -772,6 +739,7 @@ begin
       SavedColorChannels := RenderContext.ColorChannels;
 
       RenderContext.DepthTest := true;
+      { Don't write anything to depth or color buffers. }
       RenderContext.DepthBufferUpdate := false;
       RenderContext.ColorChannels := [];
 
@@ -783,17 +751,31 @@ begin
       RenderContext.CullFace := SavedCullFace;
       RenderContext.DepthTest := SavedDepthTest;
     glDisable(GL_STENCIL_TEST);
+  end;
 
+  { Add the counters of the last light to the sums.
+    We sum them ourselves, because InitFrustumAndLight resets them. }
+  procedure SumCounters;
+  begin
     Inc(SumCasters, CountCasters);
     Inc(SumShadowsNotVisible, CountShadowsNotVisible);
     Inc(SumZPass, CountZPass);
     Inc(SumZFailNoLightCap, CountZFailNoLightCap);
     Inc(SumZFailAndLightCap, CountZFailAndLightCap);
+  end;
 
-    { Add this light's contribution where not in its shadow.
-      Depth "less or equal" draws over the same surfaces rendered before
-      (see the long comment in TGLShadowVolumeRenderer.Render),
-      the depth buffer is already complete. }
+  { Add (blending "one, one") the contribution of the given light
+    to the opaque shadow receivers, where the stencil is 0
+    (not in the shadow of this light).
+
+    Depth test "less or equal" draws over the same surfaces rendered before
+    (see the long comment in TGLShadowVolumeRenderer.Render),
+    the depth buffer is already complete. }
+  procedure AddLightContribution(const LightIndex: Integer);
+  var
+    SavedDepthFunc: TDepthFunction;
+    SavedDepthBufferUpdate: Boolean;
+  begin
     SavedDepthFunc := RenderContext.DepthFunc;
     SavedDepthBufferUpdate := RenderContext.DepthBufferUpdate;
     RenderContext.DepthFunc := dfLessEqual;
@@ -804,18 +786,21 @@ begin
       glStencilFunc(GL_EQUAL, 0, StencilShadowBits);
       glEnable(GL_STENCIL_TEST);
 
-        { each light's pass its own InternalPass: the shapes keep a shader
-          program per pass, and each light needs other shaders (its type,
-          its effects), so with a shared pass every shape would change (and
-          link again) its program for every light, every frame }
-        if I + 1 < High(TInternalRenderingPass) then
-          Params.InternalPass := I + 1
+        { Each light uses its own InternalPass (as long as there are enough
+          of them, the following lights share the last one).
+          Shapes keep a shader program per pass, and each light needs
+          other shaders (its type, its effects): with a shared pass,
+          every shape would change (and link again) its program
+          for every light, every frame. }
+        if LightIndex + 1 < High(TInternalRenderingPass) then
+          Params.InternalPass := LightIndex + 1
         else
           Params.InternalPass := High(TInternalRenderingPass);
+
         PassParams.Init;
         PassParams.UsingBlending := false;
         PassParams.FilterShadowVolumesReceivers := [true];
-        PassParams.LightContributionOnly := Lights[I];
+        PassParams.LightContributionOnly := Lights[LightIndex];
         PassParams.InsideStencilTest := true;
         RenderOnePass(Params, PassParams);
 
@@ -825,15 +810,12 @@ begin
     RenderContext.DepthBufferUpdate := SavedDepthBufferUpdate;
     RenderContext.DepthFunc := SavedDepthFunc;
   end;
-  Params.InternalPass := 1;
 
-  FCountCasters := SumCasters;
-  FCountShadowsNotVisible := SumShadowsNotVisible;
-  FCountZPass := SumZPass;
-  FCountZFailNoLightCap := SumZFailNoLightCap;
-  FCountZFailAndLightCap := SumZFailAndLightCap;
-
-  if DebugRender then
+  { Show the shadow volumes of all lights, for DebugRender. }
+  procedure RenderDebugShadowVolumes;
+  var
+    SavedCount, SavedDepthBufferUpdate, SavedDepthTest: Boolean;
+    I: Integer;
   begin
     SavedCount := Count;
     Count := false;
@@ -857,6 +839,55 @@ begin
 
     Count := SavedCount;
   end;
+
+var
+  I: Integer;
+begin
+  Assert(GLFeatures.ShadowVolumesPossible);
+  Assert(Lights.Count = Length(LightPositions));
+  Assert(Params.InternalPass = 0);
+
+  // render opaque stuff that is never in shadow, because it does not receive shadows
+  PassParams.Init;
+  PassParams.UsingBlending := false;
+  PassParams.DisableShadowVolumeCastingLights := false;
+  PassParams.FilterShadowVolumesReceivers := [false];
+  RenderOnePass(Params, PassParams);
+
+  { render opaque stuff that receives shadows, without the shadow casting lights
+    (ambient, emissive, other lights); this also fills the depth buffer }
+  PassParams.Init;
+  PassParams.UsingBlending := false;
+  PassParams.DisableShadowVolumeCastingLights := true;
+  PassParams.ShadowVolumesLights := Lights;
+  PassParams.FilterShadowVolumesReceivers := [true];
+  RenderOnePass(Params, PassParams);
+
+  SumCasters := 0;
+  SumShadowsNotVisible := 0;
+  SumZPass := 0;
+  SumZFailNoLightCap := 0;
+  SumZFailAndLightCap := 0;
+
+  for I := 0 to Lights.Count - 1 do
+  begin
+    InitFrustumAndLight(FFrustum, LightPositions[I]);
+    RenderShadowVolumesToStencil;
+    SumCounters;
+    AddLightContribution(I);
+  end;
+
+  FCountCasters := SumCasters;
+  FCountShadowsNotVisible := SumShadowsNotVisible;
+  FCountZPass := SumZPass;
+  FCountZFailNoLightCap := SumZFailNoLightCap;
+  FCountZFailAndLightCap := SumZFailAndLightCap;
+
+  { Leave InternalPass like TGLShadowVolumeRenderer.Render does. }
+  Params.InternalPass := 1;
+
+  if DebugRender then
+    RenderDebugShadowVolumes;
 
   // render all transparent stuff, never in shadow
   PassParams.Init;

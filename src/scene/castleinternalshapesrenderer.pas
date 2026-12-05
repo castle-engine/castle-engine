@@ -80,7 +80,9 @@ type
     FOcclusionCullingRenderer: TOcclusionCullingRenderer;
     FBlendingRenderer: TBlendingRenderer;
     FRenderer: TRenderer;
-    { Valid only during @link(Render), copied from TRenderOnePassParams. }
+    { Copies of TRenderOnePassParams.ShadowVolumesLights
+      and TRenderOnePassParams.LightContributionOnly,
+      for the LightRender* methods. Valid only during @link(Render). }
     FShadowVolumesLights: Contnrs.TObjectList;
     FLightContributionOnly: TObject;
     FBatching: TBatchShapes;
@@ -709,13 +711,13 @@ begin
   if PassParams.LightContributionOnly <> nil then
     LightRenderEvent := {$ifdef FPC}@{$endif}LightRenderSingleLight
   else
-  if PassParams.DisableShadowVolumeCastingLights and
-     (PassParams.ShadowVolumesLights <> nil) then
-    LightRenderEvent := {$ifdef FPC}@{$endif}LightRenderDisableListedLights
-  else
   if PassParams.DisableShadowVolumeCastingLights then
-    LightRenderEvent := {$ifdef FPC}@{$endif}LightRenderDisableShadowVolumeCastingLights
-  else
+  begin
+    if PassParams.ShadowVolumesLights <> nil then
+      LightRenderEvent := {$ifdef FPC}@{$endif}LightRenderDisableListedLights
+    else
+      LightRenderEvent := {$ifdef FPC}@{$endif}LightRenderDisableShadowVolumeCastingLights;
+  end else
     LightRenderEvent := {$ifdef FPC}@{$endif}LightRender;
 
   if EffectiveOcclusionCulling then

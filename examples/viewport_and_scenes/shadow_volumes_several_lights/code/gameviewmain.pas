@@ -40,10 +40,14 @@ type
     Light1, Light2, Light3: TCastlePointLight;
     LabelInfo: TCastleLabel;
   private
+    { Light1, Light2, Light3 as an array, to handle them in loops. }
     Lights: array [0..2] of TCastlePointLight;
+    { Time of the lights' movement, in seconds. Doesn't grow when LightsMove = false. }
     LightsTime: Single;
     LightsMove: Boolean;
+    { Place the lights on a circle, according to LightsTime. }
     procedure UpdateLights;
+    { Show the current settings in LabelInfo. }
     procedure UpdateInfo;
   public
     constructor Create(AOwner: TComponent); override;
@@ -57,7 +61,7 @@ var
 
 implementation
 
-uses SysUtils, Math,
+uses SysUtils,
   CastleUtils;
 
 const
