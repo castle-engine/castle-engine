@@ -299,28 +299,37 @@ type
     V0, V1: TVector3;
   end;
 
-  { Unmatched edges with the same key, in the order they were found:
-    indexes to the unmatched edges, linked by their "next" indexes. }
+  { Unmatched edges with the same key, in the order they were found.
+    First and Last are indexes in the list of unmatched edges,
+    the edges between them are linked by their "next" indexes. }
   TEdgeQueue = record
     First, Last: Integer;
   end;
 
+  { Queues of unmatched edges, by their key. }
   TEdgeQueues = {$ifdef FPC}specialize{$endif} TDictionary<TEdgeKey, TEdgeQueue>;
+
+{ Vertex position V with every -0 component changed to 0.
+
+  The edge key is hashed and compared by its bytes,
+  while vertexes are equal when TVector3.PerfectlyEquals.
+  -0 is equal to 0, but has different bytes. }
+function WithoutNegativeZero(const V: TVector3): TVector3;
+begin
+  Result := V;
+  if Result.X = 0 then
+    Result.X := 0;
+  if Result.Y = 0 then
+    Result.Y := 0;
+  if Result.Z = 0 then
+    Result.Z := 0;
+end;
 
 { Key of an edge from V0 to V1. }
 function EdgeKey(const V0, V1: TVector3): TEdgeKey;
 begin
-  Result.V0 := V0;
-  Result.V1 := V1;
-  { The key is hashed and compared by its bytes,
-    while vertexes are equal when TVector3.PerfectlyEquals:
-    make -0 (equal to 0, but with different bytes) into 0. }
-  if Result.V0.X = 0 then Result.V0.X := 0;
-  if Result.V0.Y = 0 then Result.V0.Y := 0;
-  if Result.V0.Z = 0 then Result.V0.Z := 0;
-  if Result.V1.X = 0 then Result.V1.X := 0;
-  if Result.V1.Y = 0 then Result.V1.Y := 0;
-  if Result.V1.Z = 0 then Result.V1.Z := 0;
+  Result.V0 := WithoutNegativeZero(V0);
+  Result.V1 := WithoutNegativeZero(V1);
 end;
 
 { TShapeShadowVolumes -------------------------------------------------------- }
@@ -347,68 +356,89 @@ procedure TShapeShadowVolumes.CalculateIfNeededManifoldAndBorderEdges;
   procedure CalculateManifoldAndBorderEdges;
   var
     Triangles: TTriangle3List;
-    { Edges waiting for their counterpart. Matched ones are marked in
-      UnmatchedPaired, and left out of FBorderEdges at the end. }
+    { Every edge that had no counterpart when it was found.
+      For each of them, UnmatchedNext is the next edge in its queue
+      (-1 at the queue's end) and UnmatchedPaired says whether a counterpart
+      came later: the ones without it are the border edges at the end. }
     Unmatched: TEdgeList;
     UnmatchedNext: array of Integer;
     UnmatchedPaired: array of Boolean;
+    { Queues of the unmatched edges that still wait for a counterpart,
+      by their key. }
     Queues: TEdgeQueues;
 
-    procedure AddEdge(
-      const TriangleIndex: Cardinal;
-      const V0: TVector3;
-      const V1: TVector3;
-      const VertexIndex: Cardinal);
+    { If an unmatched edge goes from V1 to V0, pair the first such edge
+      with this one, making a manifold edge (with 2 neighboring triangles now),
+      and return @true. Otherwise return @false. }
+    function PairWithUnmatched(const TriangleIndex: Cardinal;
+      const V0, V1: TVector3): Boolean;
     var
       Key: TEdgeKey;
       Queue: TEdgeQueue;
-      I: Integer;
+      UnmatchedIndex: Integer;
       EdgePtr: PEdge;
     begin
-      { Is there an unmatched counterpart, going from V1 to V0? }
       Key := EdgeKey(V1, V0);
-      if Queues.TryGetValue(Key, Queue) then
-      begin
-        { Pair with the first one found:
-          it becomes a manifold edge, with 2 neighboring triangles now. }
-        I := Queue.First;
-        EdgePtr := PEdge(FManifoldEdges.Add);
-        EdgePtr^ := Unmatched.L[I];
-        EdgePtr^.Triangles[1] := TriangleIndex;
-        UnmatchedPaired[I] := true;
-        if I = Queue.Last then
-          Queues.Remove(Key)
-        else
-        begin
-          Queue.First := UnmatchedNext[I];
-          Queues[Key] := Queue;
-        end;
+      Result := Queues.TryGetValue(Key, Queue);
+      if not Result then
         Exit;
-      end;
 
-      { New edge: add it to unmatched, at the end of the queue of its key }
-      I := Unmatched.Count;
+      UnmatchedIndex := Queue.First;
+      EdgePtr := PEdge(FManifoldEdges.Add);
+      EdgePtr^ := Unmatched.L[UnmatchedIndex];
+      EdgePtr^.Triangles[1] := TriangleIndex;
+      UnmatchedPaired[UnmatchedIndex] := true;
+
+      { Remove it from the queue. }
+      if UnmatchedIndex = Queue.Last then
+        Queues.Remove(Key)
+      else
+      begin
+        Queue.First := UnmatchedNext[UnmatchedIndex];
+        Queues[Key] := Queue;
+      end;
+    end;
+
+    { Add an edge to Unmatched, at the end of the queue of its key. }
+    procedure AddUnmatched(const TriangleIndex: Cardinal;
+      const V0, V1: TVector3; const VertexIndex: Cardinal);
+    var
+      Key: TEdgeKey;
+      Queue: TEdgeQueue;
+      UnmatchedIndex: Integer;
+      EdgePtr: PEdge;
+    begin
+      UnmatchedIndex := Unmatched.Count;
       EdgePtr := PEdge(Unmatched.Add);
       EdgePtr^.VertexIndex := VertexIndex;
       EdgePtr^.Triangles[0] := TriangleIndex;
       EdgePtr^.Triangles[1] := 0;
       EdgePtr^.V0 := V0;
       EdgePtr^.V1 := V1;
-      UnmatchedNext[I] := -1;
-      UnmatchedPaired[I] := false;
+      UnmatchedNext[UnmatchedIndex] := -1;
+      UnmatchedPaired[UnmatchedIndex] := false;
 
       Key := EdgeKey(V0, V1);
       if Queues.TryGetValue(Key, Queue) then
       begin
-        UnmatchedNext[Queue.Last] := I;
-        Queue.Last := I;
+        UnmatchedNext[Queue.Last] := UnmatchedIndex;
+        Queue.Last := UnmatchedIndex;
         Queues[Key] := Queue;
       end else
       begin
-        Queue.First := I;
-        Queue.Last := I;
+        Queue.First := UnmatchedIndex;
+        Queue.Last := UnmatchedIndex;
         Queues.Add(Key, Queue);
       end;
+    end;
+
+    { Add the edge from V0 to V1 of the given triangle,
+      VertexIndex being the index of V0 in the triangle. }
+    procedure AddEdge(const TriangleIndex: Cardinal;
+      const V0, V1: TVector3; const VertexIndex: Cardinal);
+    begin
+      if not PairWithUnmatched(TriangleIndex, V0, V1) then
+        AddUnmatched(TriangleIndex, V0, V1, VertexIndex);
     end;
 
   var

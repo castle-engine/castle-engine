@@ -71,6 +71,12 @@ implementation
 uses SysUtils,
   CastleUtils, CastleTimeUtils, CastleLog;
 
+const
+  { Tiles along each side of the wall at the start. }
+  InitialTilesPerSide = 100;
+  { How much + and - change the tiles along each side. }
+  TilesPerSideStep = 50;
+
 { TViewMain ----------------------------------------------------------------- }
 
 constructor TViewMain.Create(AOwner: TComponent);
@@ -184,7 +190,7 @@ end;
 procedure TViewMain.Start;
 begin
   inherited;
-  TilesPerSide := 100;
+  TilesPerSide := InitialTilesPerSide;
   LoadWall;
 end;
 
@@ -208,14 +214,15 @@ begin
 
   if Event.IsKey(keyPlus) or Event.IsKey(keyNumpadPlus) then
   begin
-    TilesPerSide := TilesPerSide + 50;
+    TilesPerSide := TilesPerSide + TilesPerSideStep;
     LoadWall;
     Exit(true);
   end;
 
-  if (Event.IsKey(keyMinus) or Event.IsKey(keyNumpadMinus)) and (TilesPerSide > 50) then
+  if (Event.IsKey(keyMinus) or Event.IsKey(keyNumpadMinus)) and
+     (TilesPerSide > TilesPerSideStep) then
   begin
-    TilesPerSide := TilesPerSide - 50;
+    TilesPerSide := TilesPerSide - TilesPerSideStep;
     LoadWall;
     Exit(true);
   end;
