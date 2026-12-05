@@ -23,6 +23,13 @@ square.svg
 trash-2.svg
 grid
 list
+file.svg
+image.svg
+film.svg
+box.svg
+layout.svg
+code.svg
+music.svg
 
 old/plus-square.svg
 old/pause-circle.svg

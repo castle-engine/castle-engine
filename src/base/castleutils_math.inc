@@ -1219,27 +1219,36 @@ end;
 
 procedure FloatDivMod(const A, B: Double;
   out DivResult: Int64; out Remainder: Double);
+var
+  { We perform calculations on NewRemainder, not Remainder, to avoid
+    aliasing problems: Remainder may be the same variable as A or B
+    (like "FloatDivMod(FElapsedTimeInCycle, ..., FElapsedTimeInCycle);")
+    and it may be passed by pointer in both cases ("const" and "out").
+    Only once we're done, we set Remainder. }
+  NewRemainder: Double;
 begin
   DivResult := Trunc(A / B);
-  Remainder := A - B * DivResult;
+  NewRemainder := A - B * DivResult;
   { Now the tricks to make this (somewhat) more numerically stable,
     i.e. resistant to tricky cases without unprecise floating-point
     calculation. }
-  if Remainder < 0 then
-    Remainder := 0 else
-  if Remainder >= B then
+  if NewRemainder < 0 then
+    NewRemainder := 0
+  else
+  if NewRemainder >= B then
   begin
-    Remainder := Remainder - B;
+    NewRemainder := NewRemainder - B;
     Inc(DivResult);
 
     { Mathematically, we could do above two lines in a loop
-      "while Remainder >= A", but this could loop (practically)
+      "while NewRemainder >= B", but this could loop (practically)
       forever for very small (or zero) B.
 
-      Instead we just clamp Remainder to [0, B] once again, the hard way. }
+      Instead we just clamp NewRemainder to [0, B] once again, the hard way. }
 
-    ClampVar(Remainder, 0, B);
+    ClampVar(NewRemainder, 0, B);
   end;
+  Remainder := NewRemainder;
 end;
 
 function FloatModulo(const A, B: Double): Double;

@@ -25,6 +25,9 @@
     FElapsedTime: TFloatTime;
     FElapsedTimeInCycle: TFloatTime;
     StartTimeUsed, NonLoopedStopped: Double; //< same type as TSFTime.Value
+    { Number of cycles completed since this time-dependent node became active
+      ("in the current period of operation", as X3D spec says). }
+    CyclesCompleted: Int64;
     procedure SetIsActive(const Value: boolean);
     procedure SetIsPaused(const Value: boolean);
     procedure SetElapsedTime(const Value: TFloatTime);
@@ -33,19 +36,30 @@
       TODO: Should be solved cleaner, by abstract methods and then
       TTimeDependentFunctionality descendants. }
 
+    { Mandatory fields for time-dependent nodes. }
     FdLoop: TSFBool;
     FdPauseTime: TSFTime;
     FdResumeTime: TSFTime;
     FdStartTime: TSFTime;
     FdStopTime: TSFTime;
-    { May be @nil if node doesn't have an "enabled" field. }
+
+    { Optional: may be @nil if node doesn't have such field. }
     FdEnabled: TSFBool;
 
+    { Mandatory events for time-dependent nodes. }
     EventElapsedTime: TSFTimeEvent;
     EventIsActive: TSFBoolEvent;
     EventIsPaused: TSFBoolEvent;
-    { May be @nil if node doesn't have a "cycleTime" event. }
+
+    { Optional: fields below may be @nil if node doesn't have such event.
+      In case of EventCycleXxx, they are guaranteed to be
+      - all non-nil when HasEventsCycle=@true,
+      - all nil when HasEventsCycle=@false. }
+    HasEventsCycle: Boolean;
     EventCycleTime: TSFTimeEvent;
+    EventCycleComplete: TSFBoolEvent;
+    EventCycleCompleteTime: TSFTimeEvent;
+    EventCycleCount: TSFInt32Event;
 
     { Query for "cycle interval" which determines at which moment
       we should, if looping, restart from the beginning.
@@ -125,8 +139,7 @@
     property ElapsedTime: TFloatTime read FElapsedTime write SetElapsedTime;
 
     { Time in seconds since the sensor was activated and running,
-      in this cycle,
-      not counting any time while in pause state.
+      in this cycle, not counting any time while in pause state.
 
       What happens when we play the animation backwards?
       ( Which can be achieved by @link(TTimeSensorNode.Reverse) = @true,
@@ -147,7 +160,8 @@
         )
         @item(
           When @link(CycleInterval) > 0 (normal situation),
-          then this is always >= 0 and < CycleInterval.
+          then this is always >= 0 and < CycleInterval if the sensor is looping.
+          In case of non-looping, this value can go a bit beyond CycleInterval.
         )
       ) }
     property ElapsedTimeInCycle: TFloatTime read FElapsedTimeInCycle;
@@ -372,9 +386,27 @@ var
   NewElapsedTime: TFloatTime;
   CycleTimeSend: boolean;
   CycleTime: TFloatTime;
+  { Set to @true to send cycleCount = 0,
+    because the time-dependent node just became active. }
+  CycleCountZeroSend: Boolean;
+  { Set to @true to send cycleCount, cycleComplete, cycleCompleteTime,
+    because a cycle completed. }
+  CycleCompleteSend: Boolean;
+  CycleCompleteCount: Int64;
+  CycleCompleteTime: TFloatTime;
 
   { $define LOG_TIME_DEPENDENT_NODES_OFTEN}
   { $define LOG_TIME_DEPENDENT_NODES}
+
+  { Record that a cycle completed at given time,
+    so that we send cycleCount, cycleComplete, cycleCompleteTime. }
+  procedure CycleCompleted(const Time: TFloatTime; const CycleCountIncrease: Int64);
+  begin
+    Inc(CyclesCompleted, CycleCountIncrease);
+    CycleCompleteSend := true;
+    CycleCompleteCount := CyclesCompleted;
+    CycleCompleteTime := Time;
+  end;
 
   { Increase NewElapsedTime and ElapsedTimeInCycle, taking care of
     CycleInterval and looping.
@@ -384,8 +416,16 @@ var
     May indicate that CycleTime should be send (by setting CycleTimeSend to true
     and CycleTime value) if the *new* cycle started. This means
     that new ElapsedTime reached the non-zero CycleInterval
-    and loop = TRUE. }
-  procedure IncreaseElapsedTime(Increase: TFloatTime; StopOnNonLoopedEnd: boolean);
+    and loop = TRUE.
+
+    If CountCycles = @true (default):
+    Increases CyclesCompleted and prepares to send related events
+    (cycleCount, cycleComplete, cycleCompleteTime). }
+  procedure IncreaseElapsedTime(Increase: TFloatTime;
+    const StopOnNonLoopedEnd: Boolean;
+    const CountCycles: Boolean = true);
+  var
+    CycleCountIncrease: Int64;
   begin
     { In case of time resetting, we can have wild differences
       between stopTime and NewTime, and Increase could get < 0.
@@ -403,15 +443,36 @@ var
       begin
         if FdLoop.Value then
         begin
-          FElapsedTimeInCycle := FloatModulo(FElapsedTimeInCycle, CycleInterval);
+          FloatDivMod(FElapsedTimeInCycle, CycleInterval,
+            CycleCountIncrease, FElapsedTimeInCycle);
           { Send the time value when the cycle started, which was
             a little earlier than NewTime: earlier by ElapsedTimeInCycle. }
           CycleTimeSend := true;
           CycleTime := NewTime - ElapsedTimeInCycle;
+          { Previous cycle completed exactly at CycleTime. }
+          if CountCycles then
+            CycleCompleted(CycleTime, CycleCountIncrease);
 
           {$ifdef LOG_TIME_DEPENDENT_NODES}
           WritelnLog(Format('Time-dependent node %s', [Node.NiceName]), 'Next cycle (of a looping sensor)');
           {$endif}
+        end else
+        { Non-looping node completes its only cycle now.
+          Check that we crossed the cycle end in *this* execution of
+          IncreaseElapsedTime, to not send cycle events again if the node
+          was paused right after the cycle end
+          (with StopOnNonLoopedEnd = false) and later resumed. }
+        if FElapsedTimeInCycle - Increase <= CycleInterval then
+        begin
+          { Note: We do not change FElapsedTimeInCycle, it remains > CycleInterval,
+            so that the last fraction_changed is 1 (not something close to 0).
+            This is in contrast to FdLoop.Value=true branch,
+            that modifies FElapsedTimeInCycle to be within the cycle interval.
+
+            The cycle ended a little earlier than NewTime,
+            earlier by how much FElapsedTimeInCycle exceeds CycleInterval. }
+          if CountCycles then
+            CycleCompleted(NewTime - (FElapsedTimeInCycle - CycleInterval), 1);
         end;
       end else
       begin
@@ -430,6 +491,22 @@ var
         // see NonLoopedStopped usage below
         NonLoopedStopped := StartTimeUsed;
       end;
+    end;
+  end;
+
+  { Send cycleCount, cycleComplete, cycleCompleteTime, if CycleCompleteSend. }
+  procedure SendCycleCompleteEvents;
+  begin
+    if CycleCompleteSend then
+    begin
+      if CycleCompleteCount > High(Int32) then
+      begin
+        CycleCompleteCount := High(Int32);
+        WritelnWarning('CycleCompleteCount exceeded maximum Int32 value, clamping to High(Int32)');
+      end;
+      EventCycleCount.Send(CycleCompleteCount, Parent.Scene.NextEventTime, PartialSend);
+      EventCycleComplete.Send(true, Parent.Scene.NextEventTime, PartialSend);
+      EventCycleCompleteTime.Send(CycleCompleteTime, Parent.Scene.NextEventTime, PartialSend);
     end;
   end;
 
@@ -489,6 +566,8 @@ begin
   end;
 
   CycleTimeSend := false;
+  CycleCountZeroSend := false;
+  CycleCompleteSend := false;
 
   if not NewIsActive then
   begin
@@ -535,10 +614,19 @@ begin
       NewIsPaused := false;
       NewElapsedTime := 0;
       FElapsedTimeInCycle := 0;
+      CycleCountZeroSend := true; // send cycleCount = 0 initially
+      CyclesCompleted := 0;
+      CycleCompleteSend := false;
 
       { Do not advance by TimeIncrease (time from last Time),
-        advance only by the time passed since startTime. }
-      IncreaseElapsedTime(NewTime - FdStartTime.Value, true);
+        advance only by the time passed since startTime.
+
+        We pass CountCycles=false below, reason:
+        We do not report intermediate cycles that have passed between
+        startTime and now (possible if loop = TRUE,
+        and they would result in huge initial cycle counts),
+        this is consistent with X_ITE.  }
+      IncreaseElapsedTime(NewTime - FdStartTime.Value, true, false);
 
       if not CycleTimeSend then
       begin
@@ -625,10 +713,18 @@ begin
     before elapsedTime.
     If the movie was deactivated, then last elapsedTime should be sent last.
 
-    Send cycleTime only if NewIsActive, and after sending isActive = TRUE. }
+    Send cycleTime only if NewIsActive, and after sending isActive = TRUE.
+
+    Send cycleCount, cycleComplete, cycleCompleteTime after elapsedTime
+    (which also sends fraction_changed),
+    but before the cycleTime of the next cycle (X3D spec requires this)
+    and before isActive = FALSE (when non-looping node ends). }
   if NewIsActive then
   begin
     IsActive := NewIsActive;
+
+    { Note that sending elapsedTime causes also sending
+      TimeSensor.fraction_changed, TimeSensor.time. }
     if not NewIsPaused then
     begin
       IsPaused := NewIsPaused;
@@ -639,8 +735,14 @@ begin
       IsPaused := NewIsPaused;
     end;
 
-    if CycleTimeSend and (EventCycleTime <> nil) then
-      EventCycleTime.Send(CycleTime, Parent.Scene.NextEventTime, PartialSend);
+    if HasEventsCycle then
+    begin
+      if CycleCountZeroSend then
+        EventCycleCount.Send(0, Parent.Scene.NextEventTime, PartialSend);
+      SendCycleCompleteEvents;
+      if CycleTimeSend then
+        EventCycleTime.Send(CycleTime, Parent.Scene.NextEventTime, PartialSend);
+    end;
   end else
   begin
     if not NewIsPaused then
@@ -652,6 +754,10 @@ begin
       ElapsedTime := NewElapsedTime;
       IsPaused := NewIsPaused;
     end;
+
+    if HasEventsCycle then
+      SendCycleCompleteEvents;
+
     IsActive := NewIsActive;
   end;
 
@@ -693,7 +799,7 @@ begin
   FTimeFunctionality.EventIsActive := EventIsActive;
   FTimeFunctionality.EventIsPaused := EventIsPaused;
   FTimeFunctionality.EventElapsedTime := EventElapsedTime;
-  { descendants should set FTimeFunctionality.EventCycleTime }
+  { descendants should set FTimeFunctionality.EventCycle* and HasEventsCycle }
 
   AddFunctionality(FTimeFunctionality);
 
@@ -745,7 +851,11 @@ begin
 
   { set FTimeFunctionality properties }
   FTimeFunctionality.FdEnabled := FdEnabled;
+  FTimeFunctionality.HasEventsCycle := true;
   FTimeFunctionality.EventCycleTime := EventCycleTime;
+  FTimeFunctionality.EventCycleComplete := EventCycleComplete;
+  FTimeFunctionality.EventCycleCompleteTime := EventCycleCompleteTime;
+  FTimeFunctionality.EventCycleCount := EventCycleCount;
   FTimeFunctionality.OnCycleInterval := {$ifdef FPC}@{$endif} GetCycleInterval;
 
   { On receiving new elapsedTime, we send other continuous events. }

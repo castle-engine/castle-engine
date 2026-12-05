@@ -202,6 +202,14 @@ type
 
   TCSLVFileAddedEvent = procedure(Sender: TObject; Item: TListItem) of object;
 
+  { Item of TCustomCastleShellListView, with additional information
+    about the file. }
+  TCastleShellListItem = class(TListItem)
+  public
+    { File size in bytes. Always 0 for directories. }
+    FileSize: Int64;
+  end;
+
   TCustomCastleShellListView = class(TCustomListView)
   private
     FMask, FExcludeMask: String;
@@ -220,10 +228,16 @@ type
     procedure ExcludedCountChanged;
     function GetSelectedFileNameInRoot: String;
     procedure SetSelectedFileNameInRoot(const Value: String);
+    { Compare items for sorting.
+      Directories are always first (regardless of SortDirection),
+      then items are compared by the SortColumn (name, size or type). }
+    procedure CompareItems(Sender: TObject; Item1, Item2: TListItem;
+      Data: Integer; var Compare: Integer);
   protected
     { Methods specific to Lazarus }
     procedure PopulateWithRoot();
     procedure Resize; override;
+    function CreateListItem: TListItem; override;
     property OnFileAdded: TCSLVFileAddedEvent read FOnFileAdded write FOnFileAdded;
   public
     { Basic methods }
@@ -261,7 +275,8 @@ type
     property BorderWidth;
 //    property Checkboxes;
     property Color default clWindow;
-//    property ColumnClick;
+    property AutoSortIndicator;
+    property ColumnClick;
     property Constraints;
     property DragCursor;
     property DragMode;
@@ -295,7 +310,7 @@ type
 //    property ShowWorkAreas;
     property SmallImages;
     property SortColumn;
-    property SortType;
+    property SortDirection;
     property StateImages;
     property TabStop;
     property TabOrder;
@@ -308,7 +323,8 @@ type
     property OnChange;
     property OnClick;
     property OnColumnClick;
-    property OnCompare;
+    { OnCompare and SortType are not published,
+      we use them internally to sort (by name, size, type) with folders first. }
     property OnContextPopup;
 //    property OnCustomDraw;
 //    property OnCustomDrawItem;
@@ -376,7 +392,7 @@ const
 
 implementation
 
-uses {$ifdef windows} Windows, {$endif} StrUtils, CastleStringUtils;
+uses {$ifdef windows} Windows, {$endif} StrUtils, Math, CastleStringUtils;
 
 const
   //no need to localize, it's a message for the programmer
@@ -1475,6 +1491,81 @@ begin
   Self.Column[2].Caption := sShellCtrlsType;
   // Initial sizes, necessary under Windows CE
   Resize;
+
+  { Sort using CompareItems. By default sort by name, ascending.
+    Clicking on column header changes the sort column / direction
+    (handled by TCustomListView.ColClick, since AutoSort and ColumnClick are true). }
+  OnCompare := @CompareItems;
+  SortColumn := 0;
+  SortDirection := sdAscending;
+  SortType := stText;
+  AutoSortIndicator := true;
+  Column[0].SortIndicator := siAscending;
+end;
+
+function TCustomCastleShellListView.CreateListItem: TListItem;
+begin
+  Result := TCastleShellListItem.Create(Items);
+end;
+
+procedure TCustomCastleShellListView.CompareItems(Sender: TObject;
+  Item1, Item2: TListItem; Data: Integer; var Compare: Integer);
+
+  { Compare items, based on whether they are file or directory. }
+  function CompareDirType(const Item1, Item2: TListItem): Integer;
+  var
+    IsDir1, IsDir2: Integer; // 0 indicates dir, 1 indicates non-dir
+  begin
+    IsDir1 := IfThen(Item1.Data = ShellListItemDirectory, 0, 1);
+    IsDir2 := IfThen(Item2.Data = ShellListItemDirectory, 0, 1);
+    Result := Sign(IsDir1 - IsDir2);
+  end;
+
+  { Compare items based on sizes (recorded in associated
+    TCastleShellListItem). }
+  function CompareSize(const Item1, Item2: TListItem): Integer;
+  var
+    Size1, Size2: Int64;
+  begin
+    Size1 := 0;
+    Size2 := 0;
+    if Item1 is TCastleShellListItem then
+      Size1 := TCastleShellListItem(Item1).FileSize;
+    if Item2 is TCastleShellListItem then
+      Size2 := TCastleShellListItem(Item2).FileSize;
+    Result := Sign(Size1 - Size2);
+  end;
+
+  { Compare items based on type (extension). }
+  function CompareType(const Item1, Item2: TListItem): Integer;
+  begin
+    if (Item1.SubItems.Count >= 2) and
+       (Item2.SubItems.Count >= 2) then
+      Result := AnsiCompareText(Item1.SubItems[1], Item2.SubItems[1])
+    else
+      Result := 0;
+  end;
+
+begin
+  // directories always first, regardless of SortDirection
+  Compare := CompareDirType(Item1, Item2);
+  if Compare <> 0 then
+    Exit;
+
+  Compare := 0;
+  case SortColumn of
+    1: Compare := CompareSize(Item1, Item2);
+    2: Compare := CompareType(Item1, Item2);
+  end;
+
+  // when equal or sorting by name -> compare by name
+  if Compare = 0 then
+    Compare := AnsiCompareText(Item1.Caption, Item2.Caption);
+
+  { When OnCompare is assigned, TCustomListView doesn't apply SortDirection
+    automatically, we need to do it. }
+  if SortDirection = sdDescending then
+    Compare := -Compare;
 end;
 
 destructor TCustomCastleShellListView.Destroy;
@@ -1521,9 +1612,10 @@ begin
         // First column - Name
         NewItem.Caption := CurFileName;
         // Second column - Size
-        // The raw size in bytes is stored in the data part of the item
+        // The raw size in bytes is stored in TCastleShellListItem.FileSize, used for sorting
         CurFileSize := FileSize(CurFilePath); // in Bytes
-        NewItem.Data := Pointer(PtrInt(CurFileSize));
+        if NewItem is TCastleShellListItem then
+          TCastleShellListItem(NewItem).FileSize := CurFileSize;
         if CurFileSize < 1024 then
           NewItem.SubItems.Add(Format(sShellCtrlsBytes, [IntToStr(CurFileSize)]))
         else if CurFileSize < 1024 * 1024 then

@@ -41,7 +41,7 @@
         <PackageName Value="LCL"/>
       </Item4>
     </RequiredPackages>
-    <Units Count="31">
+    <Units Count="32">
       <Unit0>
         <Filename Value="castle_editor.lpr"/>
         <IsPartOfProject Value="True"/>
@@ -237,6 +237,11 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="DesignSteam"/>
       </Unit30>
+      <Unit31>
+        <Filename Value="code/editortheme.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="EditorTheme"/>
+      </Unit31>
     </Units>
   </ProjectOptions>
   <CompilerOptions>
@@ -247,7 +252,7 @@
     <SearchPaths>
       <IncludeFiles Value="../../src/common_includes;$(ProjOutDir)"/>
       <Libraries Value="../../src/vampyre_imaginglib/src/Extensions/J2KObjects"/>
-      <OtherUnitFiles Value="../common-code;code"/>
+      <OtherUnitFiles Value="../common-code;code;components/metadarkstyle/src"/>
       <UnitOutputDirectory Value="lib/$(TargetCPU)-$(TargetOS)"/>
     </SearchPaths>
     <Parsing>

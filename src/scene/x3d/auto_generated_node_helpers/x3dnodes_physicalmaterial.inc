@@ -117,6 +117,13 @@
     { Setting @name to value > 0 makes the object partially-transparent. Setting it to 1.0 makes it even invisible (but still collidable). If you want to render the object using blending (which is usually the case for partially-transparent) it is recommended to specify it explicitly using @link(TAppearanceNode.AlphaMode). }
     property Transparency: Single read GetTransparency write SetTransparency;
 
+    strict private FFdExtensions: TMFNode;
+    { Internal wrapper for property @code(Extensions). This wrapper API may change, we advise to access simpler @code(Extensions) instead, if it is defined (TODO: for now, some field types do not have a simpler counterpart). }
+    public property FdExtensions: TMFNode read FFdExtensions;
+    { Material extensions, like @link(TClearcoatMaterialExtensionNode) or @link(TSheenMaterialExtensionNode). @italic(Warning: Functionality of material extensions is not implemented yet. The nodes are defined only for parsing and validation purposes for now.) }
+    procedure SetExtensions(const Value: array of TAbstractMaterialExtensionNode);
+    procedure GetExtensions(const ExtensionNames: TStrings); override;
+
 {$endif read_interface}
 
 {$ifdef read_implementation}
@@ -242,6 +249,18 @@ begin
   FdTransparency.Send(Value);
 end;
 
+procedure TPhysicalMaterialNode.SetExtensions(const Value: array of TAbstractMaterialExtensionNode);
+var
+  L: Integer;
+  A: array of TX3DNode;
+begin
+  L := High(Value) + 1;
+  SetLength(A, L);
+  if L > 0 then
+    Move(Value[0], A[0], L * SizeOf(TAbstractMaterialExtensionNode));
+  FdExtensions.Send(A);
+end;
+
 class function TPhysicalMaterialNode.ClassX3DType: String;
 begin
   Result := 'PhysicalMaterial';
@@ -299,7 +318,18 @@ begin
    FdTransparency.MustBeNonnegative := true;
   AddField(FFdTransparency);
 
+  FFdExtensions := TMFNode.Create(Self, True, 'extensions', [TAbstractMaterialExtensionNode]);
+   FdExtensions.ChangeAlways := chVisibleNonGeometry;
+  AddField(FFdExtensions);
+
   DefaultContainerField := 'material';
+end;
+
+procedure TPhysicalMaterialNode.GetExtensions(const ExtensionNames: TStrings);
+begin
+  inherited;
+  if not FdExtensions.EqualsDefaultValue then
+    ExtensionNames.Add(X3DType + '.' + FdExtensions.X3DName);
 end;
 
 {$endif read_implementation}

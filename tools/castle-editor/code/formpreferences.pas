@@ -29,6 +29,10 @@ type
     ButtonPanel1: TButtonPanel;
     CheckBoxMSBuildDontPassEnginePaths: TCheckBox;
     CheckBoxMuteOnRun: TCheckBox;
+    { Items order must match TEditorTheme. }
+    ComboBoxEditorTheme: TComboBox;
+    LabelEditorTheme: TLabel;
+    LabelEditorThemeHint: TLabel;
     DirectoryEditAndroidHome: TDirectoryEdit;
     DirectoryEditJavaHome: TDirectoryEdit;
     DirectoryEditFpc: TDirectoryEdit;
@@ -131,7 +135,7 @@ uses CastleOpenDocument, CastleUtils, CastleLog, CastleSoundEngine,
   CastleInternalProcess,
   ToolCompilerInfo, ToolFpcVersion, ToolCommonUtils, ToolManifest,
   ToolProcessRun,
-  EditorUtils, ProjectUtils;
+  EditorUtils, ProjectUtils, EditorTheme;
 
 {$R *.lfm}
 
@@ -302,6 +306,12 @@ begin
   OriginalLazarusCustomPath := LazarusCustomPath;
   OriginalCastleEngineOverridePath := CastleEngineOverridePath;
 
+  // theme is only configurable on platforms where we support it
+  LabelEditorTheme.Visible := EditorThemeSupported;
+  ComboBoxEditorTheme.Visible := EditorThemeSupported;
+  LabelEditorThemeHint.Visible := EditorThemeSupported;
+  ComboBoxEditorTheme.ItemIndex := Ord(PreferredEditorTheme);
+
   // Note that making any RadioCodeEditorXxx checked will uncheck the others
   case CodeEditor of
     ceAutodetect: RadioCodeEditorAutodetect.Checked := true;
@@ -377,6 +387,10 @@ begin
   if ModalResult = mrOK then
   begin
     { copy UI -> global variables }
+
+    // general tab
+    if ComboBoxEditorTheme.ItemIndex <> -1 then
+      PreferredEditorTheme := TEditorTheme(ComboBoxEditorTheme.ItemIndex);
 
     // code editor tab
     if RadioCodeEditorCustom.Checked then

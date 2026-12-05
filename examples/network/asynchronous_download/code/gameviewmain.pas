@@ -133,7 +133,7 @@ begin
         but note that underlying TFileStream may prevent from keeping
         the same file open multiple times in multiple TFileStream instances.
 
-      - If you would use soGzip, then it may give you TGZFileStream
+      - If you would use soGzip, then it may give you TGZipStreamDecompress
         which is not "seekable", i.e. you cannot freely move within the stream.
 
       Using soForceMemoryStream guarantees you get TMemoryStream which is easy
