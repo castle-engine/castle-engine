@@ -212,6 +212,21 @@ type
       const TestShapeVisibility: TTestShapeVisibility;
       const Params: TRenderParams);
 
+    { Prepare the textures used by our global lights (InternalGlobalLights):
+      the textures in the SFNode and MFNode fields of the Effect nodes
+      in each light's "effects" field, and the textures of EnvironmentLight.
+
+      Global lights may light shapes in other scenes, but shapes
+      only prepare the textures of the lights in their own scene
+      (TShape.EnumerateTextures goes over the shape's State.Lights),
+      so the scene owning the lights prepares them.
+
+      Preparing is a quick no-op for textures already prepared.
+      Texture nodes release their resources themselves, when freed
+      or when the last OpenGL context is closed
+      (TAbstractTextureNode.GLContextCloseEvent). }
+    procedure PrepareGlobalLightsTextures;
+
     { Fog for this shape. @nil if none. }
     function ShapeFog(const Shape: TShape; const GlobalFog: TFogNode): TFogFunctionality;
 
@@ -1143,12 +1158,18 @@ begin
       PrepareShapesResources;
     end;
 
-    if ([prRenderSelf, prRenderClones] * Options <> []) and not PreparedRender then
+    if [prRenderSelf, prRenderClones] * Options <> [] then
     begin
-      { We use PreparedRender to avoid potentially expensive iteration
-        over shapes and expensive Renderer.RenderBegin/End. }
-      PreparedRender := true;
-      PrepareRenderShapes;
+      if not PreparedRender then
+      begin
+        { We use PreparedRender to avoid potentially expensive iteration
+          over shapes and expensive Renderer.RenderBegin/End. }
+        PreparedRender := true;
+        PrepareRenderShapes;
+      end;
+      { Every time, not only once like PrepareRenderShapes:
+        the global lights and their textures may change. }
+      PrepareGlobalLightsTextures;
     end;
 
     if prBackground in Options then
@@ -1164,6 +1185,76 @@ begin
     if PossiblyTimeConsuming then
       Profiler.Stop(TimeStart);
   finally Dec(InternalDirty) end;
+end;
+
+procedure TCastleScene.PrepareGlobalLightsTextures;
+
+  procedure PrepareTexture(const Node: TX3DNode); forward;
+
+  { Prepare the textures in the SFNode and MFNode fields of an Effect node. }
+  procedure PrepareEffectTextures(const Effect: TEffectNode);
+  var
+    I, J: Integer;
+    Field: TX3DField;
+  begin
+    for I := 0 to Effect.InterfaceDeclarations.Count - 1 do
+    begin
+      Field := Effect.InterfaceDeclarations.Items[I].Field;
+      if Field is TSFNode then
+        PrepareTexture(TSFNode(Field).Value)
+      else
+      if Field is TMFNode then
+        for J := 0 to TMFNode(Field).Count - 1 do
+          PrepareTexture(TMFNode(Field)[J]);
+    end;
+  end;
+
+  { Prepare the textures used by the Effect nodes in an "effects" field. }
+  procedure PrepareEffectsTextures(const Effects: TMFNode);
+  var
+    I: Integer;
+  begin
+    for I := 0 to Effects.Count - 1 do
+      { Other nodes are not allowed in "effects", loading only warns about them. }
+      if Effects[I] is TEffectNode then
+        PrepareEffectTextures(TEffectNode(Effects[I]));
+  end;
+
+  { Prepare Node if it is a texture, with the textures it uses itself. }
+  procedure PrepareTexture(const Node: TX3DNode);
+  var
+    I: Integer;
+    MultiTexture: TMultiTextureNode;
+  begin
+    if not (Node is TAbstractTextureNode) then
+      Exit;
+    if Node is TAbstractSingleTextureNode then
+      PrepareEffectsTextures(TAbstractSingleTextureNode(Node).FdEffects);
+    if Node is TMultiTextureNode then
+    begin
+      MultiTexture := TMultiTextureNode(Node);
+      for I := 0 to MultiTexture.FdTexture.Count - 1 do
+        PrepareTexture(MultiTexture.FdTexture[I]);
+    end;
+    TTextureResources.Prepare(RenderOptions, TAbstractTextureNode(Node));
+  end;
+
+var
+  I: Integer;
+  Light: TAbstractLightNode;
+  EnvironmentLight: TEnvironmentLightNode;
+begin
+  for I := 0 to InternalGlobalLights.Count - 1 do
+  begin
+    Light := InternalGlobalLights.L[I].Node;
+    PrepareEffectsTextures(Light.FdEffects);
+    if Light is TEnvironmentLightNode then
+    begin
+      EnvironmentLight := TEnvironmentLightNode(Light);
+      PrepareTexture(EnvironmentLight.FdDiffuseTexture.Value);
+      PrepareTexture(EnvironmentLight.FdSpecularTexture.Value);
+    end;
+  end;
 end;
 
 procedure TCastleScene.LocalRenderOutside(
@@ -1745,6 +1836,15 @@ procedure TCastleScene.LocalRender(const Params: TRenderParams);
 
 begin
   inherited;
+
+  { Prepare the textures of our global lights before the frustum culling
+    below: a scene with only lights has an empty bounding box,
+    but its lights may light other scenes. }
+  if InternalEnableRendering and
+     (InternalDirty = 0) and
+     (Params.InternalPass = 0) and
+     (InternalGlobalLights.Count <> 0) then
+    PrepareGlobalLightsTextures;
 
   if InternalEnableRendering and
      CheckVisible and
