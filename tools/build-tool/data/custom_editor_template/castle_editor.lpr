@@ -46,7 +46,7 @@ uses
   EditorCodeTools, CastleShellCtrls, FormSystemInformation,
   CastleComponentEditorDesigner, DesignCameraPreview, DesignObjectInspector,
   DesignUndoSystem, DesignSteam,
-  FormRestartCustomEditor, FormImportSketchfab, FormProgress;
+  FormRestartCustomEditor, FormImportSketchfab, FormProgress, EditorTheme;
 
 { Forces using a dedicated (faster) GPU on laptops with multiple GPUs.
   See https://castle-engine.io/dedicated_gpu }
@@ -103,6 +103,8 @@ uses
 begin
   RequireDerivedFormResource := True;
   Application.Scaled := True;
+  { Apply dark / light theme (from preferences) before creating any form. }
+  EditorThemeLoadAndApply;
   Application.Initialize;
   Application.CreateForm(TIcons, Icons);
   Application.CreateForm(TChooseProjectForm, ChooseProjectForm);

@@ -79,7 +79,7 @@ uses Math,
   CastleConfig, CastleLCLUtils, CastleUriUtils, CastleUtils, CastleOpenDocument,
   CastleFilesUtils, CastleParameters, CastleLog, CastleStringUtils, CastleGLUtils,
   CastleApplicationProperties, CastleInternalTools,
-  ProjectUtils, EditorUtils, FormNewProject, FormPreferences, DesignSteam,
+  ProjectUtils, EditorUtils, EditorTheme, FormNewProject, FormPreferences, DesignSteam,
   ToolCompilerInfo, ToolFpcVersion, ToolManifest, ToolCommonUtils,
   FormProject, FormNewUnit;
 
@@ -313,6 +313,7 @@ procedure TChooseProjectForm.FormDestroy(Sender: TObject);
     UserConfig.SetDeleteValue('msbuild_dont_pass_engine_paths', MSBuildDontPassEnginePaths, false);
     UserConfig.SetDeleteValue('android_home', AndroidHome, '');
     UserConfig.SetDeleteValue('java_home', JavaHome, '');
+    EditorThemeSave;
   end;
 
 begin

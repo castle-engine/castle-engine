@@ -1,0 +1,172 @@
+# X_ITE material extensions.
+#
+# These nodes are not part of the X3D specification.
+# They are X_ITE extensions that express glTF KHR_materials_* extensions in X3D,
+# see https://create3000.github.io/x_ite/components/overview/
+# and https://web3d.org/pipermail/x3d-public_web3d.org/2024-June/020587.html .
+#
+# Material extension nodes are placed in the "extensions" field of
+# PhysicalMaterial (see Shape.txt).
+
+X3DMaterialExtensionNode : X3DNode {
+  default-container-field: extensions
+  # Descendants inherit this, so all descendants are considered extensions.
+  node-is-extension: true
+}
+
+# KHR_materials_anisotropy
+AnisotropyMaterialExtension : X3DMaterialExtensionNode {
+  SFFloat  [in,out] anisotropyStrength       0
+    range: [0,1]
+  SFFloat  [in,out] anisotropyRotation       0
+    range: (-Inf,Inf)
+    angle
+  SFString [in,out] anisotropyTextureMapping ""
+  SFNode   [in,out] anisotropyTexture        NULL
+    range: X3DSingleTextureNode
+}
+
+# KHR_materials_clearcoat
+ClearcoatMaterialExtension : X3DMaterialExtensionNode {
+  SFFloat  [in,out] clearcoat                        0
+    range: [0,1]
+  SFString [in,out] clearcoatTextureMapping          ""
+  SFNode   [in,out] clearcoatTexture                 NULL
+    range: X3DSingleTextureNode
+  SFFloat  [in,out] clearcoatRoughness               0
+    range: [0,1]
+  SFString [in,out] clearcoatRoughnessTextureMapping ""
+  SFNode   [in,out] clearcoatRoughnessTexture        NULL
+    range: X3DSingleTextureNode
+  SFString [in,out] clearcoatNormalTextureMapping    ""
+  SFNode   [in,out] clearcoatNormalTexture           NULL
+    range: X3DSingleTextureNode
+}
+
+# KHR_materials_diffuse_transmission
+DiffuseTransmissionMaterialExtension : X3DMaterialExtensionNode {
+  SFFloat  [in,out] diffuseTransmission                    0
+    range: [0,1]
+  SFString [in,out] diffuseTransmissionTextureMapping      ""
+  SFNode   [in,out] diffuseTransmissionTexture             NULL
+    range: X3DSingleTextureNode
+  SFColor  [in,out] diffuseTransmissionColor               1 1 1
+    range: [0,1]
+  SFString [in,out] diffuseTransmissionColorTextureMapping ""
+  SFNode   [in,out] diffuseTransmissionColorTexture        NULL
+    range: X3DSingleTextureNode
+}
+
+# KHR_materials_dispersion
+DispersionMaterialExtension : X3DMaterialExtensionNode {
+  SFFloat  [in,out] dispersion 0
+    range: [0,Inf)
+}
+
+# KHR_materials_emissive_strength
+EmissiveStrengthMaterialExtension : X3DMaterialExtensionNode {
+  SFFloat  [in,out] emissiveStrength 1
+    range: [0,Inf)
+}
+
+# KHR_materials_ior
+IORMaterialExtension : X3DMaterialExtensionNode {
+  SFFloat  [in,out] indexOfRefraction 1.5
+    range: [1,Inf)
+}
+
+# KHR_materials_iridescence
+IridescenceMaterialExtension : X3DMaterialExtensionNode {
+  SFFloat  [in,out] iridescence                        0
+    range: [0,1]
+  SFString [in,out] iridescenceTextureMapping          ""
+  SFNode   [in,out] iridescenceTexture                 NULL
+    range: X3DSingleTextureNode
+  SFFloat  [in,out] iridescenceIndexOfRefraction       1.3
+    range: [1,Inf)
+  SFFloat  [in,out] iridescenceThicknessMinimum        100
+    range: [0,Inf)
+  SFFloat  [in,out] iridescenceThicknessMaximum        400
+    range: [0,Inf)
+  SFString [in,out] iridescenceThicknessTextureMapping ""
+  SFNode   [in,out] iridescenceThicknessTexture        NULL
+    range: X3DSingleTextureNode
+}
+
+# KHR_materials_retroreflection
+RetroreflectionMaterialExtension : X3DMaterialExtensionNode {
+  SFFloat  [in,out] retroreflection               0
+    range: [0,1]
+  SFString [in,out] retroreflectionTextureMapping ""
+  SFNode   [in,out] retroreflectionTexture        NULL
+    range: X3DSingleTextureNode
+}
+
+# KHR_materials_scatter
+ScatterMaterialExtension : X3DMaterialExtensionNode {
+  SFFloat  [in,out] scatterStrength                 0
+    range: [0,1]
+  SFString [in,out] scatterStrengthTextureMapping   ""
+  SFNode   [in,out] scatterStrengthTexture          NULL
+    range: X3DSingleTextureNode
+  SFColor  [in,out] multiscatterColor               0 0 0
+    range: [0,1]
+  SFString [in,out] multiscatterColorTextureMapping ""
+  SFNode   [in,out] multiscatterColorTexture        NULL
+    range: X3DSingleTextureNode
+  SFFloat  [in,out] scatterAnisotropy               0
+    range: [-1,1]
+}
+
+# KHR_materials_sheen
+SheenMaterialExtension : X3DMaterialExtensionNode {
+  SFColor  [in,out] sheenColor                   0 0 0
+    range: [0,1]
+  SFString [in,out] sheenColorTextureMapping     ""
+  SFNode   [in,out] sheenColorTexture            NULL
+    range: X3DSingleTextureNode
+  SFFloat  [in,out] sheenRoughness               0
+    range: [0,1]
+  SFString [in,out] sheenRoughnessTextureMapping ""
+  SFNode   [in,out] sheenRoughnessTexture        NULL
+    range: X3DSingleTextureNode
+}
+
+# KHR_materials_specular
+SpecularMaterialExtension : X3DMaterialExtensionNode {
+  SFFloat  [in,out] specular                    1
+    range: [0,1]
+  SFString [in,out] specularTextureMapping      ""
+  SFNode   [in,out] specularTexture             NULL
+    range: X3DSingleTextureNode
+  SFColor  [in,out] specularColor               1 1 1
+    range: [0,Inf)
+  SFFloat  [in,out] specularStrength            1
+    range: [0,Inf)
+  SFString [in,out] specularColorTextureMapping ""
+  SFNode   [in,out] specularColorTexture        NULL
+    range: X3DSingleTextureNode
+}
+
+# KHR_materials_transmission
+TransmissionMaterialExtension : X3DMaterialExtensionNode {
+  SFFloat  [in,out] transmission               0
+    range: [0,1]
+  SFString [in,out] transmissionTextureMapping ""
+  SFNode   [in,out] transmissionTexture        NULL
+    range: X3DSingleTextureNode
+}
+
+# KHR_materials_volume
+VolumeMaterialExtension : X3DMaterialExtensionNode {
+  SFFloat  [in,out] thickness               0
+    range: [0,Inf)
+  SFString [in,out] thicknessTextureMapping ""
+  SFNode   [in,out] thicknessTexture        NULL
+    range: X3DSingleTextureNode
+  # 0 means infinite distance (default value in X_ITE since 2026-11).
+  SFFloat  [in,out] attenuationDistance     0
+    range: [0,Inf)
+  SFColor  [in,out] attenuationColor        1 1 1
+    range: [0,1]
+}

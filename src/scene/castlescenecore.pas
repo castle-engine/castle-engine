@@ -114,10 +114,21 @@ type
     FOnBoundChanged: TNotifyEvent;
     BoundChangedSchedule: Cardinal;
     BoundChangedScheduled: boolean;
+    SendIsBoundScheduled: boolean;
 
     { A useful utility: if the Node is not @nil, send isBound = Value and
       bindTime events to it. }
     procedure SendIsBound(Node: TAbstractBindableNode; const Value: boolean);
+
+    { Send isBound = true and bindTime events to the @link(Top) node
+      at the nearest comfortable time.
+      Either now (when not inside BeginChangesSchedule / EndChangesSchedule)
+      or at a closing EndChangesSchedule.
+
+      Sending events may cause arbitrary changes to the scene
+      (e.g. through ROUTEs, even calling TCastleSceneCore.ChangedAll),
+      so we cannot do it in the middle of TCastleSceneCore.ChangedAll. }
+    procedure DoScheduleSendIsBound;
 
     { Add new node to the top.
 
@@ -133,10 +144,12 @@ type
     function Pop: TAbstractBindableNode;
 
     { When we're inside BeginChangesSchedule / EndChangesSchedule,
-      then DoScheduleBoundChanged will not immediately call DoBoundChanged.
+      then DoScheduleBoundChanged will not immediately call DoBoundChanged,
+      and DoScheduleSendIsBound will not immediately send events.
       Effectively, you can wrap a part of code inside
       BeginChangesSchedule / EndChangesSchedule, to delay calling
-      DoBoundChanged (and so OnBoundChanged callback). }
+      DoBoundChanged (and so OnBoundChanged callback)
+      and sending isBound / bindTime events. }
     procedure BeginChangesSchedule;
     procedure EndChangesSchedule;
   protected
@@ -482,13 +495,16 @@ type
       Valid only if fvDetectedWholeSceneManifold in Validities. }
     FDetectedWholeSceneManifold: Boolean;
 
-    { All InternalUpdateCamera calls will disable smooth (animated)
-      transitions when this is true.
-      This is set to true by @link(Load),
-      when ChangedAll is scheduled, so that first camera bindings
-      (in particular after LoadAnchor, when the already existing camera
-      is changed) will have immediate transitions in newly loaded file.
-      ChangedAll sets this back to false at the end. }
+    { InternalUpdateCamera calls never do animated
+      camera transitions when this is @true.
+
+      This is set to @true temporarily by @link(Load)
+      (and reset back to @false by @link(ChangedAll) right within that
+      @link(Load) call).
+      May also be set by other code.
+
+      This way first viewpoint binding will immediately change the camera,
+      without animated transition. }
     ForceTeleportTransitions: boolean;
 
     WatchForTransitionComplete: boolean;
@@ -1151,25 +1167,18 @@ type
       graph. Since this class caches some things, it has to be notified
       when you manually change something within RootNode graph. }
 
-    { Release all internal associations with your VRML/X3D nodes.
+    { Release all internal associations with X3D nodes.
       In particular, this will release OpenGL resources connected to your nodes.
       You should always call this @italic(before) you (may) free some nodes in
       @link(RootNode).
 
       @italic(You have to call ChangedAll or Load at sometime
       after BeforeNodesFree, and before you try actual rendering, events etc.)
-      Otherwise some stuff may not get recalculated.
-
-      The InternalChangedAll parameter is for internal use.
-      It is set to @true when ChangedAll
-      calls this method at the beginning of it's work, and means that nothing is freed,
-      and we only require necessary cleanup at the beginning of ChangedAll.
-      This way ChangedAll (when it wasn't preceeded by explicit
-      BeforeNodesFree(false)) produces events from stacks CheckForDeletedNodes. }
-    procedure BeforeNodesFree(const InternalChangedAll: boolean = false); override;
+      Otherwise some stuff may not get recalculated. }
+    procedure BeforeNodesFree; override;
 
     { Call Node.FreeRemovingFromAllParents, making sure that changes
-      to our VRML/X3D node graph are allowed. This makes sure we call
+      to our X3D node graph are allowed. This makes sure we call
       BeforeNodesFree befor freeing, and ChangedAll afterwards.
 
       This avoids a common pitfall with relying on TShape or such
@@ -1208,8 +1217,10 @@ type
       called by constructor of this class, so you can put a lot of your
       initialization there (instead of in the constructor).
 
-      ChangedAll calls BeforeNodesFree(true) first, for safety (and TGLShape
-      actually depends on it, see implementation comments). }
+      ChangedAll calls BeforeNodesFree first,
+      as it does the cleanup we need (lists of nodes,
+      recreate Shapes to be empty). Descendant TCastleScene also releases
+      all rendering resources for shapes here. }
     procedure ChangedAll(const OnlyAdditions: Boolean = false); override;
 
     { Notify scene that you changed the value of given field.
@@ -1543,7 +1554,9 @@ type
     procedure PointingDeviceClear;
 
     { Is pointing device currently active
-      (for example, mouse button is pressed down). }
+      (for example, mouse button is pressed down)
+      and the press activated something in this scene
+      (like a TouchSensor or Anchor). }
     property PointingDeviceActive: boolean
       read FPointingDeviceActive default false;
 
@@ -2592,7 +2605,7 @@ begin
   begin
     Push(Node);
     if SendEvents then
-      SendIsBound(Node, true);
+      DoScheduleSendIsBound;
     DoScheduleBoundChanged;
   end;
 end;
@@ -2639,7 +2652,7 @@ begin
     end;
 
     if TopChanged and SendEvents and (Count <> 0) then
-      SendIsBound(Top, true);
+      DoScheduleSendIsBound;
 
     if TopChanged then
       DoScheduleBoundChanged;
@@ -2698,8 +2711,10 @@ end;
 
 procedure TX3DBindableStack.BeginChangesSchedule;
 begin
-  { BoundChangedScheduled = false always when BoundChangedSchedule = 0. }
+  { BoundChangedScheduled, SendIsBoundScheduled = false always
+    when BoundChangedSchedule = 0. }
   Assert((BoundChangedSchedule <> 0) or (not BoundChangedScheduled));
+  Assert((BoundChangedSchedule <> 0) or (not SendIsBoundScheduled));
 
   Inc(BoundChangedSchedule);
 end;
@@ -2711,13 +2726,44 @@ begin
     BoundChangedScheduled := true;
 end;
 
+procedure TX3DBindableStack.DoScheduleSendIsBound;
+begin
+  if BoundChangedSchedule = 0 then
+    SendIsBound(Top, true) else
+    SendIsBoundScheduled := true;
+end;
+
 procedure TX3DBindableStack.EndChangesSchedule;
+
+  { Send isBound = true to the current top node.
+    Note that the node that was top when DoScheduleSendIsBound was called
+    may no longer be top, or even present on the stack
+    (e.g. when CheckForDeletedNodes removed it later).
+    We send the events according to the current state of the stack. }
+  procedure DoSendIsBound;
+  begin
+    SendIsBound(Top, true);
+  end;
+
+var
+  DoSend, DoChanged: Boolean;
 begin
   Dec(BoundChangedSchedule);
-  if (BoundChangedSchedule = 0) and BoundChangedScheduled then
+  if BoundChangedSchedule = 0 then
   begin
+    { Reset the flags before doing anything.
+      Sending events may cause nested BeginChangesSchedule / EndChangesSchedule
+      (e.g. a ROUTE from isBound may cause TCastleSceneCore.ChangedAll),
+      which assumes the flags are false when BoundChangedSchedule = 0. }
+    DoSend := SendIsBoundScheduled;
+    DoChanged := BoundChangedScheduled;
+    SendIsBoundScheduled := false;
     BoundChangedScheduled := false;
-    DoBoundChanged;
+
+    if DoSend then
+      DoSendIsBound;
+    if DoChanged then
+      DoBoundChanged;
   end;
 end;
 
@@ -3353,10 +3399,8 @@ begin
     So only schedule it. }
   ScheduleHeadlightOnFromNavigationInfoInChangedAll := true;
 
-  { Disable smooth camera transitions up to the of next ChangedAll.
-    This way initial Viewpoint at loading (this will also catch
-    a viewpoint given as #viewpoint_name at LoadAnchor, see there for
-    comments) will be set immediately. }
+  { Disable smooth camera transitions up to the end of next ChangedAll.
+    This way initial Viewpoint at loading will be set immediately. }
   ForceTeleportTransitions := true;
 
   { Call ChangedAll instead of ScheduleChangedAll.
@@ -4126,7 +4170,7 @@ begin
     HandleBoundedFunctionality(Node);
 end;
 
-procedure TCastleSceneCore.BeforeNodesFree(const InternalChangedAll: boolean);
+procedure TCastleSceneCore.BeforeNodesFree;
 begin
   // paranoid check is the World valid before accessing it
   if (World <> nil) and
@@ -4158,16 +4202,26 @@ begin
   PreviousPlayingAnimation := nil;
   FreeAndNil(PreviousPartialAffectedFields);
 
-  if not InternalChangedAll then
-  begin
-    { Clean Shapes, ShapeLODs.
-      TShapeTree and descendants keep references to Nodes. }
-    FreeAndNil(FShapes);
-    FShapes := TShapeTreeGroup.Create(Self);
-    ShapeLODs.Clear;
-    TransformationDirty.Clear;
-    InternalIncShapesHash;
-  end;
+  { Recreate (make empty) FShapes, and clear all possible references
+    to instances in FShapes.
+
+    When done before some nodes are freed, this is necessary
+    as TShapeTree and descendants keep references to Nodes.
+
+    When done from ChangedAll, this clears FShapes that need to be recreated. }
+  FreeAndNil(FShapes);
+  FShapes := TShapeTreeGroup.Create(Self);
+
+  { Clear things that possibly referred to shapes in FShapes }
+  ShapeLODs.Clear;
+  { The shape tree was freed, so forget the TShapeTreeTransform instances
+    scheduled in TransformationDirty (by Transform node changes done
+    before this). Otherwise FinishTransformationChanges could
+    call FastTransformUpdate on freed instances.
+    The new shape tree is created with the current transformations anyway.
+    Testcase: TTestSceneCore.TestTransformChangeThenChangedAll. }
+  TransformationDirty.Clear;
+  InternalIncShapesHash;
 end;
 
 procedure TCastleSceneCore.NodeFreeRemovingFromAllParents(Node: TX3DNode);
@@ -4312,24 +4366,37 @@ begin
   { TODO:
     We ignore OnlyAdditions now.
     We have to even do BeforeNodesFree always, even when OnlyAdditions,
-    the code below (may) assume it is always done, e.g. all lists are cleared in BeforeNodesFree. }
+    the code below (may) assume it is always done, e.g. all lists are cleared
+    in BeforeNodesFree. }
 
-  BeforeNodesFree(true);
+  { Note that this will also make FShapes empty.
+    Our later code will refill it. }
+  BeforeNodesFree;
 
   { Call DoGeometryChanged already here, as our old shapes already
     stopped to exist. }
   InternalGeometryChanged([gcAll], nil);
 
-  { Delay calling OnBoundChanged from bindable stack changes.
+  { Delay calling OnBoundChanged, and sending isBound / bindTime events,
+    from bindable stack changes.
+    They will be done at EndChangesSchedule, at the very end of ChangedAll,
+    when our state is fully initialized.
 
-    Reason: CheckForDeletedNodes below, or PushIfEmpty during traversing,
+    Reason major: CheckForDeletedNodes below, or PushIfEmpty during traversing,
     should not cause immediate OnBoundChanged, as a receiver may expect
     us to be in initialized state (and e.g. use BoundingBox function).
     And before traversing finished, our Shapes tree is not calculated,
     so we're not ready to answer e.g. BoundingBox correctly.
 
-    Besides, this was often causing two OnBoundChanged calls,
-    while only one was needed. E.g. if your previous scene has
+    Similarly, they should not send immediate isBound / bindTime events,
+    as these may cause arbitrary changes through ROUTEs and scripts.
+    E.g. a ROUTE from isBound to Group.visible causes ScheduleChangedAll,
+    which (we're not inside BeginChangesSchedule here) calls nested ChangedAll
+    immediately, freeing the Shapes tree that we're in the middle of building.
+    Testcase: TTestSceneCore.TestIsBoundRouteDuringChangedAll.
+
+    Reason minor: this avoids two OnBoundChanged calls,
+    while only one is needed. E.g. if your previous scene has
     a Viewpoint node, and newly loaded scene also has Viewpoint,
     then we would call OnBoundChanged twice (1st time by CheckForDeletedNodes). }
   BackgroundStack.BeginChangesSchedule;
@@ -4345,16 +4412,12 @@ begin
 
     Validities := [];
 
-    { Clean Shapes and other stuff initialized by traversing }
-    FreeAndNil(FShapes);
-    FShapes := TShapeTreeGroup.Create(Self);
-    ShapeLODs.Clear;
+    { Clean more stuff initialized by traversing }
     InternalGlobalLights.Clear;
     FViewpointsArray.Clear;
     FAnimationsList.Clear;
     AnimationAffectedFields.Clear;
     NeedsDetectAffectedFields := false;
-    InternalIncShapesHash;
 
     if RootNode <> nil then
     begin
@@ -4395,6 +4458,48 @@ begin
     { recreate FAnimationsList now }
     FreeAndNil(FAnimationsList);
     FAnimationsList := CreateAnimations;
+
+    { 1. We honor ScheduledShadowMapsProcessing, to detect if shadow maps are maybe
+        used. Because at the beginning, UsesShadowMaps are always @false.
+        Also UsesShadowMaps are always @false if ShadowMaps have been toggled
+        to @false.
+
+      2. We also honor UsesShadowMaps. Because it shadow maps have been detected
+        in the last ProcessShadowMapsReceivers call, then every ChangedAll
+        should rebuild TShape.InternalShadowMaps, as we have recreated all TShape.
+
+        Testcase:
+        - fps_game shadow maps,
+        - or load model with shadow maps in castle-model-viewer, and do
+          "Edit -> Remove Placeholders from CGE levels".
+        Shadows *should not* disappear. }
+    if ScheduledShadowMapsProcessing or UsesShadowMaps then
+    begin
+      ProcessShadowMapsReceivers(RootNode, Shapes, ShadowMaps,
+        ShadowMapsDefaultSize, UsesShadowMaps);
+      if UsesShadowMaps then
+        WritelnLog('Scene %s (%s) is using shadow maps', [Name, UriDisplay(Url)]);
+      ScheduledShadowMapsProcessing := false;
+    end;
+
+    { Add items to GeneratedTextures for this Shape, if it has any
+      generated textures.
+
+      Do this *after* ProcessShadowMapsReceivers was run
+      (before ProcessShadowMapsReceivers we may have old GeneratedShadowMap nodes
+      that will be freed during ProcessShadowMapsReceivers,
+      and new nodes added by ProcessShadowMapsReceivers would be missing.)
+
+      Note that clearing GeneratedTextures was already done at the beginning
+      of ChangedAll (as part of BeforeNodesFree call). }
+    Shapes.EnumerateTextures(
+      {$ifdef FPC}@{$endif}GeneratedTextures.AddShapeTexture);
+
+    if ScheduleHeadlightOnFromNavigationInfoInChangedAll then
+    begin
+      ScheduleHeadlightOnFromNavigationInfoInChangedAll := false;
+      UpdateHeadlightOnFromNavigationInfo;
+    end;
   finally
     BackgroundStack.EndChangesSchedule;
     FogStack.EndChangesSchedule;
@@ -4402,48 +4507,18 @@ begin
     ViewpointStack.EndChangesSchedule;
   end;
 
-  { 1. We honor ScheduledShadowMapsProcessing, to detect if shadow maps are maybe
-      used. Because at the beginning, UsesShadowMaps are always @false.
-      Also UsesShadowMaps are always @false if ShadowMaps have been toggled
-      to @false.
+  { This has to be done after ViewpointStack.EndChangesSchedule.
+    Reason: ViewpointStack.EndChangesSchedule may cause events related
+    to bound viewpoint changes, which in turn change the camera
+    to show current viewpoint (by TCastleSceneCore.InternalUpdateCamera).
 
-    2. We also honor UsesShadowMaps. Because it shadow maps have been detected
-      in the last ProcessShadowMapsReceivers call, then every ChangedAll
-      should rebuild TShape.InternalShadowMaps, as we have recreated all TShape.
+    At that point, ForceTeleportTransitions must be true (when this is called
+    from Load, which sets ForceTeleportTransitions:=true) to just instantly
+    show the new viewpoint without any transition.
 
-      Testcase:
-      - fps_game shadow maps,
-      - or load model with shadow maps in castle-model-viewer, and do
-        "Edit -> Remove Placeholders from CGE levels".
-      Shadows *should not* disappear. }
-  if ScheduledShadowMapsProcessing or UsesShadowMaps then
-  begin
-    ProcessShadowMapsReceivers(RootNode, Shapes, ShadowMaps,
-      ShadowMapsDefaultSize, UsesShadowMaps);
-    if UsesShadowMaps then
-      WritelnLog('Scene %s (%s) is using shadow maps', [Name, UriDisplay(Url)]);
-    ScheduledShadowMapsProcessing := false;
-  end;
-
-  { Add items to GeneratedTextures for this Shape, if it has any
-    generated textures.
-
-    Do this *after* ProcessShadowMapsReceivers was run
-    (before ProcessShadowMapsReceivers we may have old GeneratedShadowMap nodes
-    that will be freed during ProcessShadowMapsReceivers,
-    and new nodes added by ProcessShadowMapsReceivers would be missing.)
-
-    Note that clearing GeneratedTextures was already done at the beginning
-    of ChangedAll (as part of BeforeNodesFree(true) call). }
-  Shapes.EnumerateTextures(
-    {$ifdef FPC}@{$endif}GeneratedTextures.AddShapeTexture);
-
-  if ScheduleHeadlightOnFromNavigationInfoInChangedAll then
-  begin
-    ScheduleHeadlightOnFromNavigationInfoInChangedAll := false;
-    UpdateHeadlightOnFromNavigationInfo;
-  end;
-
+    Our model viewer's "keep camera when reopening" also assumes that initial
+    viewpoint is set instantly (so it can be overridden by setting camera
+    right after loading), see https://github.com/castle-engine/castle-model-viewer/issues/150 . }
   ForceTeleportTransitions := false;
 
   if LogShapes then
@@ -6119,6 +6194,7 @@ function TCastleSceneCore.PointingDevicePressRelease(const DoPress: boolean;
   var
     NewRootNode: TX3DRootNode;
     NewViewpoint: TAbstractViewpointNode;
+    SavedForceTeleportTransitions: Boolean;
   begin
     Result := Anchor.LoadAnchor(NewRootNode, NewViewpoint, RootNode);
     if Result then
@@ -6130,16 +6206,19 @@ function TCastleSceneCore.PointingDevicePressRelease(const DoPress: boolean;
       if NewRootNode <> nil then
         Load(NewRootNode, true, [slDisableResetTime]);
 
-      { When NewRootNode <> nil, it's important here that we know
-        we're inside BeginChangesSchedule.
-
-        This means that ForceTeleportTransitions (set to true by Load)
-        is still true during the following Set_Bind := true call.
-        That's because ChangedAll (that resets ForceTeleportTransitions
-        to false) was not called yet. }
-
       if NewViewpoint <> nil then
-        NewViewpoint.Bound := true;
+      begin
+        SavedForceTeleportTransitions := ForceTeleportTransitions;
+        { Make sure camera is updated to show NewViewpoint immediately
+          when it is in new model. }
+        if NewRootNode <> nil then
+          ForceTeleportTransitions := true;
+        try
+          NewViewpoint.Bound := true;
+        finally
+          ForceTeleportTransitions := SavedForceTeleportTransitions;
+        end;
+      end;
     end;
   end;
 
@@ -6203,6 +6282,29 @@ begin
             end;
           end;
         end;
+
+        { Set FPointingDeviceActive to false, if ActiveChanged is false.
+
+          Why?
+          - When ActiveChanged = false, we will return false.
+          - Then we will not become TCastleViewport.CapturePointingDevice,
+            so we have no guarantee to receive the matching PointingDeviceRelease.
+            E.g. the release may happen over a different TCastleTransform,
+            or over empty space, or outside of the viewport, and we will not get
+            the PointingDeviceRelease event about it.
+
+          The next press on us would then occur with FPointingDeviceActive,
+          and check "FPointingDeviceActive <> DoPress" would make it ignored.
+
+          Testcase from https://github.com/castle-engine/castle-engine/issues/760 :
+          - Press on the wall.
+            (This makes us return false from the PointingDevicePress event,
+            as wall is not a TouchSensor,
+            but we would keep FPointingDeviceActive=true (before this fix)).
+          - Move the mouse to the sky and release there.
+          - Click the door to test TouchSensor. }
+        if not ActiveChanged then
+          FPointingDeviceActive := false;
       end else
       begin
         { Deactivate all PointingDeviceActiveSensors (if any) }

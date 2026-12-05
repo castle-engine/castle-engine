@@ -22,6 +22,14 @@ X3DTimeDependentNode : X3DChildNode {
 TimeSensor : X3DTimeDependentNode, X3DSensorNode {
   SFTime  [in,out] cycleInterval    1
     range: (0,Inf)
+
+  SFBool   [out]    cycleComplete
+    doc: Event sends @true when a cycle completes.
+  SFTime   [out]    cycleCompleteTime
+    doc: Event sends the time when a cycle completes.
+  SFInt32  [out]    cycleCount
+    doc: Event sends the number of completed cycles. Moreover, when the time sensor starts working, this event sends 0.
+
   SFTime  [out]    cycleTime
   SFFloat [out]    fraction_changed
   SFTime  [out]    time
