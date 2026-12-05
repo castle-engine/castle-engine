@@ -187,7 +187,7 @@ type
       const RenderOnePass: TSVRenderOnePassProc;
       const RenderShadowVolumes: TSVRenderProc;
       const Lights: Contnrs.TObjectList;
-      const LightPositions: array of TVector4);
+      const LightPositions: TVector4List);
 
     { Use this to render shadow quads. }
     property Mesh: TCastleRenderUnlitMesh read FMesh;
@@ -715,7 +715,7 @@ procedure TGLShadowVolumeRenderer.RenderSeveralLights(
   const RenderOnePass: TSVRenderOnePassProc;
   const RenderShadowVolumes: TSVRenderProc;
   const Lights: Contnrs.TObjectList;
-  const LightPositions: array of TVector4);
+  const LightPositions: TVector4List);
 const
   { See TGLShadowVolumeRenderer.Render. }
   StencilShadowBits = $FF;
@@ -844,7 +844,7 @@ var
   I: Integer;
 begin
   Assert(GLFeatures.ShadowVolumesPossible);
-  Assert(Lights.Count = Length(LightPositions));
+  Assert(Lights.Count = LightPositions.Count);
   Assert(Params.InternalPass = 0);
 
   // render opaque stuff that is never in shadow, because it does not receive shadows

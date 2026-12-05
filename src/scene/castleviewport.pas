@@ -117,7 +117,7 @@ type
       { Lights casting shadow volumes this frame, when ShadowVolumesMaxLights > 1,
         and their positions in world space. Calculated by ShadowVolumesLights. }
       FShadowVolumesLights: Contnrs.TObjectList;
-      FShadowVolumesLightPositions: array of TVector4;
+      FShadowVolumesLightPositions: TVector4List;
 
       FScreenSpaceAmbientOcclusion: boolean;
       SSAOShader: TSSAOScreenEffect;
@@ -1569,6 +1569,7 @@ begin
   FShadowVolumes := DefaultShadowVolumes;
   FShadowVolumesMaxLights := DefaultShadowVolumesMaxLights;
   FShadowVolumesLights := Contnrs.TObjectList.Create(false);
+  FShadowVolumesLightPositions := TVector4List.Create;
   FScreenSpaceReflectionsSurfaceGlossiness := DefaultScreenSpaceReflectionsSurfaceGlossiness;
   FClearDepth := true;
   InternalDistortFieldOfViewY := 1;
@@ -1781,6 +1782,7 @@ begin
   FreeAndNil(FRenderParams);
   FreeAndNil(FPrepareParams);
   FreeAndNil(FShadowVolumesLights);
+  FreeAndNil(FShadowVolumesLightPositions);
   FreeAndNil(FRenderWithoutScreenEffectsRenderingCamera);
   FreeAndNil(AllShapesCollector);
   FreeAndNil(FilteredShapesCollector);
@@ -2677,8 +2679,9 @@ var
   Light: PLightInstance;
   I: Integer;
 begin
+  { Clear keeps the lists' capacity: no memory allocation every frame. }
   FShadowVolumesLights.Clear;
-  SetLength(FShadowVolumesLightPositions, 0);
+  FShadowVolumesLightPositions.Clear;
   Lights := GlobalLights as TLightInstancesList;
   for I := 0 to Lights.Count - 1 do
   begin
@@ -2688,9 +2691,8 @@ begin
     if CastsShadowVolumes(Light^.Node) then
     begin
       FShadowVolumesLights.Add(Light^.Node);
-      SetLength(FShadowVolumesLightPositions, Length(FShadowVolumesLightPositions) + 1);
       { GlobalLights are in world space, see TCastleViewport.AddGlobalLightsFromScene. }
-      FShadowVolumesLightPositions[High(FShadowVolumesLightPositions)] := Light^.Position;
+      FShadowVolumesLightPositions.Add(Light^.Position);
     end;
   end;
   Result := FShadowVolumesLights.Count;
