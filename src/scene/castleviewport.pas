@@ -3243,6 +3243,8 @@ begin
 
   FreeAndNil(SSAOShader);
   SSAOShaderInitialized := false;
+  FreeAndNil(SSRShader);
+  SSRShaderInitialized := false;
 
   if ShapesRenderer <> nil then
     ShapesRenderer.GLContextClose;
