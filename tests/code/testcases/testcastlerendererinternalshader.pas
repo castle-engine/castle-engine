@@ -433,7 +433,7 @@ begin
   try
     Viewport := OpenWindowWithViewport(Window);
 
-    for Physical in Boolean do
+    for Physical := False to True do
     begin
       Left := CreateShinyPatch(-PatchX, 0, Physical);
       Right := CreateShinyPatch(PatchX, 1, Physical);
