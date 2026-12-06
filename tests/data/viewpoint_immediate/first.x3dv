@@ -1,0 +1,30 @@
+#X3D V4.0 utf8
+PROFILE Interactive
+
+# Used by TTestSceneCore viewpoint tests,
+# see tests/code/testcases/testcastlescenecore.pas .
+# You can also open it in castle-model-viewer and click the box to test manually:
+# camera should jump (without animation) to SecondViewpoint in second.x3dv .
+
+# Make sure viewpoint changes are animated, unless engine forces them to be immediate.
+# Note that this is the default anyway (default NavigationInfo fields
+# indicate linear 1sec transition, and they are used also when
+# no NavigationInfo node is explicitly defined).
+NavigationInfo {
+  transitionType "LINEAR"
+  transitionTime 1
+}
+
+Viewpoint {
+  position 0 0 5
+}
+
+Anchor {
+  url "second.x3dv#SecondViewpoint"
+  children Shape {
+    appearance Appearance {
+      material UnlitMaterial { emissiveColor 0 0 1 }
+    }
+    geometry Box { }
+  }
+}

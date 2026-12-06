@@ -48,9 +48,14 @@ Makefile text eol=auto
 # We edit it in mostly graphic editors like Inkscape anyway,
 # so no need to worry about line endings and text editors.
 *.svg binary
-# Treat these as binary, they may contain gzip data - see tests/data/gzipped_x3d/sphere_normal_extension_but_gzipped.wrl
+# Treat these as binary, they may contain gzip data:
+# see tests/data/gzipped_x3d/sphere_normal_extension_but_gzipped.wrl ,
+# sphere_normal_extension_but_gzipped.x3dv .
+# This also makes some tests easier, as reading them will always yield
+# the same line endings as they were committed with.
 *.x3d binary
 *.wrl binary
+*.x3dv binary
 # Do not convert line endings inside these files,
 # as they have to be equal to line endings inside test ZIP.
 tests/data/zip/*.txt binary
