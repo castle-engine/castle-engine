@@ -139,7 +139,6 @@ const
   Lit = 0.2;
 var
   ColorLeft, ColorRight: TCastleColor;
-  LeftBlack, RightBlack: Boolean;
 begin
   if not CanCreateWindowForTest then
   begin
@@ -198,8 +197,7 @@ begin
     LightGreen.Shadows := true;
     Viewport.Items.Add(LightGreen);
 
-    { Several lights: each casts its own shadows. }
-    Viewport.ShadowVolumesMaxLights := 2;
+    { Several lights with Shadows: each casts its own shadows. }
     RenderFloorColors(ColorLeft, ColorRight);
     // in the green light's shadow, lit by red
     AssertTrue(ColorLeft.X > Lit);
@@ -208,18 +206,16 @@ begin
     AssertTrue(ColorRight.X < Dark);
     AssertTrue(ColorRight.Y > Lit);
 
-    { One light (default): only the main light casts shadows,
-      and other lights with shadowVolumes are off in its shadow,
-      so one side is black and the other lit by both lights. }
-    Viewport.ShadowVolumesMaxLights := 1;
+    { One light with Shadows: only the red light casts shadows,
+      the green one lights everything. }
+    LightGreen.Shadows := false;
     RenderFloorColors(ColorLeft, ColorRight);
-    LeftBlack := (ColorLeft.X < Dark) and (ColorLeft.Y < Dark);
-    RightBlack := (ColorRight.X < Dark) and (ColorRight.Y < Dark);
-    AssertTrue(LeftBlack <> RightBlack);
-    if LeftBlack then
-      AssertTrue((ColorRight.X > Lit) and (ColorRight.Y > Lit))
-    else
-      AssertTrue((ColorLeft.X > Lit) and (ColorLeft.Y > Lit));
+    // lit by both
+    AssertTrue((ColorLeft.X > Lit) and (ColorLeft.Y > Lit));
+    // in the red light's shadow, lit by green
+    AssertTrue(ColorRight.X < Dark);
+    AssertTrue(ColorRight.Y > Lit);
+    LightGreen.Shadows := true;
 
     { Without shadows: both sides lit by both lights. }
     Viewport.ShadowVolumes := false;

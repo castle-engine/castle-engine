@@ -90,7 +90,7 @@
   { @exclude Internal.
     Rendering pass, for multi-pass rendering, like for shadow volumes:
     0 is the normal pass, 1 the passes with shadow volumes;
-    with several shadow volume lights (TCastleViewport.ShadowVolumesMaxLights)
+    with several shadow volume lights (see TCastleViewport.ShadowVolumes)
     the light passes use 1, 2... up to the last value (one per light, so each
     light's shaders stay cached in TShape; more lights share the last one). }
   TInternalRenderingPass = 0..8;
@@ -241,7 +241,7 @@
 
     { Lights (TAbstractPunctualLightNode instances) that cast shadow volumes
       when rendering shadow volumes from several lights
-      (TCastleViewport.ShadowVolumesMaxLights > 1).
+      (see TCastleViewport.ShadowVolumes).
 
       When this is not @nil and DisableShadowVolumeCastingLights is @true,
       only the lights on this list are turned off (instead of all lights
@@ -260,7 +260,7 @@
       Fog only attenuates the light contribution (fog color is black).
 
       Used by shadow volumes from several lights
-      (TCastleViewport.ShadowVolumesMaxLights > 1):
+      (see TCastleViewport.ShadowVolumes):
       each shadow casting light is added separately where it is not in shadow.
 
       @nil by default (after @link(Init)). }

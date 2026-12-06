@@ -113,8 +113,7 @@ type
 
       FShadowVolumes: boolean;
       FShadowVolumesRender: boolean;
-      FShadowVolumesMaxLights: Cardinal;
-      { Lights casting shadow volumes this frame, when ShadowVolumesMaxLights > 1,
+      { Lights casting shadow volumes this frame
         and their positions in world space. Calculated by ShadowVolumesLights. }
       FShadowVolumesLights: Contnrs.TObjectList;
       FShadowVolumesLightPositions: TVector4List;
@@ -354,11 +353,11 @@ type
       Returns light position (or direction, if W = 0) in world space. }
     function MainLightForShadowVolumes(out AMainLightPosition: TVector4): boolean;
 
-    { Find the lights casting shadow volumes, when ShadowVolumesMaxLights > 1:
+    { Find the lights casting shadow volumes:
       lights in GlobalLights (from scenes with TCastleScene.CastGlobalLights,
       TCastle*Light components, MainScene) that are on
       and have shadowVolumes = shadowVolumesMain = TRUE,
-      at most ShadowVolumesMaxLights, in the order of GlobalLights.
+      in the order of GlobalLights.
       Sets FShadowVolumesLights and FShadowVolumesLightPositions,
       returns their count. }
     function ShadowVolumesLights(const GlobalLights: TAbstractLightInstancesList): Integer;
@@ -459,7 +458,6 @@ type
       DefaultUseGlobalLights = true;
       DefaultUseGlobalFog = true;
       DefaultShadowVolumes = true;
-      DefaultShadowVolumesMaxLights = 1;
       DefaultBackgroundColor: TVector4 = (X: 0.1; Y: 0.1; Z: 0.1; W: 1);
       {$warnings off} // referencing deprecated in deprecated
       Default2DProjectionFar = CastleTransform.Default2DProjectionFar deprecated 'this default is not used; ProjectionFar in orthographic projection is now automatically adjusted to what you display';
@@ -1142,47 +1140,26 @@ type
       The shadow volumes algorithm is used only if shadow caster
       is 2-manifold, that is has a correctly closed volume.
       Also you need a light source
-      marked as the main shadow volumes light (shadowVolumes = shadowVolumesMain = TRUE).
+      marked as the main shadow volumes light (shadowVolumes = shadowVolumesMain = TRUE),
+      for example a @link(TCastlePointLight), @link(TCastleSpotLight)
+      or @link(TCastleDirectionalLight) with @link(TCastlePunctualLight.Shadows).
       See [https://castle-engine.io/x3d_extensions.php#section_ext_shadows]
-      for details. }
-    property ShadowVolumes: boolean
-      read FShadowVolumes write FShadowVolumes default DefaultShadowVolumes;
+      for details.
 
-    { Actually draw the shadow volumes to the color buffer, for debugging.
-      If shadows are rendered (see GLFeatures.ShadowVolumesPossible and ShadowVolumes),
-      you can use this to actually see shadow volumes, for debug / demo
-      purposes. Shadow volumes will be rendered on top of the scene,
-      as yellow blended polygons. }
-    property ShadowVolumesRender: boolean read FShadowVolumesRender write FShadowVolumesRender default false;
-
-    { How many lights can cast shadow volumes at the same time.
-
-      With the default value 1, only the main light casts shadow volumes:
-      the first light found with shadowVolumes = shadowVolumesMain = TRUE
-      (see https://castle-engine.io/shadow_volumes ).
-      Other lights with shadowVolumes = TRUE are turned off in its shadow.
-
-      With a value > 1, every light that is on and has
-      shadowVolumes = shadowVolumesMain = TRUE casts its own shadows,
-      up to this many lights (the first ones found).
-      For example set @link(TCastlePunctualLight.Shadows) on several
-      @link(TCastlePointLight), @link(TCastleSpotLight) or
-      @link(TCastleDirectionalLight).
-      Each light then costs one more rendering pass of the shadow receivers
-      and of the shadow volumes, like in Doom 3:
+      When several lights that are on have shadowVolumes = shadowVolumesMain = TRUE,
+      each casts its own shadows. Each such light costs one more rendering pass
+      of the shadow receivers and of the shadow volumes, like in Doom 3:
       first the shadow receivers are rendered with these lights turned off,
       then for each light the stencil buffer is cleared,
       filled with the shadow volumes of this light,
       and the contribution of only this light is added (blending "one, one")
       where the stencil is 0.
 
-      Notes:
+      Notes about several lights:
       @unorderedList(
         @item(Only lights in @link(TCastleScene.CastGlobalLights) scenes
-          (this includes TCastle*Light components) are considered
-          when this is > 1.)
-        @item(Lights with shadowVolumes = TRUE that don't cast
-          (shadowVolumesMain = FALSE, or over this limit)
+          (this includes TCastle*Light components) are considered.)
+        @item(Lights with shadowVolumes = TRUE but shadowVolumesMain = FALSE
           light everything, without shadows.)
         @item(The contribution of each light is added in the color buffer,
           after gamma correction and tone mapping.
@@ -1193,15 +1170,19 @@ type
           The result is exact (except that colors are clamped to 1 per pass)
           for Phong and unlit materials with the default @link(ColorSpace),
           and for all materials with @link(ColorSpace) = csSRGB.)
-        @item(The "fake light" trick (main light with on = FALSE)
-          works only when no other light is found to cast shadows,
-          since lights that are off are not counted.)
         @item(When only one light is found (in a given frame),
-          rendering is the same as with ShadowVolumesMaxLights = 1.)
+          rendering is the same as before several lights were supported:
+          the "fake light" trick (main light with on = FALSE) works then.)
       ) }
-    property ShadowVolumesMaxLights: Cardinal
-      read FShadowVolumesMaxLights write FShadowVolumesMaxLights
-      default DefaultShadowVolumesMaxLights;
+    property ShadowVolumes: boolean
+      read FShadowVolumes write FShadowVolumes default DefaultShadowVolumes;
+
+    { Actually draw the shadow volumes to the color buffer, for debugging.
+      If shadows are rendered (see GLFeatures.ShadowVolumesPossible and ShadowVolumes),
+      you can use this to actually see shadow volumes, for debug / demo
+      purposes. Shadow volumes will be rendered on top of the scene,
+      as yellow blended polygons. }
+    property ShadowVolumesRender: boolean read FShadowVolumesRender write FShadowVolumesRender default false;
 
     { Background (like a skybox) to display behind the @link(Items).
       Displayed only when not @link(Transparent).
@@ -1567,7 +1548,6 @@ begin
   FPrepareParams := TPrepareParams.Create;
   FRenderWithoutScreenEffectsRenderingCamera := TRenderingCamera.Create;
   FShadowVolumes := DefaultShadowVolumes;
-  FShadowVolumesMaxLights := DefaultShadowVolumesMaxLights;
   FShadowVolumesLights := Contnrs.TObjectList.Create(false);
   FShadowVolumesLightPositions := TVector4List.Create;
   FScreenSpaceReflectionsSurfaceGlossiness := DefaultScreenSpaceReflectionsSurfaceGlossiness;
@@ -2685,8 +2665,6 @@ begin
   Lights := GlobalLights as TLightInstancesList;
   for I := 0 to Lights.Count - 1 do
   begin
-    if Cardinal(FShadowVolumesLights.Count) >= ShadowVolumesMaxLights then
-      Break;
     Light := PLightInstance(Lights.Ptr(I));
     if CastsShadowVolumes(Light^.Node) then
     begin
@@ -2934,12 +2912,9 @@ begin
   Params.UsingShadowVolumes := false;
   if GLFeatures.ShadowVolumesPossible and ShadowVolumes then
   begin
-    if (ShadowVolumesMaxLights > 1) and
-       (ShadowVolumesLights(Params.GlobalLights) > 0) then
+    if ShadowVolumesLights(Params.GlobalLights) > 1 then
     begin
       Params.UsingShadowVolumes := true;
-      { When only one light is found, RenderWithShadowVolumes renders
-        like with ShadowVolumesMaxLights = 1, using this position. }
       MainLightPosition := FShadowVolumesLightPositions[0];
     end else
       Params.UsingShadowVolumes := MainLightForShadowVolumes(MainLightPosition);
