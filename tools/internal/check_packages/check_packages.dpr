@@ -665,7 +665,9 @@ begin
       'tools/castle-editor/components/'
     ],
     [
-      'tools/castle-editor/components/mbColorLib/examples/'
+      'tools/castle-editor/components/mbColorLib/examples/',
+      // Not part of castle_engine_editor_components.lpk, but used by editor
+      'tools/castle-editor/components/metadarkstyle/src/'
     ],
     [ ]);
   finally FreeAndNil(Package) end;
