@@ -57,6 +57,8 @@ type
     procedure TestDeg;
     procedure TestFastList;
     procedure TestSimpleIntTypes;
+    procedure TestFloatDivMod;
+    procedure TestFloatDivModAliasing;
   end;
 
 implementation
@@ -805,6 +807,32 @@ begin
   I16 := -32768;
   I32 := -2147483648;
   I64 := -9223372036854775808;
+end;
+
+procedure TTestCastleUtils.TestFloatDivMod;
+var
+  DivResult: Int64;
+  Remainder: Double;
+begin
+  FloatDivMod(5.5, 2, DivResult, Remainder);
+  AssertEquals(2, DivResult);
+  AssertSameValue(1.5, Remainder);
+
+  FloatDivMod(1000 * 1000 * 1000, 2, DivResult, Remainder);
+  AssertEquals(500 * 1000 * 1000, DivResult);
+  AssertSameValue(0, Remainder);
+end;
+
+procedure TTestCastleUtils.TestFloatDivModAliasing;
+var
+  DivResult: Int64;
+  A, B: Double;
+begin
+  A := 5.5;
+  B := 2;
+  FloatDivMod(A, B, DivResult, A);
+  AssertEquals(2, DivResult);
+  AssertSameValue(1.5, A);
 end;
 
 initialization

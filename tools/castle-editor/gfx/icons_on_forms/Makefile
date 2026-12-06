@@ -6,8 +6,18 @@
 # Extend this section when adding new icons
 
 # Generate single 24x24 PNG from these
-SOURCE_FOR_24:=folder.svg \
-  trash-2.svg
+SOURCE_FOR_24:=trash-2.svg
+
+# Generate 24x24 and 48x48 PNG from these.
+# Used by file browser icons (ShellIcons, ShellIconsLarge in formproject.lfm).
+SOURCE_FOR_24_48:=folder.svg \
+  file.svg \
+  image.svg \
+  film.svg \
+  box.svg \
+  layout.svg \
+  code.svg \
+  music.svg
 
 # Generate single 32x32 PNG from these
 SOURCE_FOR_32:=alert-triangle.svg \
@@ -39,6 +49,10 @@ SOURCE_FOR_MULTIPLE_SIZES:=pause-solid.svg \
 
 OUTPUT_24:=$(patsubst %.svg,exported/%_24x24.png,$(SOURCE_FOR_24))
 
+OUTPUT_24_48:=\
+  $(patsubst %.svg,exported/%_24x24.png,$(SOURCE_FOR_24_48)) \
+  $(patsubst %.svg,exported/%_48x48.png,$(SOURCE_FOR_24_48))
+
 OUTPUT_32:=$(patsubst %.svg,exported/%_32x32.png,$(SOURCE_FOR_32))
 
 OUTPUT_MULTIPLE_SIZES:=\
@@ -48,7 +62,7 @@ OUTPUT_MULTIPLE_SIZES:=\
   $(patsubst %.svg,exported/%_32x32.png,$(SOURCE_FOR_MULTIPLE_SIZES)) \
   $(patsubst %.svg,exported/%_48x48.png,$(SOURCE_FOR_MULTIPLE_SIZES))
 
-OUTPUT_ALL:=$(OUTPUT_24) $(OUTPUT_32) $(OUTPUT_MULTIPLE_SIZES)
+OUTPUT_ALL:=$(OUTPUT_24) $(OUTPUT_24_48) $(OUTPUT_32) $(OUTPUT_MULTIPLE_SIZES)
 
 .PHONY: default
 default: $(OUTPUT_ALL)

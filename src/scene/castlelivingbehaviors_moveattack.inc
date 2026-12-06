@@ -1,6 +1,6 @@
 {%MainUnit castlelivingbehaviors.pas}
 {
-  Copyright 2006-2024 Michalis Kamburelis.
+  Copyright 2006-2026 Michalis Kamburelis.
 
   This file is part of "Castle Game Engine".
 
@@ -129,6 +129,13 @@ type
     procedure SetSoundAttackHit(const Value: TCastleSound);
     procedure SetSoundAttackStart(const Value: TCastleSound);
     procedure UpdateAnimation;
+    procedure SetAnimationIdle(const Value: String);
+    procedure SetAnimationMove(const Value: String);
+    procedure SetAnimationAttack(const Value: String);
+    procedure SetAnimationFireMissile(const Value: String);
+    procedure SetAnimationDie(const Value: String);
+    procedure SetAnimationDieBack(const Value: String);
+    procedure SetAnimationHurt(const Value: String);
     function AnimationIdleStored: Boolean;
     function AnimationMoveStored: Boolean;
     function AnimationAttackStored: Boolean;
@@ -150,7 +157,10 @@ type
     function Sector(const OtherTransform: TCastleTransform): TSector; overload;
     { Sector of parent TCastleTransform. }
     function Sector: TSector; overload;
+    { We need Parent to be TCastleScene, to control animations on it. }
+    function ParentValid: Boolean;
   protected
+    procedure Loaded; override;
     procedure SetState(const Value: TState); virtual;
     procedure ParentAfterAttach; override;
     function CanAttachToParent(const NewParent: TCastleTransform;
@@ -240,14 +250,14 @@ type
 
     { An animation of being idle (standing / floating in place).
       Will be played in a loop. }
-    property AnimationIdle: String read FAnimationIdle write FAnimationIdle stored AnimationIdleStored nodefault;
+    property AnimationIdle: String read FAnimationIdle write SetAnimationIdle stored AnimationIdleStored nodefault;
 
     { Animation of moving, will be played in a loop. }
-    property AnimationMove: String read FAnimationMove write FAnimationMove stored AnimationMoveStored nodefault;
+    property AnimationMove: String read FAnimationMove write SetAnimationMove stored AnimationMoveStored nodefault;
 
     { An animation of short-range attacking.
       Optional, it may be '' if creature doesn't make short-range attack. }
-    property AnimationAttack: String read FAnimationAttack write FAnimationAttack stored AnimationAttackStored nodefault;
+    property AnimationAttack: String read FAnimationAttack write SetAnimationAttack stored AnimationAttackStored nodefault;
 
     { Firing missile animation.
       Optional, it may be '' if creature doesn't fire missiles.
@@ -257,7 +267,7 @@ type
       not necessarily firing a missile.
       It's not really required to actually fire a missile --- it's only what
       happens at the default TCastleMoveAttack.FireMissile implementation. }
-    property AnimationFireMissile: String read FAnimationFireMissile write FAnimationFireMissile stored AnimationFireMissileStored nodefault;
+    property AnimationFireMissile: String read FAnimationFireMissile write SetAnimationFireMissile stored AnimationFireMissileStored nodefault;
 
     { An animation of dying.
 
@@ -265,7 +275,7 @@ type
       it's duration we constantly show the final frame.
       Unless you set RemoveDead to @true, then the dead creature
       will be completely removed from the level. }
-    property AnimationDie: String read FAnimationDie write FAnimationDie stored AnimationDieStored nodefault;
+    property AnimationDie: String read FAnimationDie write SetAnimationDie stored AnimationDieStored nodefault;
 
     { Alternative optional (may be '') dying animation, used when the creature is killed
       by hitting it in the back. This may be useful if you want your
@@ -273,10 +283,10 @@ type
       when killed from the front. If this is defined, then AnimationDie
       is only used when creature is killed by hitting it from the front.
       The direction of last hit is taken from LastHurtDirection. }
-    property AnimationDieBack: String read FAnimationDieBack write FAnimationDieBack stored AnimationDieBackStored nodefault;
+    property AnimationDieBack: String read FAnimationDieBack write SetAnimationDieBack stored AnimationDieBackStored nodefault;
 
     { Animation when the creature will be hurt. }
-    property AnimationHurt: String read FAnimationHurt write FAnimationHurt stored AnimationHurtStored nodefault;
+    property AnimationHurt: String read FAnimationHurt write SetAnimationHurt stored AnimationHurtStored nodefault;
 
     { Minimum delay between one attack and the other, in seconds.
       Note that the duration of @link(AnimationAttack) also limits how often creature
@@ -533,7 +543,7 @@ begin
   inherited;
 
   // Our PlayAnimation and AnimationDuration requires you attach this to TCastleScene
-  if not (Parent is TCastleScene) then
+  if not ParentValid then
     raise Exception.CreateFmt('%s can only be attached to a TCastleScene', [ClassName]);
 
   // TODO: current MoveAttackBehavior assumes old physics, and obeys Gravity to know how to rotate
@@ -665,11 +675,27 @@ begin
   end;
 end;
 
+procedure TCastleMoveAttack.Loaded;
+begin
+  inherited;
+  UpdateAnimation;
+end;
+
 procedure TCastleMoveAttack.UpdateAnimation;
 var
   Loop: Boolean;
   AnimationName: String;
 begin
+  if IsLoading then
+    { Delay this to Loaded.
+
+      This avoids unnecessary warnings about "animation not found" during
+      deserializing, when some animation names are still at their default
+      (e.g. AnimationIdle is still DefaultAnimationIdle, even though
+      it was customized in design) but other animation names
+      are being set (and cause UpdateAnimation). }
+    Exit;
+
   case FState of
     stateIdle       : AnimationName := AnimationIdle;
     stateMove       : AnimationName := AnimationMove;
@@ -686,16 +712,21 @@ begin
   if FCurrentAnimation <> AnimationName then
   begin
     FCurrentAnimation := AnimationName;
-    // TODO: just abort for now if csLoading in Parent.ComponentStyle, hoping we'll call UpdateAnimation later.
+    // TODO: abort for now if csLoading in Parent.ComponentStyle,
+    // hoping we'll call UpdateAnimation later.
     // We should do it later, once parent is loaded.
-    if (not (csLoading in Parent.ComponentState)) and
-       (not (Parent as TCastleScene).PlayAnimation(FCurrentAnimation, Loop)) then
-      WritelnWarning('Cannot find animation "%s" on %s', [FCurrentAnimation, Name]);
+    if ParentValid and (not (csLoading in Parent.ComponentState)) then
+    begin
+      if not ((Parent as TCastleScene).PlayAnimation(FCurrentAnimation, Loop)) then
+        WritelnWarning('Cannot find animation "%s" on %s', [FCurrentAnimation, Name]);
+    end;
   end;
 end;
 
 function TCastleMoveAttack.Living: TCastleLiving;
 begin
+  if not ParentValid then
+    Exit(nil);
   Result := Parent.FindBehavior(TCastleLiving) as TCastleLiving;
 end;
 
@@ -1629,12 +1660,97 @@ end;
 function TCastleMoveAttack.PropertySections(
   const PropertyName: String): TPropertySections;
 begin
-  //case PropertyName of
-    // '...': // TODO expose new props
-    //   Result := [psBasic];
-    // else
-      Result := inherited PropertySections(PropertyName);
-  //end;
+  if ArrayContainsString(PropertyName, [
+       'Enemy', 'SoundAttackHit', 'SoundAttackStart',
+       'AnimationIdle', 'AnimationMove', 'AnimationAttack', 'AnimationFireMissile',
+       'AnimationDie', 'AnimationDieBack', 'AnimationHurt',
+       'AttackMinDelay', 'AttackMaxDistance', 'AttackTime', 'AttackMaxAngle',
+       'AttackDamage',
+       'FireMissileTime', 'FireMissileMinDelay', 'FireMissileMaxDistance',
+       'FireMissileMaxAngle', 'FireMissileHeight',
+       'MoveSpeed', 'RunAwayLife', 'RunAwayDistance', 'PreferredDistance',
+       'RandomMoveDistance', 'MaxHeightAcceptableToFall',
+       'VisibilityAngle', 'SmellDistance', 'RemoveDead'
+     ]) then
+    Result := [psBasic]
+  else
+    Result := inherited PropertySections(PropertyName);
+end;
+
+function TCastleMoveAttack.ParentValid: Boolean;
+begin
+  Result := Parent is TCastleScene; // also checks Parent <> nil
+end;
+
+procedure TCastleMoveAttack.SetAnimationIdle(const Value: String);
+begin
+  if FAnimationIdle <> Value then
+  begin
+    FAnimationIdle := Value;
+    { Update animation shown in editor, e.g. to display new animation when we change AnimationIdle. }
+    if CastleDesignMode then
+      UpdateAnimation;
+  end;
+end;
+
+procedure TCastleMoveAttack.SetAnimationMove(const Value: String);
+begin
+  if FAnimationMove <> Value then
+  begin
+    FAnimationMove := Value;
+    if CastleDesignMode then
+      UpdateAnimation;
+  end;
+end;
+
+procedure TCastleMoveAttack.SetAnimationAttack(const Value: String);
+begin
+  if FAnimationAttack <> Value then
+  begin
+    FAnimationAttack := Value;
+    if CastleDesignMode then
+      UpdateAnimation;
+  end;
+end;
+
+procedure TCastleMoveAttack.SetAnimationFireMissile(const Value: String);
+begin
+  if FAnimationFireMissile <> Value then
+  begin
+    FAnimationFireMissile := Value;
+    if CastleDesignMode then
+      UpdateAnimation;
+  end;
+end;
+
+procedure TCastleMoveAttack.SetAnimationDie(const Value: String);
+begin
+  if FAnimationDie <> Value then
+  begin
+    FAnimationDie := Value;
+    if CastleDesignMode then
+      UpdateAnimation;
+  end;
+end;
+
+procedure TCastleMoveAttack.SetAnimationDieBack(const Value: String);
+begin
+  if FAnimationDieBack <> Value then
+  begin
+    FAnimationDieBack := Value;
+    if CastleDesignMode then
+      UpdateAnimation;
+  end;
+end;
+
+procedure TCastleMoveAttack.SetAnimationHurt(const Value: String);
+begin
+  if FAnimationHurt <> Value then
+  begin
+    FAnimationHurt := Value;
+    if CastleDesignMode then
+      UpdateAnimation;
+  end;
 end;
 
 function TCastleMoveAttack.AnimationIdleStored: Boolean;
