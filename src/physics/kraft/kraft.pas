@@ -23364,7 +23364,7 @@ var CountPoints:TKraftInt32;
    raise;
   end;
  end;
-{$warnings on}
+{$warnings on} {$I castle_disable_false_warnings.inc} // CGE: restore disabling false FPC 3.3.1 warnings
  procedure SearchMinMax;
  var Index:TKraftInt32;
      Point:PConvexHullVector;

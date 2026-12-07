@@ -331,6 +331,8 @@
   {$define HAS_FPU_TYPES}
 {$ifend}
 
+{$I castle_disable_false_warnings.inc}
+
 interface
 
 uses SysUtils,Math;

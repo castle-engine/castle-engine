@@ -1470,10 +1470,8 @@ var
 
   function GltfPhongMaterials: Boolean;
   begin
-    {$warnings off} // using deprecated GltfForcePhongMaterials to keep it working
     Result := GltfForcePhongMaterials or
       ((LoadOptions <> nil) and LoadOptions.GltfPhongMaterials);
-    {$warnings on}
   end;
 
   function ReadAppearance(const Material: TPasGLTF.TMaterial): TGltfAppearanceNode;
