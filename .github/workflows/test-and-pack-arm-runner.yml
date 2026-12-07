@@ -36,7 +36,7 @@ permissions:
 jobs:
   test_and_pack:
     name: Test and Pack (ARM Runner)
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       matrix:
         arch: [raspberry-pi-32, raspberry-pi-64]
@@ -53,6 +53,10 @@ jobs:
           #base_image: dietpi:rpi_armv7_bullseye
           base_image: raspios_lite:latest
           cpu_info: cpuinfo/raspberrypi_3b
+          # 32-bit Arm code cannot run natively on GitHub-hosted Arm runners
+          # (their CPUs do not support AArch32), so it is emulated by QEMU
+          # on x86_64 runner.
+          runner: ubuntu-latest
           # os / cpu names following FPC conventions
           build_os: linux
           build_cpu: arm
@@ -62,6 +66,11 @@ jobs:
           cpu: cortex-a53
           base_image: raspios_lite_arm64:latest
           cpu_info: cpuinfo/raspberrypi_zero2_w_arm64_w
+          # Use GitHub-hosted Arm runner (free for public repositories).
+          # arm-runner-action detects Aarch64 host and then runs Aarch64
+          # code natively (without QEMU), which is much faster than
+          # emulating Aarch64 on x86_64.
+          runner: ubuntu-24.04-arm
           # os / cpu names following FPC conventions
           build_os: linux
           build_cpu: aarch64
