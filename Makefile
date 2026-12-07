@@ -216,6 +216,23 @@ else
 DO_IF_CONSERVE_DISK_SPACE:=true
 endif
 
+# How many projects "make examples" compiles in parallel.
+CASTLE_EXAMPLES_JOBS ?= 1
+
+# Compile (and clean, if CASTLE_CONSERVE_DISK_SPACE) one project,
+# given as CastleEngineManifest.xml path. Used by "examples" target with xargs.
+# The output of each project is printed when it finishes (not interleaved
+# with other projects compiled in parallel).
+# "exit 255" makes xargs stop starting new projects after a failure.
+EXAMPLES_COMPILE_ONE = sh -c '\
+  MANIFEST="$$0"; \
+  OUTPUT="$$( { $(BUILD_TOOL) $(CASTLE_ENGINE_TOOL_OPTIONS) --project "$${MANIFEST}" compile && \
+    $(DO_IF_CONSERVE_DISK_SPACE) $(BUILD_TOOL) $(CASTLE_ENGINE_TOOL_OPTIONS) --project "$${MANIFEST}" clean; } 2>&1 )"; \
+  STATUS=$$?; \
+  echo "Compiling project $${MANIFEST}"; \
+  printf "%s\n" "$${OUTPUT}"; \
+  if [ "$${STATUS}" -ne 0 ]; then echo "Failed to compile $${MANIFEST}"; exit 255; fi'
+
 # Note that examples with CastleEngineManifest.xml are not listed here.
 # They will be found and compiled by a Makefile rule that searches using
 # "find ... -iname CastleEngineManifest.xml ..." .
@@ -297,11 +314,17 @@ examples: prepare-examples
 	  '(' -type f -iname CastleEngineManifest.xml -print ')' > \
 	  /tmp/cge-projects.txt
 	echo 'Found projects: '`wc -l < /tmp/cge-projects.txt`
-	set -e && for MANIFEST in `cat /tmp/cge-projects.txt`; do \
-	  echo 'Compiling project '$${MANIFEST}; \
-	  $(BUILD_TOOL) $(CASTLE_ENGINE_TOOL_OPTIONS) --project $${MANIFEST} compile; \
-	  $(DO_IF_CONSERVE_DISK_SPACE) $(BUILD_TOOL) $(CASTLE_ENGINE_TOOL_OPTIONS) --project $${MANIFEST} clean; \
-	done
+#
+# Projects are compiled in parallel, up to CASTLE_EXAMPLES_JOBS at once
+# (default 1, so sequential). Use e.g. "make examples CASTLE_EXAMPLES_JOBS=`nproc`"
+# to use all cores. This is safe for projects compiled using FPC directly,
+# as each project has its own castle-engine-output.
+# Projects compiled using lazbuild (build_using_lazbuild="true" in manifest)
+# are compiled afterwards, sequentially, as they share Lazarus packages output.
+	grep -l -i -E 'build_using_lazbuild *= *"true"' `cat /tmp/cge-projects.txt` > /tmp/cge-projects-lazbuild.txt || true
+	grep -L -i -E 'build_using_lazbuild *= *"true"' `cat /tmp/cge-projects.txt` > /tmp/cge-projects-fpc.txt || true
+	< /tmp/cge-projects-fpc.txt xargs -r -n 1 -P $(CASTLE_EXAMPLES_JOBS) $(EXAMPLES_COMPILE_ONE)
+	< /tmp/cge-projects-lazbuild.txt xargs -r -n 1 -P 1 $(EXAMPLES_COMPILE_ONE)
 
 # Compile editor templates
 	 $(MAKE) test-editor-templates
