@@ -20,7 +20,7 @@ unit CastleViewport;
 
 interface
 
-uses SysUtils, Classes, Generics.Collections,
+uses SysUtils, Classes, Generics.Collections, Contnrs,
   {$ifdef OpenGLES} CastleGLES, {$else} CastleGL, {$endif}
   CastleVectors, X3DNodes, CastleInternalBaseTriangleOctree, CastleScene,
   CastleSceneCore, CastleCameras, CastleRenderOptions,
@@ -113,6 +113,10 @@ type
 
       FShadowVolumes: boolean;
       FShadowVolumesRender: boolean;
+      { Lights casting shadow volumes this frame
+        and their positions in world space. Calculated by ShadowVolumesLights. }
+      FShadowVolumesLights: Contnrs.TObjectList;
+      FShadowVolumesLightPositions: TVector4List;
 
       FScreenSpaceAmbientOcclusion: boolean;
       SSAOShader: TSSAOScreenEffect;
@@ -348,6 +352,15 @@ type
       Looks at MainScene.InternalMainLightForShadowVolumes.
       Returns light position (or direction, if W = 0) in world space. }
     function MainLightForShadowVolumes(out AMainLightPosition: TVector4): boolean;
+
+    { Find the lights casting shadow volumes:
+      lights in GlobalLights (from scenes with TCastleScene.CastGlobalLights,
+      TCastle*Light components, MainScene) that are on
+      and have shadowVolumes = shadowVolumesMain = TRUE,
+      in the order of GlobalLights.
+      Sets FShadowVolumesLights and FShadowVolumesLightPositions,
+      returns their count. }
+    function ShadowVolumesLights(const GlobalLights: TAbstractLightInstancesList): Integer;
 
     { Pass pointing device (mouse or touch) press event
       to TCastleTransform instances in @link(Items).
@@ -1127,9 +1140,40 @@ type
       The shadow volumes algorithm is used only if shadow caster
       is 2-manifold, that is has a correctly closed volume.
       Also you need a light source
-      marked as the main shadow volumes light (shadowVolumes = shadowVolumesMain = TRUE).
+      marked as the main shadow volumes light (shadowVolumes = shadowVolumesMain = TRUE),
+      for example a @link(TCastlePointLight), @link(TCastleSpotLight)
+      or @link(TCastleDirectionalLight) with @link(TCastlePunctualLight.Shadows).
       See [https://castle-engine.io/x3d_extensions.php#section_ext_shadows]
-      for details. }
+      for details.
+
+      When several lights that are on have shadowVolumes = shadowVolumesMain = TRUE,
+      each casts its own shadows. Each such light costs one more rendering pass
+      of the shadow receivers and of the shadow volumes, like in Doom 3:
+      first the shadow receivers are rendered with these lights turned off,
+      then for each light the stencil buffer is cleared,
+      filled with the shadow volumes of this light,
+      and the contribution of only this light is added (blending "one, one")
+      where the stencil is 0.
+
+      Notes about several lights:
+      @unorderedList(
+        @item(Only lights in @link(TCastleScene.CastGlobalLights) scenes
+          (this includes TCastle*Light components) are considered.)
+        @item(Lights with shadowVolumes = TRUE but shadowVolumesMain = FALSE
+          light everything, without shadows.)
+        @item(The contribution of each light is added in the color buffer,
+          after gamma correction and tone mapping.
+          Since gamma(a) + gamma(b) > gamma(a + b), shapes rendered with
+          gamma correction (@link(ColorSpace) = csLinear, or the default
+          csLinearWhenPhysicalMaterial with physical (PBR) materials)
+          or tone mapping are too bright where several lights overlap.
+          The result is exact (except that colors are clamped to 1 per pass)
+          for Phong and unlit materials with the default @link(ColorSpace),
+          and for all materials with @link(ColorSpace) = csSRGB.)
+        @item(When only one light is found (in a given frame),
+          rendering is the same as before several lights were supported:
+          the "fake light" trick (main light with on = FALSE) works then.)
+      ) }
     property ShadowVolumes: boolean
       read FShadowVolumes write FShadowVolumes default DefaultShadowVolumes;
 
@@ -1504,6 +1548,8 @@ begin
   FPrepareParams := TPrepareParams.Create;
   FRenderWithoutScreenEffectsRenderingCamera := TRenderingCamera.Create;
   FShadowVolumes := DefaultShadowVolumes;
+  FShadowVolumesLights := Contnrs.TObjectList.Create(false);
+  FShadowVolumesLightPositions := TVector4List.Create;
   FScreenSpaceReflectionsSurfaceGlossiness := DefaultScreenSpaceReflectionsSurfaceGlossiness;
   FClearDepth := true;
   InternalDistortFieldOfViewY := 1;
@@ -1715,6 +1761,8 @@ begin
 
   FreeAndNil(FRenderParams);
   FreeAndNil(FPrepareParams);
+  FreeAndNil(FShadowVolumesLights);
+  FreeAndNil(FShadowVolumesLightPositions);
   FreeAndNil(FRenderWithoutScreenEffectsRenderingCamera);
   FreeAndNil(AllShapesCollector);
   FreeAndNil(FilteredShapesCollector);
@@ -2595,6 +2643,39 @@ begin
   {$warnings on}
 end;
 
+function TCastleViewport.ShadowVolumesLights(const GlobalLights: TAbstractLightInstancesList): Integer;
+
+  function CastsShadowVolumes(const Light: TAbstractLightNode): Boolean;
+  begin
+    Result :=
+      (Light is TAbstractPunctualLightNode) and
+      Light.FdOn.Value and
+      TAbstractPunctualLightNode(Light).FdShadowVolumes.Value and
+      TAbstractPunctualLightNode(Light).FdShadowVolumesMain.Value;
+  end;
+
+var
+  Lights: TLightInstancesList;
+  Light: PLightInstance;
+  I: Integer;
+begin
+  { Clear keeps the lists' capacity: no memory allocation every frame. }
+  FShadowVolumesLights.Clear;
+  FShadowVolumesLightPositions.Clear;
+  Lights := GlobalLights as TLightInstancesList;
+  for I := 0 to Lights.Count - 1 do
+  begin
+    Light := PLightInstance(Lights.Ptr(I));
+    if CastsShadowVolumes(Light^.Node) then
+    begin
+      FShadowVolumesLights.Add(Light^.Node);
+      { GlobalLights are in world space, see TCastleViewport.AddGlobalLightsFromScene. }
+      FShadowVolumesLightPositions.Add(Light^.Position);
+    end;
+  end;
+  Result := FShadowVolumesLights.Count;
+end;
+
 procedure TCastleViewport.RenderOnePass(const Params: TRenderParams;
   const PassParams: TRenderOnePassParams);
 
@@ -2806,9 +2887,15 @@ procedure TCastleViewport.RenderFromView3D(const Params: TRenderParams);
     end;
     FShadowVolumeRenderer.DebugRender := ShadowVolumesRender;
     FShadowVolumeRenderer.InitFrustumAndLight(Params.RenderingCamera.Frustum, MainLightPosition);
-    FShadowVolumeRenderer.Render(Params,
-      {$ifdef FPC}@{$endif}RenderOnePass,
-      {$ifdef FPC}@{$endif}RenderShadowVolume);
+    if FShadowVolumesLights.Count > 1 then
+      FShadowVolumeRenderer.RenderSeveralLights(Params,
+        {$ifdef FPC}@{$endif}RenderOnePass,
+        {$ifdef FPC}@{$endif}RenderShadowVolume,
+        FShadowVolumesLights, FShadowVolumesLightPositions)
+    else
+      FShadowVolumeRenderer.Render(Params,
+        {$ifdef FPC}@{$endif}RenderOnePass,
+        {$ifdef FPC}@{$endif}RenderShadowVolume);
   end;
 
 var
@@ -2821,10 +2908,17 @@ begin
   AllShapesCollector.Clear;
   Assert(Params.Collector = AllShapesCollector);
   Params.Frustum := @Params.RenderingCamera.Frustum;
-  Params.UsingShadowVolumes :=
-    GLFeatures.ShadowVolumesPossible and
-    ShadowVolumes and
-    MainLightForShadowVolumes(MainLightPosition);
+  FShadowVolumesLights.Clear;
+  Params.UsingShadowVolumes := false;
+  if GLFeatures.ShadowVolumesPossible and ShadowVolumes then
+  begin
+    if ShadowVolumesLights(Params.GlobalLights) > 1 then
+    begin
+      Params.UsingShadowVolumes := true;
+      MainLightPosition := FShadowVolumesLightPositions[0];
+    end else
+      Params.UsingShadowVolumes := MainLightForShadowVolumes(MainLightPosition);
+  end;
   Items.Render(Params);
 
   // call RenderOnePass multiple times, filtering AllShapesCollector in different ways
