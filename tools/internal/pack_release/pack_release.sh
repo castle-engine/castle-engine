@@ -6,7 +6,9 @@ set -euxo pipefail
 #
 # Call with 3 arguments: PACK_FORMAT OS CPU
 #
-# - PACK_FORMAT is a comma-separated list of: zip, innosetup, 7z, tarxz
+# - PACK_FORMAT is a comma-separated list of: zip, innosetup, 7z, tarxz, tar
+#   (tar is uncompressed, useful to compress it later outside of this script,
+#   e.g. outside of slow emulated environment; Unix only)
 #
 # - OS and CPU are the target for which to build everything,
 #   names matching CGE build tool and FPC.
@@ -119,7 +121,7 @@ parse_parameters ()
   # early check that $PACK_FORMAT is valid
   for ONE_PACK_FORMAT in ${PACK_FORMAT//,/ }; do
     case "${ONE_PACK_FORMAT}" in
-      zip|innosetup|7z|tarxz) ;;
+      zip|innosetup|7z|tarxz|tar) ;;
       *) echo "pack_release: Invalid format ${ONE_PACK_FORMAT}"; exit 1 ;;
     esac
   done
@@ -861,6 +863,19 @@ pack_tarxz ()
   # -9 is max compression level.
   tar -cf - castle_game_engine/ | xz -T0 -9 > "${ARCHIVE_NAME}"
   common_pack_end "${ARCHIVE_NAME}"
+}
+
+# Pack to uncompressed tar.
+# Caller can compress it later, e.g. by "xz -T0 -9 castle-engine-....tar"
+# (same options as pack_tarxz) to get the same tar.xz as pack_tarxz.
+# The tar is written directly to OUTPUT_DIRECTORY, to avoid needing space
+# for a temporary copy of this (large) uncompressed file.
+pack_tar ()
+{
+  local ARCHIVE_NAME="castle-engine-${CGE_VERSION}-${OS}-${CPU}${ARCHIVE_NAME_BUNDLE}.tar"
+  common_pack_begin "${ARCHIVE_NAME}"
+  rm -f "${OUTPUT_DIRECTORY}/${ARCHIVE_NAME}"
+  tar -cf - castle_game_engine/ > "${OUTPUT_DIRECTORY}/${ARCHIVE_NAME}"
 }
 
 # ----------------------------------------------------------------------------
