@@ -8,12 +8,20 @@
 name: Everything (Test, Pack, Release)
 on:
   pull_request:
+    paths-ignore:
+      - '**.md'
   # Run on push to any branch, not on tags.
   # Checking tags is not useful for us (we check the commit when it happened
   # at branch) and we would waste a lot of time on every "snapshpt" tag change.
   push:
     branches:
       - '**'
+    # Do not run when the push changes only Markdown files (like README.md),
+    # as they don't affect compilation, tests or API reference.
+    # The snapshot release is then just not rebuilt for such commit,
+    # it will be rebuilt with the next commit that changes something else.
+    paths-ignore:
+      - '**.md'
 
 env:
   # To which GitHub release tag should we upload artifacts.
