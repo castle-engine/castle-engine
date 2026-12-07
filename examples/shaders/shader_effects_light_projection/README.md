@@ -1,12 +1,12 @@
 # Shader Effects: Light Projection
 
-[Shader effect](https://castle-engine.io/shaders) on a light source that uses a texture: the light is multiplied by an image projected downwards from the light, like a projector, or sunlight through a window.
+[Shader effect](https://castle-engine.io/shaders) on a light source that uses a texture: the light's color is multiplied by an image projected downwards from the light, like a projector, or sunlight through a stained glass window.
 
 ![Screenshot](screenshot.png)
 
 Keys:
 
-- _T_: change the projected image (window panes, blinds).
+- _T_: change the projected image (stained glass, window panes, blinds).
 - _Space_: stop / resume moving the light.
 - Drag with the mouse to rotate the view (follows [TCastleExamineNavigation](https://castle-engine.io/api?id=TCastleExamineNavigation)).
 
@@ -14,7 +14,7 @@ Keys:
 
 The light is in a separate scene from the objects it lights, which is common when lights are placed separately from the level geometry. The design file has:
 
-- `LightScene`, with [CastGlobalLights](https://castle-engine.io/api?id=TCastleScene.CastGlobalLights) = `true`, loads [data/projector_light.x3dv](data/projector_light.x3dv): a point light with an `Effect` in its `effects` field. The effect's fields are uniforms in the shader [data/shaders/projected_light.fs](data/shaders/projected_light.fs). The fields holding an `ImageTexture` are `sampler2D` uniforms.
+- `LightScene`, with [CastGlobalLights](https://castle-engine.io/api?id=TCastleScene.CastGlobalLights) = `true`, loads [data/projector_light.x3dv](data/projector_light.x3dv): a point light with an `Effect` in its `effects` field. The effect's fields are uniforms in the shader [data/shaders/projected_light.fs](data/shaders/projected_light.fs). The fields holding an `ImageTexture` are `sampler2D` uniforms. The shader defines `PLUG_light_color_scale`, to multiply the light's color by the image.
 
 - `LitScene` loads [data/lit_objects.x3dv](data/lit_objects.x3dv): the lit objects, with Phong shading and the `EyeWorldSpace` shader library that the light's effect needs.
 

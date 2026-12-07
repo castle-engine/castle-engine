@@ -8,13 +8,18 @@ PROFILE Interchange
 DEF Light PointLight {
   global TRUE
   intensity 1.2
-  color 1 0.95 0.8
+  color 1 1 1
   attenuation 1 0 0
   radius 50
   # The fields of the Effect node are uniforms in the shader.
   # A field with a texture node is a sampler2D.
   effects DEF LightEffect Effect {
     language "GLSL"
+    inputOutput SFNode stained_glass_texture ImageTexture {
+      url "stained_glass.png"
+      repeatS FALSE
+      repeatT FALSE
+    }
     inputOutput SFNode window_texture ImageTexture {
       url "window.png"
       repeatS FALSE
@@ -25,7 +30,8 @@ DEF Light PointLight {
       repeatS FALSE
       repeatT FALSE
     }
-    # Which image to project: 0 (window_texture) or 1 (blinds_texture), changed from Pascal.
+    # Which image to project: 0 (stained_glass_texture), 1 (window_texture)
+    # or 2 (blinds_texture), changed from Pascal.
     inputOutput SFInt32 image_index 0
     # Light position in world space, updated from Pascal.
     inputOutput SFVec3f light_position 0 0 0

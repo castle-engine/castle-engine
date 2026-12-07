@@ -17,8 +17,8 @@
 
   The design (data/gameviewmain.castle-user-interface) has two scenes:
   - LightScene (data/projector_light.x3dv, with CastGlobalLights = true)
-    has a point light with an Effect that multiplies the light by an image
-    (window panes or blinds) projected downwards from the light.
+    has a point light with an Effect that multiplies the light color by an image
+    (stained glass window, window panes or blinds) projected downwards from the light.
     The images are ImageTexture nodes in fields of the Effect node.
   - LitScene (data/lit_objects.x3dv) has the objects lit by it.
 
@@ -68,7 +68,8 @@ const
   LightOrbitRadius = 1.5;
   { Angle (in radians) the light moves along its orbit in a second. }
   LightOrbitSpeed = 0.4;
-  ImageNames: array [0..1] of String = (
+  ImageNames: array [0..2] of String = (
+    'stained glass',
     'window panes',
     'blinds'
   );
@@ -95,7 +96,7 @@ end;
 procedure TViewMain.UpdateInfo;
 begin
   LabelInfo.Caption :=
-    'A point light with a shader effect: an image projected from the light.' + NL +
+    'A point light with a shader effect: a colored image projected from the light.' + NL +
     'The images are textures in fields of the light''s Effect node.' + NL +
     Format('Image: %s (press T to change)', [ImageNames[FieldImageIndex.Value]]) + NL +
     Format('Light moves: %s (press Space)', [Iff(LightMoves, 'yes', 'no')]) + NL +
