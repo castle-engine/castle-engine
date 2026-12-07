@@ -174,7 +174,7 @@ jobs:
       - name: Compress tar to tar.xz
         run: |
           ls -l castle-engine*.tar
-          sudo xz -T0 -9 castle-engine*.tar
+          sudo xz -T0 -9 --block-size=48MiB castle-engine*.tar
           ls -l castle-engine*.tar.xz
 
       - name: Archive Artifacts
