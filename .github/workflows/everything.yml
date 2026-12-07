@@ -32,6 +32,14 @@ permissions:
   contents: read
   id-token: write
 
+# When a new commit is pushed to a branch (or PR) that already has a run
+# in progress, cancel the older run: its results are no longer interesting.
+# On master every run gets its own group (github.run_id), so master builds
+# (which make the snapshot release) are never cancelled or replaced.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/master' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quick_test:
     uses: ./.github/workflows/quick-test.yml
@@ -39,8 +47,18 @@ jobs:
     uses: ./.github/workflows/test-and-pack-docker.yml
   delphi:
     uses: ./.github/workflows/delphi.yml
+    # Needs self-hosted runners (with Delphi), available only to the main
+    # repository. In forks, these jobs would wait in queue for 24h and fail.
+    if: ${{ github.repository == 'castle-engine/castle-engine' || vars.CGE_FULL_CI == 'true' }}
   test_and_pack_runner_native:
     uses: ./.github/workflows/test-and-pack-runner-native.yml
+    # Packing on 5 runners, including 2 macOS runners (~1h each).
+    # Run only in the main repository. This includes all PRs to it,
+    # as they also run in the main repository context.
+    # Forks skip it by default, otherwise every push to a fork would use
+    # many hours of the fork owner's CI time.
+    # A fork can enable it by defining repository variable CGE_FULL_CI=true.
+    if: ${{ github.repository == 'castle-engine/castle-engine' || vars.CGE_FULL_CI == 'true' }}
     # Pass all secrets, including APPLE_xxx, to the test-and-pack-runner-native.yml .
     secrets:
       APPLE_BUILD_CERTIFICATE_BASE64: ${{ secrets.APPLE_BUILD_CERTIFICATE_BASE64 }}
@@ -52,6 +70,13 @@ jobs:
       AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
   test_and_pack_arm_runner:
     uses: ./.github/workflows/test-and-pack-arm-runner.yml
+    # Emulates Raspberry Pi (ARM) using QEMU, takes 2.5-4 hours per job.
+    # Run only in the main repository. This includes all PRs to it,
+    # as they also run in the main repository context.
+    # Forks skip it by default, otherwise every push to a fork would use
+    # many hours of the fork owner's CI time.
+    # A fork can enable it by defining repository variable CGE_FULL_CI=true.
+    if: ${{ github.repository == 'castle-engine/castle-engine' || vars.CGE_FULL_CI == 'true' }}
   test_shell:
     uses: ./.github/workflows/test-shell.yml
   check_dependencies:
@@ -74,7 +99,7 @@ jobs:
       api_reference,
       test_examples_up_to_date
     ]
-    if: ${{ github.ref == 'refs/heads/master' }}
+    if: ${{ github.repository == 'castle-engine/castle-engine' && github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
