@@ -292,6 +292,7 @@ jobs:
         name: ${{ matrix.job-name }}-release
         path: "castle-engine*.zip"
         if-no-files-found: error
+        compression-level: 0
 
     # Only for Win64: Pack also Windows installer (InnoSetup) + 7z releases.
     # This passes a subset of previous "Pack Release (ZIP, Bundled FPC)"
@@ -317,3 +318,4 @@ jobs:
           castle-engine-setup-*.exe
           castle-engine-*.7z
         if-no-files-found: error
+        compression-level: 0
