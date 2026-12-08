@@ -29,6 +29,9 @@ type
     procedure TestSaveLoadPhysicalMaterial;
     procedure TestSaveLoadUnlitMaterial;
     procedure TestSaveLoadMesh;
+    procedure TestSaveLoadLines;
+    procedure TestSaveLoadQuads;
+    procedure TestSaveShapeWithoutMesh;
     procedure TestRoundTripGltfFile;
     procedure TestDuplicateIdenticalSkins;
     procedure TestNonIdenticalSkins;
@@ -61,6 +64,37 @@ begin
         Exit(ChildResult);
     end;
   end;
+end;
+
+{ Helper function to recursively find all TShapeNode in the node tree,
+  in the traversal order. }
+procedure FindShapeNodes(const Node: TX3DNode; const Shapes: TX3DNodeList);
+var
+  I: Integer;
+  Group: TAbstractGroupingNode;
+begin
+  if Node is TShapeNode then
+    Shapes.Add(Node)
+  else
+  if Node is TAbstractGroupingNode then
+  begin
+    Group := TAbstractGroupingNode(Node);
+    for I := 0 to Group.FdChildren.Count - 1 do
+      FindShapeNodes(Group.FdChildren[I], Shapes);
+  end;
+end;
+
+{ Save Original to glTF (in memory), load it back. }
+function SaveLoadGltf(const Original: TX3DRootNode): TX3DRootNode;
+var
+  Stream: TMemoryStream;
+begin
+  Stream := TMemoryStream.Create;
+  try
+    SaveNode(Original, Stream, 'model/gltf+json');
+    Stream.Position := 0;
+    Result := LoadNode(Stream, '', 'model/gltf+json');
+  finally FreeAndNil(Stream) end;
 end;
 
 procedure TTestX3DLoadGltf.TestSaveLoadTransform;
@@ -342,6 +376,206 @@ begin
   finally
     FreeAndNil(Original);
   end;
+end;
+
+procedure TTestX3DLoadGltf.TestSaveLoadLines;
+
+  { Add shape with given Geometry and unlit material to Root. }
+  procedure AddShape(const Root: TX3DRootNode; const Geometry: TAbstractGeometryNode);
+  var
+    Shape: TShapeNode;
+    Appearance: TAppearanceNode;
+    Material: TUnlitMaterialNode;
+  begin
+    Shape := TShapeNode.Create;
+    Shape.Geometry := Geometry;
+    Appearance := TAppearanceNode.Create;
+    Material := TUnlitMaterialNode.Create;
+    Material.EmissiveColor := Vector3(1, 1, 0);
+    Appearance.Material := Material;
+    Shape.Appearance := Appearance;
+    Root.AddChildren(Shape);
+  end;
+
+  { Assert that Shape has IndexedLineSet with given segments
+    (pairs of vertex indexes). }
+  procedure AssertLines(const Shape: TX3DNode; const Segments: array of Int32;
+    const ExpectedVertexCount: Integer);
+  var
+    LineSet: TIndexedLineSetNode;
+    I: Integer;
+  begin
+    AssertTrue((Shape as TShapeNode).Geometry is TIndexedLineSetNode);
+    LineSet := TShapeNode(Shape).Geometry as TIndexedLineSetNode;
+    AssertTrue(LineSet.Mode = lmPair);
+    AssertEquals(ExpectedVertexCount, (LineSet.Coord as TCoordinateNode).FdPoint.Count);
+    AssertEquals(Length(Segments), LineSet.FdCoordIndex.Count);
+    for I := 0 to High(Segments) do
+      AssertEquals(Segments[I], LineSet.FdCoordIndex.Items[I]);
+  end;
+
+var
+  Original, Loaded: TX3DRootNode;
+  LineSet: TLineSetNode;
+  IndexedLineSet: TIndexedLineSetNode;
+  Coord: TCoordinateNode;
+  Shapes: TX3DNodeList;
+begin
+  Original := TX3DRootNode.Create;
+  try
+    // LineSet with 2 strips: 2 vertexes, then 3 vertexes
+    LineSet := TLineSetNode.Create;
+    Coord := TCoordinateNode.Create;
+    Coord.SetPoint([
+      Vector3(0, 0, 0), Vector3(1, 0, 0),
+      Vector3(0, 1, 0), Vector3(1, 1, 0), Vector3(2, 1, 0)
+    ]);
+    LineSet.Coord := Coord;
+    LineSet.SetVertexCount([2, 3]);
+    AddShape(Original, LineSet);
+
+    // LineSet with lmPair mode, vertexCount ignored, last unmatched vertex ignored
+    LineSet := TLineSetNode.Create;
+    Coord := TCoordinateNode.Create;
+    Coord.SetPoint([
+      Vector3(0, 0, 0), Vector3(1, 0, 0),
+      Vector3(0, 1, 0), Vector3(1, 1, 0), Vector3(2, 1, 0)
+    ]);
+    LineSet.Coord := Coord;
+    LineSet.Mode := lmPair;
+    AddShape(Original, LineSet);
+
+    // IndexedLineSet with a loop (closed polyline) and a strip
+    IndexedLineSet := TIndexedLineSetNode.Create;
+    Coord := TCoordinateNode.Create;
+    Coord.SetPoint([
+      Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(5, 5, 5)
+    ]);
+    IndexedLineSet.Coord := Coord;
+    IndexedLineSet.SetCoordIndex([0, 1, 2, -1, 3, 0]);
+    IndexedLineSet.Mode := lmLoop;
+    AddShape(Original, IndexedLineSet);
+
+    Loaded := SaveLoadGltf(Original);
+    try
+      Shapes := TX3DNodeList.Create(false);
+      try
+        FindShapeNodes(Loaded, Shapes);
+        AssertEquals(3, Shapes.Count);
+        AssertLines(Shapes[0], [0, 1, 2, 3, 3, 4], 5);
+        AssertLines(Shapes[1], [0, 1, 2, 3], 5);
+        // loop 0-1-2 is closed, strip 3-0 has only 2 vertexes so it's not closed
+        AssertLines(Shapes[2], [0, 1, 1, 2, 2, 0, 3, 0], 4);
+        AssertVectorEquals(Vector3(1, 1, 0),
+          ((Shapes[0] as TShapeNode).Appearance.Material as TUnlitMaterialNode).EmissiveColor);
+      finally FreeAndNil(Shapes) end;
+    finally FreeAndNil(Loaded) end;
+  finally FreeAndNil(Original) end;
+end;
+
+procedure TTestX3DLoadGltf.TestSaveLoadQuads;
+const
+  ExpectedIndexes: array [0..11] of Int32 = (0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7);
+var
+  Original, Loaded: TX3DRootNode;
+  Shape: TShapeNode;
+  QuadSet: TQuadSetNode;
+  Coord: TCoordinateNode;
+  Shapes: TX3DNodeList;
+  TriangleSet: TIndexedTriangleSetNode;
+  I: Integer;
+begin
+  Original := TX3DRootNode.Create;
+  try
+    // QuadSet with 2 quads, the last vertex (not forming a quad) is ignored
+    QuadSet := TQuadSetNode.Create;
+    Coord := TCoordinateNode.Create;
+    Coord.SetPoint([
+      Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(1, 1, 0), Vector3(0, 1, 0),
+      Vector3(2, 0, 0), Vector3(3, 0, 0), Vector3(3, 1, 0), Vector3(2, 1, 0),
+      Vector3(5, 5, 5)
+    ]);
+    QuadSet.Coord := Coord;
+    Shape := TShapeNode.Create;
+    Shape.Geometry := QuadSet;
+    Original.AddChildren(Shape);
+
+    // Rectangle2D is saved through its proxy, which is a QuadSet
+    Shape := TShapeNode.Create;
+    Shape.Geometry := TRectangle2DNode.Create;
+    Original.AddChildren(Shape);
+
+    Loaded := SaveLoadGltf(Original);
+    try
+      Shapes := TX3DNodeList.Create(false);
+      try
+        FindShapeNodes(Loaded, Shapes);
+        AssertEquals(2, Shapes.Count);
+
+        TriangleSet := (Shapes[0] as TShapeNode).Geometry as TIndexedTriangleSetNode;
+        AssertEquals(9, (TriangleSet.Coord as TCoordinateNode).FdPoint.Count);
+        AssertEquals(Length(ExpectedIndexes), TriangleSet.FdIndex.Count);
+        for I := 0 to High(ExpectedIndexes) do
+          AssertEquals(ExpectedIndexes[I], TriangleSet.FdIndex.Items[I]);
+
+        TriangleSet := (Shapes[1] as TShapeNode).Geometry as TIndexedTriangleSetNode;
+        AssertEquals(4, (TriangleSet.Coord as TCoordinateNode).FdPoint.Count);
+        AssertEquals(6, TriangleSet.FdIndex.Count);
+        AssertTrue(TriangleSet.TexCoord <> nil);
+      finally FreeAndNil(Shapes) end;
+    finally FreeAndNil(Loaded) end;
+  finally FreeAndNil(Original) end;
+end;
+
+procedure TTestX3DLoadGltf.TestSaveShapeWithoutMesh;
+var
+  Original, Loaded: TX3DRootNode;
+  Shape: TShapeNode;
+  TriangleSet: TTriangleSetNode;
+  Text: TTextNode;
+  IndexedLineSet: TIndexedLineSetNode;
+  Coord: TCoordinateNode;
+  Shapes: TX3DNodeList;
+begin
+  Original := TX3DRootNode.Create;
+  try
+    Shape := TShapeNode.Create;
+    TriangleSet := TTriangleSetNode.Create;
+    Coord := TCoordinateNode.Create;
+    Coord.SetPoint([Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(0, 1, 0)]);
+    TriangleSet.Coord := Coord;
+    Shape.Geometry := TriangleSet;
+    Original.AddChildren(Shape);
+
+    { Shapes below have nothing saved,
+      they must not reuse the mesh of the previous shape. }
+
+    // Text is not saved
+    Shape := TShapeNode.Create;
+    Text := TTextNode.Create;
+    Text.SetString(['AB']);
+    Shape.Geometry := Text;
+    Original.AddChildren(Shape);
+
+    // Lines with invalid vertex index are not saved
+    Shape := TShapeNode.Create;
+    IndexedLineSet := TIndexedLineSetNode.Create;
+    Coord := TCoordinateNode.Create;
+    Coord.SetPoint([Vector3(0, 0, 0), Vector3(1, 0, 0)]);
+    IndexedLineSet.Coord := Coord;
+    IndexedLineSet.SetCoordIndex([0, 1, 2]);
+    Shape.Geometry := IndexedLineSet;
+    Original.AddChildren(Shape);
+
+    Loaded := SaveLoadGltf(Original);
+    try
+      Shapes := TX3DNodeList.Create(false);
+      try
+        FindShapeNodes(Loaded, Shapes);
+        AssertEquals(1, Shapes.Count);
+      finally FreeAndNil(Shapes) end;
+    finally FreeAndNil(Loaded) end;
+  finally FreeAndNil(Original) end;
 end;
 
 procedure TTestX3DLoadGltf.TestRoundTripGltfFile;
