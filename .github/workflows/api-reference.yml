@@ -26,6 +26,7 @@ jobs:
   build_api_reference:
     name: API Reference
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     container: kambi/castle-engine-cloud-builds-tools:cge-none
     steps:
     - uses: actions/checkout@v7

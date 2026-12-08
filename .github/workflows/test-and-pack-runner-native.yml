@@ -99,6 +99,7 @@ jobs:
             build_cpu: i386
 
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
     steps:
     - uses: actions/checkout@v7
 

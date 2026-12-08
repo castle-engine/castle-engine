@@ -76,6 +76,7 @@ jobs:
     ]
     if: ${{ github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:
@@ -154,6 +155,7 @@ jobs:
   update-release-tag:
     name: Update Release Tag (make release tag point to the build commit on master branch)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [release]
     permissions:
       contents: write
