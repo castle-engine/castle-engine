@@ -173,3 +173,4 @@ jobs:
             castle-engine*.zip
             castle-engine*.tar.xz
           if-no-files-found: error
+          retention-days: 7

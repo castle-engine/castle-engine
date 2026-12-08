@@ -50,3 +50,4 @@ jobs:
             test-cge-units-dependencies_all_units.txt
             cge_check_units_dependencies.log
           if-no-files-found: error
+          retention-days: 7
