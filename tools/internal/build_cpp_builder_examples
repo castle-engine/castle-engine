@@ -66,6 +66,31 @@ if ! grep --quiet CBuilderIncludePath "${ENV_OPTIONS}"; then
   exit 1
 fi
 
+# Warn when CGE packages are in the shared Delphi directories
+# (BDSCOMMONDIR, like C:\Users\Public\Documents\Embarcadero\Studio\37.0).
+# They get there when you build CGE packages in the IDE with default output
+# paths. They may be outdated, and C++ Builder may use them instead of
+# the packages we build in OUTPUT_DIR: the shared Bpl, Dcp, hpp directories
+# are on the default C++ Builder library and include paths (and Bpl on $PATH).
+#
+# For now, we only warn about them.
+BDSCOMMONDIR_WIN="$(sed -n 's/^@SET BDSCOMMONDIR=//Ip' "${RSVARS}" | tr -d '\r')"
+if [ -n "${BDSCOMMONDIR_WIN}" ]; then
+  BDSCOMMONDIR_UNIX="$(cygpath --unix "${BDSCOMMONDIR_WIN}")"
+  SHARED_CGE_PACKAGES="$(find "${BDSCOMMONDIR_UNIX}/Bpl" "${BDSCOMMONDIR_UNIX}/Dcp" \
+    -maxdepth 2 -type f -iname 'castle_engine*' 2>/dev/null || true)"
+  if [ -n "${SHARED_CGE_PACKAGES}" ]; then
+    SHARED_CGE_PACKAGES_COUNT="$(printf '%s\n' "${SHARED_CGE_PACKAGES}" | wc -l)"
+    echo "WARNING: Found ${SHARED_CGE_PACKAGES_COUNT} CGE package files in shared Delphi directories (${BDSCOMMONDIR_WIN}):" >&2
+    printf '%s\n' "${SHARED_CGE_PACKAGES}" | sed 's/^/  /' >&2
+    echo 'WARNING: They may be outdated, and C++ Builder may use them instead of the packages built by this script.' >&2
+    echo 'WARNING: Remove them to be sure we test the current CGE.' >&2
+    if [ "${GITHUB_ACTIONS:-}" = 'true' ]; then
+      echo "::warning title=CGE packages in shared Delphi directories::Found ${SHARED_CGE_PACKAGES_COUNT} CGE package files in ${BDSCOMMONDIR_WIN} (Bpl, Dcp). C++ Builder may use them instead of the packages built by build_cpp_builder_examples. Remove them."
+    fi
+  fi
+fi
+
 mkdir -p "${OUTPUT_DIR}"
 
 # Run msbuild with given arguments, after setting up environment by rsvars.bat.
