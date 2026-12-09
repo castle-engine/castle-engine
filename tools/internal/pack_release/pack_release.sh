@@ -434,8 +434,16 @@ cge_clean_all ()
 	       tools/build-tool/data/ios/services/game_analytics/cge_project_name/game_analytics/GameAnalytics.h \
 	       tools/build-tool/data/ios/services/game_analytics/cge_project_name/game_analytics/libGameAnalytics.a
 
-  # Delete previous pack_release.sh leftovers
-	rm -f castle-engine*.zip tools/internal/pack_release/castle-engine*.zip
+  # Delete previous pack_release.sh outputs.
+  #
+  # They are written to the current directory, which can in principle be anything.
+  # 2 typical cases are: CGE root or tools/internal/pack_release/
+  # (when following the "./pack_release.sh ..."
+  # example in the header of this script).
+  # E.g. test-and-pack-runner-native.yml packs zip and then innosetup,7z
+  # in the same CGE directory, the 2nd run should not include the zip.
+  rm -f {,tools/internal/pack_release/}castle-engine*.{zip,7z,tar,tar.xz} \
+        {,tools/internal/pack_release/}castle-engine-setup-*.exe
 
   # Delete bundled FPC leftovers
 	rm -Rf fpc-*.zip tools/contrib/fpc/
@@ -459,9 +467,6 @@ cge_clean_all ()
   # (as may contain user data, API keys, that is also not auto-generated).
   rm -f examples/network/ask_openai_assistant/code/openai_config.inc \
         examples/network/random_image_from_unsplash/code/unsplash_secrets.inc
-
-  # Remove previous artifacts from test-and-pack-runner-native.yml steps
-  rm -f castle-engine-setup-*.exe castle-engine*.zip
 }
 
 # Prepare directory with precompiled CGE.
