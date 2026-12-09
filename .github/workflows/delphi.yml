@@ -169,6 +169,11 @@ jobs:
     runs-on: delphi_12_2
     steps:
       - uses: actions/checkout@v7
+      # bash fix below is not stricly necessary (our script should have LF
+      # everywhere thanks to .gitattributes) but it's safer for future
+      # and it makes CI work even with outdated line endings in git clone.
+      - name: Fix bash multi-line scripts in this job
+        run: echo "SHELLOPTS=igncr" >> $GITHUB_ENV
       - name: Build C++ Builder Examples (Win32)
         run: tools/internal/build_cpp_builder_examples Win32
       - name: Build C++ Builder Examples (Win64)

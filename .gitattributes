@@ -73,4 +73,5 @@ tools/internal/examples_edit_readmes eol=lf
 tools/internal/examples_edit_readmes_helper eol=lf
 tools/internal/examples_regenerate_auto_files eol=lf
 tools/internal/lazbuild_retry eol=lf
+tools/internal/build_cpp_builder_examples eol=lf
 *gradlew text eol=lf
