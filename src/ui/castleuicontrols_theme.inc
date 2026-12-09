@@ -310,6 +310,15 @@ begin
   end;
 
   FImagesPersistent[tiPanel].Image := Panel;
+  { Panel image has a 1-pixel border, repeating the edge pixels,
+    that we don't display (thanks to Region below).
+    Why? It matters when the image (only 4 pixels wide) is stretched with
+    linear filtering and GL_CLAMP_TO_EDGE is not available
+    (ancient OpenGL 1.1 on virtual machines with Windows):
+    then the texture border color (transparent black, engine never sets
+    border color) would be mixed into the edges,
+    visible as a gradient at the left and right. }
+  FImagesPersistent[tiPanel].Region := FloatRectangle(1, 1, Panel.Width - 2, Panel.Height - 2);
   FImagesPersistent[tiPanelSeparator].Image := PanelSeparator;
   FImagesPersistent[tiButtonNormal].Image := ButtonNormal;
   FImagesPersistent[tiButtonNormal].ProtectedSides.AllSides := 2;
