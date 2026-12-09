@@ -60,7 +60,7 @@ This is the same license as used by Lazarus LCL and FPC RTL.
 See https://castle-engine.io/license for details.
 "/>
     <Version Major="6" Minor="93" Release="1"/>
-    <Files Count="1239">
+    <Files Count="1241">
       <Item1>
         <Filename Value="../../src/audio/castleinternalabstractsoundbackend.pas"/>
         <UnitName Value="CastleInternalAbstractSoundBackend"/>
@@ -5047,6 +5047,14 @@ See https://castle-engine.io/license for details.
         <Filename Value="../../src/common_includes/castle_disable_false_warnings.inc"/>
         <Type Value="Include"/>
       </Item1239>
+      <Item1240>
+        <Filename Value="../../src/fonts/castletexturefont_defaultui_ascii.pas"/>
+        <UnitName Value="CastleTextureFont_DefaultUi_Ascii"/>
+      </Item1240>
+      <Item1241>
+        <Filename Value="../../src/fonts/castletexturefont_default3d_sans_ascii.pas"/>
+        <UnitName Value="CastleTextureFont_Default3D_Sans_Ascii"/>
+      </Item1241>
     </Files>
     <CompatibilityMode Value="True"/>
     <RequiredPkgs Count="1">

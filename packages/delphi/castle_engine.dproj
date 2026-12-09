@@ -434,6 +434,8 @@
         <DCCReference Include="..\..\src\fonts\castleinternalrichtext.pas"/>
         <DCCReference Include="..\..\src\fonts\castletexturefont_defaultui.pas"/>
         <DCCReference Include="..\..\src\fonts\castletexturefont_default3d_sans.pas"/>
+        <DCCReference Include="..\..\src\fonts\castletexturefont_defaultui_ascii.pas"/>
+        <DCCReference Include="..\..\src\fonts\castletexturefont_default3d_sans_ascii.pas"/>
         <DCCReference Include="..\..\src\fonts\castletexturefontdata.pas"/>
         <DCCReference Include="..\..\src\scene\castledebugtransform.pas"/>
         <DCCReference Include="..\..\src\scene\castleinternalarraysgenerator.pas"/>

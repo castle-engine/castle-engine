@@ -81,6 +81,32 @@ var
   FUIFont: TCastleAbstractFont;
 
 function FallbackFont: TCastleFont;
+
+  { Font data for FallbackFont.
+    See TFontStyleNode.InternalMaxTextureSize comment
+    for reasons why we may want to use this.
+
+    The decision is made when FallbackFont is used for the first time.
+    Without OpenGL context at this point, we use the font with Unicode characters.
+
+    Note that we create Font_DefaultUi data (with 2048x2048 image)
+    to check its size, even when we will not use it. }
+  function FallbackFontData: TTextureFontData;
+  begin
+    Result := Font_DefaultUi;
+    if (GLFeatures <> nil) and
+       ( (Result.Image.Width  > GLFeatures.MaxTextureSize) or
+         (Result.Image.Height > GLFeatures.MaxTextureSize) ) then
+    begin
+      WritelnLog('Font', 'Using default UI font with only ASCII characters, because maximum texture size %d is smaller than the font texture size %d x %d', [
+        GLFeatures.MaxTextureSize,
+        Result.Image.Width,
+        Result.Image.Height
+      ]);
+      Result := Font_DefaultUi_Ascii;
+    end;
+  end;
+
 var
   TimeStart: TCastleProfilerTime;
 begin
@@ -90,7 +116,7 @@ begin
   begin
     DefaultUIFont.Normal := TCastleFont.Create(DefaultUIFont);
     TimeStart := Profiler.Start('Loading Font_DefaultUi');
-    DefaultUIFont.Normal.Load(Font_DefaultUi);
+    DefaultUIFont.Normal.Load(FallbackFontData);
     Profiler.Stop(TimeStart);
   end;
   Result := DefaultUIFont.Normal;

@@ -58,7 +58,7 @@ type
 
 implementation
 
-uses Math, CastleTextureFont_DefaultUi,
+uses Math, CastleTextureFont_DefaultUi, CastleTextureFont_DefaultUi_Ascii,
   {$ifdef OpenGLES} CastleGLES, {$else} CastleGL, {$endif}
   CastleTextureImages,
   CastleApplicationProperties, CastleMessaging, CastleComponentSerialize,
