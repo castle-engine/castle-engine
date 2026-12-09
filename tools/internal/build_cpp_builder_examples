@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ----------------------------------------------------------------------------
+# Build CGE C++ Builder examples (in examples/delphi/cpp_builder/)
+# for Win32 and Win64.
+#
+# Execute this in top-level CGE dir.
+#
+# Requires
+# - RAD Studio with C++ Builder,
+# - with dcc32 (Delphi bin directory) on $PATH,
+# - and Cygwin (or similar) bash.
+#
+# Our build tool doesn't support C++ Builder projects (cbproj) now,
+# so we just call msbuild directly here.
+#
+# C++ Builder projects need CGE Delphi packages (their .bpi, .lib, .hpp files)
+# built for each target platform. We build them first, placing the output in
+# a private directory (OUTPUT_DIR, by default castle-engine-output/cpp_builder/),
+# to avoid touching CGE packages installed in the Delphi "Bpl" / "Dcp" / "hpp"
+# directories (shared by all projects on the machine).
+#
+# Usage:
+#   tools/internal/build_cpp_builder_examples PLATFORM
+# where PLATFORM is Win32 or Win64.
+#
+# Optional environment variables:
+# - DELPHI_BIN: Delphi bin directory, see below.
+# - OUTPUT_DIR: where to place packages output.
+# - MSBUILD_VERBOSITY: msbuild /verbosity value, default "minimal".
+#   Use "detailed" to see compiler and linker command-lines.
+# - SKIP_PACKAGES: set to "true" to not rebuild packages
+#   (when they are already built in OUTPUT_DIR), useful for debugging.
+# ----------------------------------------------------------------------------
+
+CGE_DIR="$(pwd)"
+if [ ! -f "${CGE_DIR}/packages/delphi/castle_engine.dproj" ]; then
+  echo 'Execute this script in the top-level CGE directory.' >&2
+  exit 1
+fi
+
+OUTPUT_DIR="${OUTPUT_DIR:-${CGE_DIR}/castle-engine-output/cpp_builder}"
+MSBUILD_VERBOSITY="${MSBUILD_VERBOSITY:-minimal}"
+SKIP_PACKAGES="${SKIP_PACKAGES:-false}"
+
+# Delphi bin directory. By default, determined by dcc32 location on $PATH.
+# Set DELPHI_BIN to override, when you have multiple Delphi versions.
+DELPHI_BIN="${DELPHI_BIN:-$(dirname "$(command -v dcc32)")}"
+RSVARS="${DELPHI_BIN}/rsvars.bat"
+if [ ! -f "${RSVARS}" ]; then
+  echo "Cannot find rsvars.bat, expected in ${RSVARS}" >&2
+  exit 1
+fi
+
+# Check EnvOptions.proj (written by the IDE, imported by every msbuild build)
+# has C++ Builder paths. It doesn't when the IDE was last run with Delphi-only
+# personality ("bds.exe -pDelphi"), and then C++ compilation fails
+# with errors like "fmx.h(25): 'System.hpp' file not found".
+# Running RAD Studio with all personalities (plain "bds.exe") fixes it.
+DELPHI_PRODUCT_VERSION="$(basename "$(dirname "${DELPHI_BIN}")")" # like 37.0
+ENV_OPTIONS="$(cygpath --unix "${APPDATA}")/Embarcadero/BDS/${DELPHI_PRODUCT_VERSION}/EnvOptions.proj"
+if ! grep --quiet CBuilderIncludePath "${ENV_OPTIONS}"; then
+  echo "${ENV_OPTIONS} has no C++ Builder paths (CBuilderIncludePath)." >&2
+  echo 'Run RAD Studio with all personalities (not Delphi-only) once to fix it.' >&2
+  exit 1
+fi
+
+mkdir -p "${OUTPUT_DIR}"
+
+# Run msbuild with given arguments, after setting up environment by rsvars.bat.
+# Environment variables named like MSBuild properties (DCC_UnitSearchPath,
+# ILINK_LibraryPath) are used by msbuild as initial property values,
+# and our projects append to them (unlike /p:... which would override
+# the value set by the project).
+run_msbuild ()
+{
+  local WRAPPER_BAT="${OUTPUT_DIR}/msbuild-wrapper.bat"
+  {
+    printf '@echo off\r\n'
+    printf 'call "%s"\r\n' "$(cygpath --windows "${RSVARS}")"
+    printf 'if errorlevel 1 exit /b 1\r\n'
+    printf 'set "DCC_UnitSearchPath=%s"\r\n' "${MSBUILD_DCC_UNIT_SEARCH_PATH:-}"
+    printf 'set "ILINK_LibraryPath=%s"\r\n' "${MSBUILD_ILINK_LIBRARY_PATH:-}"
+    printf 'msbuild /nologo /verbosity:%s' "${MSBUILD_VERBOSITY}"
+    local ARG
+    for ARG in "$@"; do
+      printf ' "%s"' "${ARG}"
+    done
+    printf '\r\n'
+    printf 'exit /b %%errorlevel%%\r\n'
+  } > "${WRAPPER_BAT}"
+  cmd /c "$(cygpath --windows "${WRAPPER_BAT}")"
+}
+
+PLATFORM="${1}"
+shift 1
+
+PLATFORM_OUTPUT_WIN="$(cygpath --windows "${OUTPUT_DIR}/${PLATFORM}")"
+mkdir -p "${OUTPUT_DIR}/${PLATFORM}/bpl" "${OUTPUT_DIR}/${PLATFORM}/dcp" "${OUTPUT_DIR}/${PLATFORM}/hpp"
+
+# Build packages, in order of dependencies.
+# castle_engine_design and castle_engine_vcl are not needed by our C++ examples.
+if [ "${SKIP_PACKAGES}" != 'true' ]; then
+  for PACKAGE in castle_engine castle_engine_fmx castle_engine_window; do
+    echo "---- Building package ${PACKAGE} for ${PLATFORM}"
+    MSBUILD_DCC_UNIT_SEARCH_PATH="${PLATFORM_OUTPUT_WIN}\\dcp" \
+    MSBUILD_ILINK_LIBRARY_PATH='' \
+      run_msbuild "$(cygpath --windows "${CGE_DIR}/packages/delphi/${PACKAGE}.dproj")" \
+        /target:Build \
+        /p:Config=Release \
+        "/p:Platform=${PLATFORM}" \
+        "/p:DCC_BplOutput=${PLATFORM_OUTPUT_WIN}\\bpl" \
+        "/p:DCC_DcpOutput=${PLATFORM_OUTPUT_WIN}\\dcp" \
+        "/p:DCC_HppOutput=${PLATFORM_OUTPUT_WIN}\\hpp"
+  done
+fi
+
+# Build C++ Builder examples
+for CBPROJ in "${CGE_DIR}"/examples/delphi/cpp_builder/*/*.cbproj; do
+  echo "---- Building C++ Builder example $(basename "${CBPROJ}") for ${PLATFORM}"
+  MSBUILD_DCC_UNIT_SEARCH_PATH='' \
+  MSBUILD_ILINK_LIBRARY_PATH="${PLATFORM_OUTPUT_WIN}\\dcp" \
+    run_msbuild "$(cygpath --windows "${CBPROJ}")" \
+      /target:Build \
+      /p:Config=Debug \
+      "/p:Platform=${PLATFORM}" \
+      "/p:DelphiHPPOutputPath=${PLATFORM_OUTPUT_WIN}\\hpp"
+done
+
+echo "All C++ Builder examples built OK for ${PLATFORM}."
