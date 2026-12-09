@@ -20,7 +20,8 @@ interface
 
 uses
   Classes, SysUtils,
-  CastleTester, CastleWindow, CastleViewport, CastleColors, X3DNodes;
+  CastleTester, CastleWindow, CastleViewport, CastleColors, X3DNodes,
+  CastleScene;
 
 type
   TTestCastleRendererInternalShader = class(TCastleTestCase)
@@ -37,6 +38,10 @@ type
       values). Optionally uses a function from the EyeWorldSpace shader library. }
     function CreateLightFactorEffect(const LightFactor: Single;
       const UseShaderLibrary: Boolean): TEffectNode;
+    { A scene with a floor patch at (X, 0, 0) lit by its own point light
+      (not global: it lights only this scene) with LightEffect. }
+    function CreateLitPatch(const Owner: TComponent; const X: Single;
+      const LightEffect: TEffectNode): TCastleScene;
   published
     procedure TestFindPlugName;
     { Shapes lit by different lights, whose Effect nodes have the same code
@@ -47,13 +52,17 @@ type
     { Shapes for which the same light (with Effect) has a different
       light number must not share a shader program. }
     procedure TestLightEffectsDifferentLightNumber;
+    { With InternalParallelShaderCompile, programs finished later
+      (TRendererCache.Program_Ready) get their uniforms like the others,
+      and a shader that doesn't compile falls back without an exception. }
+    procedure TestParallelShaderCompile;
   end;
 
 implementation
 
 uses CastleUtils, CastleRendererInternalShader,
-  CastleVectors, CastleImages, CastleScene,
-  CastleRenderOptions, CastleTransform, X3DFields;
+  CastleVectors, CastleImages,
+  CastleRenderOptions, CastleTransform, X3DFields, CastleInternalRenderer;
 
 const
   { Floor patches are at (-PatchX, 0, 0) and (PatchX, 0, 0). }
@@ -125,6 +134,44 @@ begin
   Result.SetParts([Part]);
 end;
 
+function TTestCastleRendererInternalShader.CreateLitPatch(
+  const Owner: TComponent; const X: Single;
+  const LightEffect: TEffectNode): TCastleScene;
+var
+  Root: TX3DRootNode;
+  Shape: TShapeNode;
+  Appearance: TAppearanceNode;
+  Material: TMaterialNode;
+  Box: TBoxNode;
+  Transform: TTransformNode;
+  Light: TPointLightNode;
+begin
+  Root := TX3DRootNode.Create;
+
+  Material := TMaterialNode.Create;
+  Material.DiffuseColor := WhiteRGB;
+  Appearance := TAppearanceNode.Create;
+  Appearance.Material := Material;
+  Box := TBoxNode.CreateWithShape(Shape);
+  Box.Size := PatchSize;
+  Shape.Appearance := Appearance;
+  Transform := TTransformNode.Create;
+  Transform.Translation := Vector3(X, -0.1, 0);
+  Transform.AddChildren(Shape);
+  Root.AddChildren(Transform);
+
+  Light := TPointLightNode.Create;
+  Light.Global := false;
+  Light.Location := Vector3(X, 3, 0);
+  Light.Attenuation := Vector3(1, 0, 0);
+  Light.SetEffects([LightEffect]);
+  Root.AddChildren(Light);
+
+  Result := TCastleScene.Create(Owner);
+  Result.Load(Root, true);
+  Result.RenderOptions.PhongShading := true;
+end;
+
 procedure TTestCastleRendererInternalShader.TestFindPlugName;
 var
   PlugName, DeclaredParameters: String;
@@ -152,47 +199,6 @@ end;
 procedure TTestCastleRendererInternalShader.TestLightEffectsNotShared;
 var
   Window: TCastleWindow;
-
-  { A scene with a floor patch at (X, 0, 0) lit by its own point light
-    (not global: it lights only this scene), whose Effect multiplies
-    the light by LightFactor. }
-  function CreateLitPatch(const X, LightFactor: Single): TCastleScene;
-  var
-    Root: TX3DRootNode;
-    Shape: TShapeNode;
-    Appearance: TAppearanceNode;
-    Material: TMaterialNode;
-    Box: TBoxNode;
-    Transform: TTransformNode;
-    Light: TPointLightNode;
-  begin
-    Root := TX3DRootNode.Create;
-
-    Material := TMaterialNode.Create;
-    Material.DiffuseColor := WhiteRGB;
-    Appearance := TAppearanceNode.Create;
-    Appearance.Material := Material;
-    Box := TBoxNode.CreateWithShape(Shape);
-    Box.Size := PatchSize;
-    Shape.Appearance := Appearance;
-    Transform := TTransformNode.Create;
-    Transform.Translation := Vector3(X, -0.1, 0);
-    Transform.AddChildren(Shape);
-    Root.AddChildren(Transform);
-
-    Light := TPointLightNode.Create;
-    Light.Global := false;
-    Light.Location := Vector3(X, 3, 0);
-    Light.Attenuation := Vector3(1, 0, 0);
-    Light.SetEffects([CreateLightFactorEffect(LightFactor, false)]);
-    Root.AddChildren(Light);
-
-    Result := TCastleScene.Create(Window);
-    Result.Load(Root, true);
-    Result.RenderOptions.PhongShading := true;
-  end;
-
-var
   Viewport: TCastleViewport;
 begin
   if not CanCreateWindowForTest then
@@ -208,8 +214,8 @@ begin
     { Same shape, same material, same light type: before including light
       effects in the shader code hash, both patches shared one shader program,
       with the uniform value of the first one rendered. }
-    Viewport.Items.Add(CreateLitPatch(-PatchX, 0));
-    Viewport.Items.Add(CreateLitPatch(PatchX, 1));
+    Viewport.Items.Add(CreateLitPatch(Window, -PatchX, CreateLightFactorEffect(0, false)));
+    Viewport.Items.Add(CreateLitPatch(Window, PatchX, CreateLightFactorEffect(1, false)));
 
     AssertTrue(RenderedPatchColor(Window, Viewport, -PatchX).X < 0.05);
     AssertTrue(RenderedPatchColor(Window, Viewport, PatchX).X > 0.3);
@@ -333,6 +339,71 @@ begin
 
     Window.Close;
   finally DestroyWindowForTest(Window) end;
+end;
+
+procedure TTestCastleRendererInternalShader.TestParallelShaderCompile;
+
+  { Light effect that doesn't compile. }
+  function CreateBrokenEffect: TEffectNode;
+  var
+    Part: TEffectPartNode;
+  begin
+    Result := TEffectNode.Create;
+    Result.Language := slGLSL;
+    Part := TEffectPartNode.Create;
+    Part.ShaderType := stFragment;
+    Part.Contents :=
+      'void PLUG_light_scale(inout float scale, const in vec3 normal_eye, const in vec3 light_dir)' + LineEnding +
+      '{' + LineEnding +
+      '  scale *= this_is_not_declared;' + LineEnding +
+      '}';
+    Result.SetParts([Part]);
+  end;
+
+var
+  Window: TCastleWindow;
+  Viewport: TCastleViewport;
+  I: Integer;
+  SavedParallel: Boolean;
+begin
+  if not CanCreateWindowForTest then
+  begin
+    AbortTest;
+    Exit;
+  end;
+
+  SavedParallel := InternalParallelShaderCompile;
+  InternalParallelShaderCompile := true;
+  try
+    Window := CreateWindowForTest;
+    try
+      Viewport := OpenWindowWithViewport(Window);
+      Viewport.Items.Add(CreateLitPatch(Window, -PatchX, CreateLightFactorEffect(0.25, false)));
+      Viewport.Items.Add(CreateLitPatch(Window, PatchX, CreateLightFactorEffect(1, false)));
+      Viewport.Items.Add(CreateLitPatch(Window, 0, CreateBrokenEffect));
+
+      { Render until the driver has compiled everything and the renderer
+        finished the programs (without GL_ARB_parallel_shader_compile,
+        the first render does it all).
+        RenderedPatchColor is used only to render here. }
+      for I := 1 to 1000 do
+      begin
+        RenderedPatchColor(Window, Viewport, 0);
+        if InternalShaderProgramsCompiling = 0 then
+          Break;
+        Sleep(5);
+      end;
+      AssertEquals(0, InternalShaderProgramsCompiling);
+
+      AssertTrue(RenderedPatchColor(Window, Viewport, -PatchX).X > 0.02);
+      AssertTrue(RenderedPatchColor(Window, Viewport, PatchX).X >
+        RenderedPatchColor(Window, Viewport, -PatchX).X + 0.1);
+
+      Window.Close;
+    finally DestroyWindowForTest(Window) end;
+  finally
+    InternalParallelShaderCompile := SavedParallel;
+  end;
 end;
 
 initialization
