@@ -859,7 +859,13 @@ pack_tarxz ()
   common_pack_begin "${ARCHIVE_NAME}"
   # xz options: -T0 uses all cores (big speedup on multi-core machines),
   # -9 is max compression level.
-  tar -cf - castle_game_engine/ | xz -T0 -9 > "${ARCHIVE_NAME}"
+  # --block-size=48MiB: in multi-threaded mode, xz splits input into blocks
+  # compressed in parallel. The default block size for -9 is 192 MiB,
+  # which gives too few blocks to keep all cores busy (release tar is ~1-3 GB).
+  # Smaller blocks make compression ~1/3 faster on 4 cores,
+  # with archive larger by <1%. Multi-block archives can also be decompressed
+  # in parallel by xz >= 5.4.
+  tar -cf - castle_game_engine/ | xz -T0 -9 --block-size=48MiB > "${ARCHIVE_NAME}"
   common_pack_end "${ARCHIVE_NAME}"
 }
 
