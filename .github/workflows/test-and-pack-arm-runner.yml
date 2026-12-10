@@ -127,7 +127,9 @@ jobs:
             git clone https://github.com/castle-engine/castle-build-ci.git \
               --depth=1 --single-branch --branch=master
             castle-build-ci/install_dependencies
-            castle-build-ci/setup_castle_engine --install-castle-engine=false --install-lazarus=true
+            # Pass the CPU explicitly: natively run 32-bit images report
+            # uname -m = armv8l, which setup_castle_engine doesn't map to arm.
+            castle-build-ci/setup_castle_engine --install-castle-engine=false --install-lazarus=true --cpu=${{ matrix.build_cpu }}
             source setup_castle_engine_env.sh
 
             # check FPC_CPU and FPC_OS
