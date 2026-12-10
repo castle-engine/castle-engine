@@ -80,7 +80,7 @@ jobs:
       # TODO: castle-engine/arm-runner-action@castle-current once it has native_arm32
       # (https://github.com/pguyot/arm-runner-action/pull/145).
       # Pinned commit = castle-current + native_arm32.
-      - uses: mariuz/arm-runner-action@07018bb3057c88b41e1c00c9b7aaf7f6f8812c0b
+      - uses: mariuz/arm-runner-action@d064c8334b4859c0ef4a6748094339209c5e2e36
         with:
           base_image: ${{ matrix.base_image }}
           cpu: ${{ matrix.cpu }}
