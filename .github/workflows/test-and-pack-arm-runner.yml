@@ -42,6 +42,7 @@ jobs:
     # Neoverse-V3 does not); otherwise native_arm32: auto falls back to qemu.
     runs-on: ubuntu-24.04-arm
     strategy:
+      fail-fast: false
       matrix:
         arch: [raspberry-pi-32, raspberry-pi-64]
         include:
@@ -72,8 +73,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-      - name: Show runner CPU
-        run: lscpu
+      - name: Show runner CPU and AArch32 legacy instruction emulation
+        run: |
+          lscpu
+          for f in /proc/sys/abi/*; do echo "${f}=$(cat "${f}")"; done || true
       # TODO: castle-engine/arm-runner-action@castle-current once it has native_arm32
       # (https://github.com/pguyot/arm-runner-action/pull/145).
       # Pinned commit = castle-current + native_arm32.
@@ -181,6 +184,9 @@ jobs:
       # Same xz options as pack_tarxz in pack_release.sh .
       # xz replaces castle-engine*.tar with castle-engine*.tar.xz .
       # Using sudo, as the tar was created by root inside arm-runner-action.
+      - name: Kernel log (diagnostics for native 32-bit Arm)
+        if: failure()
+        run: sudo dmesg | tail -n 80
       - name: Compress tar to tar.xz
         run: |
           ls -l castle-engine*.tar
