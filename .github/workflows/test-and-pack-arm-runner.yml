@@ -36,7 +36,11 @@ permissions:
 jobs:
   test_and_pack:
     name: Test and Pack (ARM Runner)
-    runs-on: ubuntu-latest
+    # Arm host: the Raspberry Pi OS image runs without qemu emulation.
+    # 64-bit images run natively. 32-bit images run natively too when the
+    # runner CPU supports 32-bit Arm (most ubuntu-24.04-arm runners do, a
+    # Neoverse-V3 does not); otherwise native_arm32: auto falls back to qemu.
+    runs-on: ubuntu-24.04-arm
     strategy:
       matrix:
         arch: [raspberry-pi-32, raspberry-pi-64]
@@ -68,10 +72,14 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-      - uses: castle-engine/arm-runner-action@castle-current
+      # TODO: castle-engine/arm-runner-action@castle-current once it has native_arm32
+      # (https://github.com/pguyot/arm-runner-action/pull/145).
+      # Pinned commit = castle-current + native_arm32.
+      - uses: mariuz/arm-runner-action@d064c8334b4859c0ef4a6748094339209c5e2e36
         with:
           base_image: ${{ matrix.base_image }}
           cpu: ${{ matrix.cpu }}
+          native_arm32: auto
 
           shell: /bin/bash -eo pipefail
           image_additional_mb: 8000
