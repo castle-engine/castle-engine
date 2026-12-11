@@ -42,7 +42,6 @@ jobs:
     # Neoverse-V3 does not); otherwise native_arm32: auto falls back to qemu.
     runs-on: ubuntu-24.04-arm
     strategy:
-      fail-fast: false
       matrix:
         arch: [raspberry-pi-32, raspberry-pi-64]
         include:
@@ -73,10 +72,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-      - name: Show runner CPU and AArch32 legacy instruction emulation
-        run: |
-          lscpu
-          for f in /proc/sys/abi/*; do echo "${f}=$(cat "${f}")"; done || true
       # TODO: castle-engine/arm-runner-action@castle-current once it has native_arm32
       # (https://github.com/pguyot/arm-runner-action/pull/145).
       # Pinned commit = castle-current + native_arm32.
@@ -127,9 +122,7 @@ jobs:
             git clone https://github.com/castle-engine/castle-build-ci.git \
               --depth=1 --single-branch --branch=master
             castle-build-ci/install_dependencies
-            # Pass the CPU explicitly: natively run 32-bit images report
-            # uname -m = armv8l, which setup_castle_engine doesn't map to arm.
-            castle-build-ci/setup_castle_engine --install-castle-engine=false --install-lazarus=true --cpu=${{ matrix.build_cpu }}
+            castle-build-ci/setup_castle_engine --install-castle-engine=false --install-lazarus=true
             source setup_castle_engine_env.sh
 
             # check FPC_CPU and FPC_OS
@@ -186,9 +179,6 @@ jobs:
       # Same xz options as pack_tarxz in pack_release.sh .
       # xz replaces castle-engine*.tar with castle-engine*.tar.xz .
       # Using sudo, as the tar was created by root inside arm-runner-action.
-      - name: Kernel log (diagnostics for native 32-bit Arm)
-        if: failure()
-        run: sudo dmesg | tail -n 80
       - name: Compress tar to tar.xz
         run: |
           ls -l castle-engine*.tar
