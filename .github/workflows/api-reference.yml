@@ -42,3 +42,4 @@ jobs:
         name: api-reference
         path: castle-engine-only-api-reference.zip
         if-no-files-found: error
+        compression-level: 0
