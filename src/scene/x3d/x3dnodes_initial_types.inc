@@ -90,6 +90,7 @@
   TPointPropertiesNode = class;
   TNavigationInfoNode = class;
   TAbstractMaterialExtensionNode = class;
+  THAnimPoseNode = class;
 
   TX3DNodeClass = class of TX3DNode;
 
