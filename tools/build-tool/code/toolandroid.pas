@@ -217,13 +217,13 @@ function AndroidPackageFile(const Project: TCastleProject;
 begin
   Result := Project.Name;
   if PackageNameIncludeVersion and (Project.Version.DisplayValue <> '') then
-    Result += '-' + Project.Version.DisplayValue;
-  Result += '-android' + '-' + PackageModeToName[Mode];
+    Result := Result + ('-' + Project.Version.DisplayValue);
+  Result := Result + ('-android' + '-' + PackageModeToName[Mode]);
   case PackageFormat of
     pfAndroidApk:
-      Result += '.apk';
+      Result := Result + ('.apk');
     pfAndroidAppBundle:
-      Result += '.aab';
+      Result := Result + ('.aab');
     else
       raise Exception.Create('Unexpected PackageFormat in for Android: ' + PackageFormatToString(PackageFormat));
   end;
@@ -370,6 +370,18 @@ var
       cpAndroid);
   end;
 
+  { WriteXMLFile to a filename. Delphi DOM compatibility (XMLWrite)
+    has only the TStream overload. }
+  procedure WriteXmlToFile(const Doc: TXMLDocument; const FileName: String);
+  var
+    F: TFileStream;
+  begin
+    F := TFileStream.Create(FileName, fmCreate);
+    try
+      WriteXMLFile(Doc, F);
+    finally FreeAndNil(F) end;
+  end;
+
   procedure GenerateLocalization;
   var
     LocalizedAppName: TLocalizedAppName;
@@ -378,7 +390,76 @@ var
     I: TXMLElementIterator;
     Language, StringsPath: String;
   begin
-    if not Assigned(Project.LocalizedAppNames) then Exit;
+    if Project.LocalizedAppNames = nil then Exit;
+
+    //Change default app_name to translatable:
+    StringsPath := AndroidProjectPath + 'app' + PathDelim +'src' + PathDelim + 'main' + PathDelim + 'res' + PathDelim + 'values' + PathDelim + 'strings.xml';
+    URLReadXML(Doc, StringsPath);
+    try
+      I := Doc.DocumentElement.ChildrenIterator;
+      try
+        while I.GetNext do
+          if (I.Current.TagName = 'string') and (I.Current.AttributeString('name') = 'app_name') then
+          begin
+            I.Current.AttributeSet('translatable', 'true');
+            Break; //There can only be one string 'app_name', so we don't need to continue the loop.
+          end;
+      finally
+        I.Free;
+      end;
+
+      WriteXmlToFile(Doc, StringsPath);
+    finally
+      Doc.Free;
+    end;
+
+    //Write strings for every chosen language:
+    for LocalizedAppName in Project.LocalizedAppNames do
+    begin
+      Doc := TXMLDocument.Create;
+      try
+        RootNode := Doc.CreateElement('resources');
+        Doc.Appendchild(RootNode);
+        RootNode:= Doc.DocumentElement;
+
+        StringNode := Doc.CreateElement('string');
+        TDOMElement(StringNode).AttributeSet('name', 'app_name');
+        {$ifdef FPC}
+        StringNode.AppendChild(Doc.CreateTextNode(UTF8Decode(LocalizedAppName.AppName)));
+        {$else}
+        { Delphi DOM compatibility unit has no CreateTextNode.
+          Setting TextContent of an element sets its text content. }
+        StringNode.TextContent := LocalizedAppName.AppName;
+        {$endif}
+        RootNode.AppendChild(StringNode);
+
+        if LocalizedAppName.Language = 'default' then
+          Language := ''
+        else
+          Language := '-' + LocalizedAppName.Language;
+
+        StringsPath := AndroidProjectPath + 'app' + PathDelim +'src' + PathDelim + 'main' + PathDelim + 'res' + PathDelim +
+                                            'values' + Language + PathDelim + 'strings.xml';
+
+        CheckForceDirectories(ExtractFilePath(StringsPath));
+        WriteXmlToFile(Doc, StringsPath);
+      finally
+        Doc.Free;
+      end;
+    end;
+  end;
+
+{$ifdef weg}
+  procedure GenerateLocalization;
+  var
+    LocalizedAppName: TLocalizedAppName;
+    Doc: TXMLDocument;
+    RootNode, StringNode: TDOMNode;
+    I: TXMLElementIterator;
+    Language, StringsPath: String;
+  begin
+//    if not Assigned(Project.LocalizedAppNames) then Exit;
+    if Project.LocalizedAppNames = NIL then Exit;
 
     //Change default app_name to translatable:
     StringsPath := AndroidProjectPath + 'app' + PathDelim +'src' + PathDelim + 'main' + PathDelim + 'res' + PathDelim + 'values' + PathDelim + 'strings.xml';
@@ -430,6 +511,7 @@ var
       end;
     end;
   end;
+{$endif}
 
   procedure GenerateLibrary;
   var

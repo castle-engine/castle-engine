@@ -25,7 +25,7 @@ type
   TXcodeProjectFile = class;
   TXcodeProject = class;
 
-  TXcodeProjectFileList = specialize TObjectList<TXcodeProjectFile>;
+  TXcodeProjectFileList = {$ifdef FPC} specialize {$endif} TObjectList<TXcodeProjectFile>;
 
   { Framework within an Xcode project. }
   TXcodeProjectFramework = class
@@ -51,7 +51,7 @@ type
     procedure AddChildFile(const FileInfo: TFileInfo; var StopSearch: boolean);
   end;
 
-  TXcodeProjectFrameworkList = specialize TObjectList<TXcodeProjectFramework>;
+  TXcodeProjectFrameworkList = {$ifdef FPC} specialize {$endif} TObjectList<TXcodeProjectFramework>;
 
   { Xcode project things (files, frameworks...) information,
     useful to generate xxx.pbxproj file. }
@@ -93,7 +93,8 @@ function GenXcodeUuid: string;
 var
   RandomPart: Int64;
 begin
-  RandomPart := Random(Int64(1) shl (6 * 8));
+//  RandomPart := Random(Int64(1) shl (6 * 8));
+  RandomPart := (Int64(Random($1000000)) shl 24) or Random($1000000);
   Inc(XcodeUuidNext);
   Result :=
     IntToHex(RandomPart, 6 * 2) +
@@ -213,7 +214,7 @@ begin
 
   { recursively scan children }
   if FileInfo.Directory then
-    FindFiles(FileInfo.AbsoluteName, '*', true, @F.AddChildFile, []);
+    FindFiles(FileInfo.AbsoluteName, '*', true, {$ifdef PFC}@{$endif}F.AddChildFile, []);
 end;
 
 { TXcodeProject -------------------------------------------------------------- }
@@ -241,7 +242,7 @@ begin
   Files.Add(TopLevelDir);
 
   { recursively scan children }
-  FindFiles(InclPathDelim(Path) + Name, '*', true, @TopLevelDir.AddChildFile, []);
+  FindFiles(InclPathDelim(Path) + Name, '*', true, {$ifdef PFC}@{$endif}TopLevelDir.AddChildFile, []);
 end;
 
 function TXcodeProject.SectionPBXFileReference: string;
@@ -262,18 +263,19 @@ begin
 
   for Fr in Frameworks do
   begin
-    case ExtractFileExt(Fr.Name) of
-      '.framework': FrameworkInfo := Format(
+    if ExtractFileExt(Fr.Name) = '.framework' then
+      FrameworkInfo := Format(
         'lastKnownFileType = wrapper.framework; name = %s; path = System/Library/Frameworks/%s; sourceTree = SDKROOT;',
-        [Fr.Name, Fr.Name]);
-      '.a': FrameworkInfo := Format(
+        [Fr.Name, Fr.Name])
+    else if ExtractFileExt(Fr.Name) = '.a' then
+	 FrameworkInfo := Format(
         'lastKnownFileType = archive.ar; path = %s; sourceTree = "<group>";',
-        [Fr.Name]);
-      '.tbd': FrameworkInfo := Format(
+        [Fr.Name])
+   else if ExtractFileExt(Fr.Name) = '.tbd' then
+	 FrameworkInfo := Format(
         'lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = "%s"; path = "usr/lib/%s"; sourceTree = SDKROOT;',
-        [Fr.Name, Fr.Name]);
+        [Fr.Name, Fr.Name])
       else raise EInternalError.CreateFmt('Framework file type not supported: %s', [Fr.Name]);
-    end;
     Result := Result + Format(
       #9#9'%s /* %s */ = {isa = PBXFileReference; %s };' + NL,
       [Fr.FileUuid, Fr.Name, FrameworkInfo]);

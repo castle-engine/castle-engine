@@ -21,7 +21,20 @@ unit ToolCommonUtils;
 interface
 
 uses Classes,
+{$ifndef FPC} System.IOUtils, System.SysUtils, {$endif}
   CastleStringUtils;
+
+{$ifndef FPC}
+{ Ersatz für FPC SysUtils.GetTempDir (für Delphi).
+  Liefert das Temp-Verzeichnis mit abschließendem Pfadtrenner. }
+function GetTempDir(const Global: Boolean = true): String;
+{$endif}
+
+{$ifndef FPC}
+const
+  { FPC-kompatibel: Trennzeichen in PATH-Listen (';' Windows, ':' Unix). }
+  PathSeparator = PathSep;
+{$endif}
 
 var
   { Trivial verbosity global setting. }
@@ -58,9 +71,18 @@ var
 
 implementation
 
-uses SysUtils,
+uses 
+  {$ifdef FPC} SysUtils, {$endif}
   CastleFilesUtils, CastleUtils, CastleUriUtils, CastleLog,
   CastleInternalArchitectures;
+
+{$ifndef FPC}
+{ Ersatz für FPC SysUtils.GetTempDir. Wie bei FPC mit abschließendem Pfadtrenner. }
+function GetTempDir(const Global: Boolean): String;
+begin
+  Result := IncludeTrailingPathDelimiter(TPath.GetTempPath);
+end;
+{$endif}
 
 procedure WritelnVerbose(const S: String);
 begin

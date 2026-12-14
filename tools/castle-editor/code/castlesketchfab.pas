@@ -241,8 +241,8 @@ begin
     }
     SearchUrl := 'https://api.sketchfab.com/v3/search?type=models&downloadable=true';
     if AnimatedOnly then
-      SearchUrl += '&animated=true';
-    SearchUrl += '&q=' + UrlEncode(Query);
+      SearchUrl := SearchUrl + ('&animated=true');
+    SearchUrl := SearchUrl + ('&q=' + UrlEncode(Query));
     Download.Url := SearchUrl;
 
     Download.Start;

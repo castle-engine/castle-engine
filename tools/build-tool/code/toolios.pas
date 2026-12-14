@@ -12,6 +12,7 @@
 
   ----------------------------------------------------------------------------
 }
+{$ifndef FPC} {$warn IMPLICIT_STRING_CAST off} {$warn IMPLICIT_STRING_CAST_LOSS off} {$endif}
 
 { iOS specific utilities. }
 unit ToolIOS;

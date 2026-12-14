@@ -45,16 +45,18 @@ function ReplaceMacros(const Macros: TStringStringMap; const Source: String): St
     end;
 
   var
-    Macro: TStringStringMap.TDictionaryPair;
+    { Iterate over Keys (works in FPC and Delphi;
+      TDictionaryPair is FPC-only, Delphi has TPair<K,V>). }
+    MacroKey: String;
   begin
     Replacements := TStringStringMap.Create;
     CastleScriptReplacements := TStringStringMap.Create;
 
-    for Macro in Macros do
+    for MacroKey in Macros.Keys do
     begin
       // add ${} around
-      Replacements.Add('${' + Macro.Key + '}', Macro.Value);
-      CastleScriptReplacements.Add('${' + Macro.Key + '}', QuoteCastleScriptString(Macro.Value));
+      Replacements.Add('${' + MacroKey + '}', Macros[MacroKey]);
+      CastleScriptReplacements.Add('${' + MacroKey + '}', QuoteCastleScriptString(Macros[MacroKey]));
     end;
   end;
 
@@ -86,7 +88,7 @@ const
   begin
     Result := 0;
 
-    for E in TMacroExpression do
+    for E := Low(TMacroExpression) to High(TMacroExpression) do
     begin
       P := PosEx(ExpressionPrefix[E], LowercaseS, StartPositionToSearch);
       if (P <> 0) and ((Result = 0) or (P < Result)) then
@@ -114,7 +116,7 @@ var
     ExpStr: String;
     Exp: TCasScriptExpression;
     {$ifdef DEBUG_MACROS}
-    Pair: TStringStringMap.TDictionaryPair;
+    PairKey: String;
     {$endif}
   begin
     ExpStr := CopyPos(Source, ExpressionBegin + Length(ExpressionPrefix[Expression]), ExpressionEnd - 1);
@@ -123,9 +125,9 @@ var
     Writeln('Replacements:');
     Writeln(ExpStr);
     Writeln(CastleScriptReplacements.Count);
-    for Pair in CastleScriptReplacements do
+    for PairKey in CastleScriptReplacements.Keys do
     begin
-      Writeln('  ', Pair.Key, ' -> ', Pair.Value);
+      Writeln('  ', PairKey, ' -> ', CastleScriptReplacements[PairKey]);
     end;
     {$endif}
 

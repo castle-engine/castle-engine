@@ -13,6 +13,8 @@
   ----------------------------------------------------------------------------
 }
 
+{$ifndef FPC} {$warn IMPLICIT_STRING_CAST off} {$warn IMPLICIT_STRING_CAST_LOSS off} {$endif}
+
 { Merging of some special Android project files. }
 unit ToolAndroidMerging;
 
@@ -42,6 +44,14 @@ implementation
 uses Classes, StrUtils, XMLRead, XMLWrite,
   CastleXmlUtils, CastleUriUtils, CastleFilesUtils;
 
+{$ifndef FPC}
+const
+  { Delphi DOM compatibility unit (src/compatibility/delphi-only/dom.pas)
+    lacks CloneNode and ReadXMLFile/WriteXMLFile with filenames,
+    which are necessary to merge XML files. }
+  SDelphiCannotMergeXml = 'Cannot merge "%s" into "%s": merging Android XML files (AndroidManifest.xml, strings.xml) from services is not supported by the build tool compiled with Delphi. Use the build tool compiled with FPC to package Android projects compiled with FPC.';
+{$endif}
+
 { globals -------------------------------------------------------------------- }
 
 procedure ReadXmlExpandingMacros(out Document: TXMLDocument; const FileName: string;
@@ -58,6 +68,7 @@ end;
 
 procedure MergeAndroidManifest(const Source, Destination: string;
   const ReplaceMacros: TReplaceMacros);
+{$ifdef FPC}
 var
   SourceXml, DestinationXml: TXMLDocument;
 
@@ -166,9 +177,15 @@ begin
     finally FreeAndNil(DestinationXml) end;
   finally FreeAndNil(SourceXml) end;
 end;
+{$else}
+begin
+  raise ECannotMergeManifest.CreateFmt(SDelphiCannotMergeXml, [Source, Destination]);
+end;
+{$endif}
 
 procedure MergeStringsXml(const Source, Destination: string;
   const ReplaceMacros: TReplaceMacros);
+{$ifdef FPC}
 var
   SourceXml, DestinationXml: TXMLDocument;
   I: TXMLElementIterator;
@@ -198,6 +215,11 @@ begin
     finally FreeAndNil(DestinationXml) end;
   finally FreeAndNil(SourceXml) end;
 end;
+{$else}
+begin
+  raise ECannotMergeManifest.CreateFmt(SDelphiCannotMergeXml, [Source, Destination]);
+end;
+{$endif}
 
 procedure MergeAppend(const Source, Destination: string;
   const ReplaceMacros: TReplaceMacros);
@@ -253,7 +275,7 @@ var
       if MarkerPos = 0 then
         raise ECannotMergeBuildGradle.CreateFmt('The destination build.gradle does not contain "%s" marker.',
           [Marker]);
-      MarkerPos += Length(Marker);
+      MarkerPos := MarkerPos + (Length(Marker));
 
       I := E.ChildrenIterator(ChildElement);
       try

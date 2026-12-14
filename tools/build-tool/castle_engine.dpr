@@ -17,6 +17,9 @@
   Call with --help for detailed usage instructions.
 }
 
+program castle_engine;
+{$apptype CONSOLE}
+
 {$I castleconf.inc}
 
 { This adds icons and version info for Windows,
@@ -415,14 +418,14 @@ var
 begin
   ApplicationProperties.ApplicationName := 'castle-engine';
   ApplicationProperties.Version := CastleEngineVersion;
-  ApplicationProperties.OnWarning.Add(@ApplicationProperties.WriteWarningOnConsole);
+  ApplicationProperties.OnWarning.Add({$ifdef FPC}@{$endif}ApplicationProperties.WriteWarningOnConsole);
 
   OS := DefaultOS;
   CPU := DefaultCPU;
   CompilerExtraOptions := TCastleStringList.Create();
 
   { parse parameters }
-  Parameters.Parse(Options, @OptionProc, nil);
+  Parameters.Parse(Options, {$ifdef FPC}@{$endif}OptionProc, nil);
   if Parameters.High < 1 then
     raise EInvalidParams.Create('Not enough command-line parameters, expected a COMMAND to perform. Use --help to get usage information') else
   Command := Parameters[1];
@@ -433,7 +436,7 @@ begin
     S := Format('The combination of operating system "%s" and processor "%s" is not possible (or not supported by FPC)',
       [OSToString(OS), CPUToString(CPU)]);
     if OS in AllWindowsOSes then
-      S += '. Note: in case of Windows 64-bit, remember to specify both OS and CPU like this: "--os=win64 --cpu=x86_64"';
+      S := S + ('. Note: in case of Windows 64-bit, remember to specify both OS and CPU like this: "--os=win64 --cpu=x86_64"');
     raise EInvalidParams.Create(S);
   end;
 

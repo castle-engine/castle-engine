@@ -268,7 +268,7 @@ begin
   if (V > High(Word)) then
   begin
     // Overflow, adjust saturation
-    S -= V - High(Word);
+    S := S - (V - High(Word));
     if (S < 0) then
       S := 0;
     V:= High(Word);
@@ -1010,7 +1010,7 @@ begin
             end;
           end;
           if Index<>(StatusBar.Panels.Count - 1)then begin
-            X+= APanel.Width;
+            X := X + (APanel.Width);
             LCanvas.Line(x-2, ps.rcPaint.Top+3, x-2, ps.rcPaint.Bottom-3);
           end;
         end;

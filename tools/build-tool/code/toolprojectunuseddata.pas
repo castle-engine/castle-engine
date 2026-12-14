@@ -297,9 +297,9 @@ end;
 
 procedure TDetectUnusedData.SortUnusedDataBySize;
 type
-  TResourceComparer = specialize TComparer<TResource>;
+  TResourceComparer =  {$ifdef FPC}specialize{$endif} TComparer<TResource>;
 begin
-  FUnusedData.Sort(TResourceComparer.Construct(@CompareResourceSize));
+  FUnusedData.Sort(TResourceComparer.Construct({$ifdef FPC}@{$endif}CompareResourceSize));
 end;
 
 end.

@@ -1450,7 +1450,7 @@ begin
       Snap := Frame.SpinEditSnap.Value;
       if Snap <> 0 then
       begin
-        UiPendingMove += Move;
+        UiPendingMove := UiPendingMove + (Move);
         while Abs(UiPendingMove.X) >= Snap do
         begin
           ApplyDrag(UI, Sign(UiPendingMove.X) * Snap, 0);

@@ -187,7 +187,7 @@ begin
       FOutputPath := InclPathDelim(WorkingDirectory)
     else
       FOutputPath := InclPathDelim(OutputPathBase);
-    FOutputPath += 'castle-engine-output' + PathDelim;
+    FOutputPath := FOutputPath + ('castle-engine-output' + PathDelim);
 
     if CreateIfNecessary then
     begin
@@ -207,10 +207,13 @@ end;
 procedure ParametersAddMacros(const Macros, Parameters: TStringStringMap;
   const ParameterMacroPrefix: String);
 var
-  Pair: TStringStringMap.TDictionaryPair;
+//  Pair: TStringStringMap.TDictionaryPair;
+   Key: String;
 begin
-  for Pair in Parameters do
-    Macros.Add(UpperCase(ParameterMacroPrefix + Pair.Key), Pair.Value);
+//  for Pair in Parameters do
+  for Key in Parameters.keys do
+//    Macros.Add(UpperCase(ParameterMacroPrefix + Pair.Key), Pair.Value);
+    Macros.Add(UpperCase(ParameterMacroPrefix + Key), Parameters[Key]);
 end;
 
 type
@@ -251,7 +254,7 @@ begin
     This is good for FPC >= 3.2.2. }
   Handler := TFindLinkResHandler.Create;
   try
-    FindFiles(Path, 'linkfiles*.res', false, @Handler.FoundFile, []);
+    FindFiles(Path, 'linkfiles*.res', false, {$ifdef FPC}@{$endif}Handler.FoundFile, []);
     Result := Handler.FileName;
     if Result <> '' then
       Exit;
@@ -261,7 +264,7 @@ begin
     This is good for FPC development between 3.2.0 and 3.2.2. }
   Handler := TFindLinkResHandler.Create;
   try
-    FindFiles(Path, 'link*.res', false, @Handler.FoundFile, []);
+    FindFiles(Path, 'link*.res', false, {$ifdef FPC}@{$endif}Handler.FoundFile, []);
     Result := Handler.FileName;
     if Result <> '' then
       Exit;
@@ -292,7 +295,7 @@ begin
   Handler := TDeleteLinkResHandler.Create;
   try
     //FindFiles(Path, 'linkfiles*.res', false, @Handler.FoundFile, []);
-    FindFiles(Path, 'link*.res', false, @Handler.FoundFile, []);
+    FindFiles(Path, 'link*.res', false, {$ifdef FPC}@{$endif}Handler.FoundFile, []);
   finally FreeAndNil(Handler) end;
 end;
 

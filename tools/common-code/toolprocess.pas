@@ -141,7 +141,7 @@ begin
   ProcessHandle := OpenProcess(PROCESS_TERMINATE, WinBool(false), ProcessId);
   if ProcessHandle = 0 then
   begin
-    LastError := GetLastOSError;
+    LastError := {$ifdef FPC} GetLastOSError {$else} System.GetLastError {$endif};
     WritelnWarning('Getting process handle (id: %d) to terminate it failed: WinAPI error %d: %s', [
       ProcessId,
       LastError,
@@ -152,7 +152,7 @@ begin
 
   if not TerminateProcess(ProcessHandle, 0) then
   begin
-    LastError := GetLastOSError;
+    LastError := {$ifdef FPC} GetLastOSError {$else} System.GetLastError {$endif};
     WritelnWarning('Stopping process (handle: %d) by TerminateProcess failed: WinAPI error %d: %s', [
       ProcessHandle,
       LastError,

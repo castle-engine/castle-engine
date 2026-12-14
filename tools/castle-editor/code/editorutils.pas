@@ -500,8 +500,8 @@ begin
   { log in OutputList }
   LogLine := 'Running "' + ExeName;
   for S in Parameters do
-    LogLine += ' ' + S;
-  LogLine += '"';
+    LogLine := LogLine + (' ' + S);
+  LogLine := LogLine + ('"');
   OutputList.AddLine(LogLine, okImportantInfo);
   OutputList.AddSeparator;
 

@@ -384,11 +384,22 @@ begin
   Result := Names[C];
 end;
 
+{$ifdef weg}
 function StringToCompiler(const S: String): TCompiler;
 begin
   for Result in TCompiler do
     if SameText(CompilerToString(Result), S) then
       Exit;
+  raise Exception.CreateFmt('Invalid compiler name "%s"', [S]);
+end;
+{$endif}
+function StringToCompiler(const S: String): TCompiler;
+var
+  C: TCompiler;
+begin
+  for C := Low(TCompiler) to High(TCompiler) do
+    if SameText(CompilerToString(C), S) then
+      Exit(C);
   raise Exception.CreateFmt('Invalid compiler name "%s"', [S]);
 end;
 
@@ -1175,9 +1186,9 @@ function TCastleManifest.FindPascalFiles: TStringList;
     SearchPathAbsolute: String;
   begin
     SearchPathAbsolute := CombinePaths(Path, SearchPath);
-    FindFiles(SearchPathAbsolute, '*.pas', false, @FindPascalFilesCallback, []);
-    FindFiles(SearchPathAbsolute, '*.pp', false, @FindPascalFilesCallback, []);
-    FindFiles(SearchPathAbsolute, '*.inc', false, @FindPascalFilesCallback, []);
+    FindFiles(SearchPathAbsolute, '*.pas', false, {$ifdef FPC}@{$endif}FindPascalFilesCallback, []);
+    FindFiles(SearchPathAbsolute, '*.pp',  false, {$ifdef FPC}@{$endif}FindPascalFilesCallback, []);
+    FindFiles(SearchPathAbsolute, '*.inc', false, {$ifdef FPC}@{$endif}FindPascalFilesCallback, []);
   end;
 
 var
@@ -1227,10 +1238,17 @@ begin
 end;
 
 function StringToScreenOrientation(const S: String): TScreenOrientation;
+{$ifndef FPC} var x: TScreenOrientation; {$endif}
 begin
+{$ifdef FPC}
   for Result in TScreenOrientation do
     if AnsiSameText(ScreenOrientationNames[Result], S) then
       Exit;
+{$else}
+  for X := Low(TScreenOrientation) to High(TScreenOrientation) do
+    if AnsiSameText(ScreenOrientationNames[X], S) then
+      Exit(X);
+{$endif}
   raise Exception.CreateFmt('Invalid orientation name "%s"', [S]);
 end;
 
