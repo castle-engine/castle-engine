@@ -124,7 +124,7 @@ begin
   if Project.DataExists then
   begin
     FindFilesCallback_InputPath := nil;
-    FindFiles(Project.DataPath, '*', false, @FindFilesCallback, [ffRecursive]);
+    FindFiles(Project.DataPath, '*', false, {$ifdef FPC}@{$endif}FindFilesCallback, [ffRecursive]);
   end;
 
   if not OnlyData then
@@ -148,7 +148,7 @@ begin
         FullPath := FullPath + '*';
       end;
 
-      FindFiles(FullPath, false, @FindFilesCallback, FindOptions);
+      FindFiles(FullPath, false, {$ifdef FPC}@{$endif}FindFilesCallback, FindOptions);
     end;
 
   Exclude('*.xcf', CollectedFiles);
@@ -237,7 +237,7 @@ begin
        SameFileName(FileInfo.Name, 'castle-engine-output') then
       Exit;
     { recursively scan children }
-    FindFiles(FileInfo.AbsoluteName, '*', true, @FindFilesCallback, []);
+    FindFiles(FileInfo.AbsoluteName, '*', true, {$ifdef FPC}@{$endif}FindFilesCallback, []);
   end else
   begin
     { add relative filename to CollectedFiles }
@@ -260,7 +260,7 @@ begin
   FindFilesCallback_InputPath := nil;
 
   { Non-recursive FindFiles, we will make recursion manually inside FindFilesCallback }
-  FindFiles(Project.Path, '*', true, @FindFilesCallback, []);
+  FindFiles(Project.Path, '*', true, {$ifdef FPC}@{$endif}FindFilesCallback, []);
 end;
 
 end.
