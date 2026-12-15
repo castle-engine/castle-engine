@@ -222,3 +222,4 @@ jobs:
             castle-engine*.zip
             castle-engine*.tar.xz
           if-no-files-found: error
+          compression-level: 0
