@@ -111,6 +111,23 @@
             "Url" : "castle-data:/light_with_shadow_maps.x3dv"
           },
           {
+            "$$ClassName" : "TCastleScene",
+            "CastGlobalLights" : true,
+            "ExposeTransforms" : [
+            ],
+            "Name" : "SceneLightWithShadowMaps2",
+            "RenderOptions" : {
+              "$$ClassName" : "TCastleScene.TSceneRenderOptions"
+            },
+            "TranslationPersistent" : {
+              "$$ClassName" : "TCastleVector3Persistent",
+              "X" : -1.6801223754882812E+000,
+              "Y" : 1.3941493034362793E+000,
+              "Z" : -1.0143486022949219E+001
+            },
+            "Url" : "castle-data:/light_with_shadow_maps.x3dv"
+          },
+          {
             "$$ClassName" : "TCastleBox",
             "Material" : "pmPhong",
             "Name" : "Box1",
@@ -190,24 +207,21 @@
         },
         "RotationPersistent" : {
           "$$ClassName" : "TCastleVector4RotationPersistent",
-          "W" : 3.1672263145446777E+000,
-          "X" : -5.2584562217816710E-004,
-          "Y" : 9.9594563245773315E-001,
-          "Z" : 8.9955583214759827E-002
-        },
-        "ScalePersistent" : {
-          "$$ClassName" : "TCastleVector3Persistent",
-          "X" : 9.9999994039535522E-001
+          "W" : 2.4312858581542969E+000,
+          "X" : -1.0665731877088547E-001,
+          "Y" : 9.5680218935012817E-001,
+          "Z" : 2.7046963572502136E-001
         },
         "TranslationPersistent" : {
           "$$ClassName" : "TCastleVector3Persistent",
-          "X" : -2.5082885742187500E+001,
-          "Y" : 1.0044847488403320E+001,
-          "Z" : -3.2796920776367188E+001
+          "X" : 9.9226295948028564E-002,
+          "Y" : 2.9723159790039062E+001,
+          "Z" : -3.6753467559814453E+001
         }
       },
       "InternalDesignNavigations[dnFly]" : {
         "$$ClassName" : "TCastleWalkNavigationDesign",
+        "MoveSpeed" : 6.3095737457275391E+001,
         "Name" : ""
       },
       "InternalDesignNavigations[dnExamine]" : {
