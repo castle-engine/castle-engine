@@ -23,11 +23,12 @@ type
     adjusted inside TCastleViewport. }
   TCastleAbstractLight = class(TCastleTransform)
   strict private
-    FScene: TCastleScene;
     FRootNode: TX3DRootNode;
     FLightNode: TAbstractLightNode;
     FGizmo: TInternalCastleEditorGizmo;
     procedure SetLightNode(const Value: TAbstractLightNode);
+  private
+    FScene: TCastleScene;
   protected
     { Descendants should set X3D light node here. }
     property LightNode: TAbstractLightNode read FLightNode write SetLightNode;

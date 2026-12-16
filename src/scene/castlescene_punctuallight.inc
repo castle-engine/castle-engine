@@ -1,6 +1,6 @@
 {%MainUnit castlescene.pas}
 {
-  Copyright 2022-2022 Michalis Kamburelis.
+  Copyright 2022-2026 Michalis Kamburelis.
 
   This file is part of "Castle Game Engine".
 
@@ -19,6 +19,118 @@
 {$ifdef read_interface}
 
 type
+  { Possible techniques to calculate shadows. }
+  TShadowsTechnique = (
+    { Shadow maps.
+
+      Each light casting shadows this way has an associated shadow map
+      texture, which must be updated when the scene changes.
+      In typical cases, it is just updated every frame.
+
+      Pay attention to the resolution of the shadow map texture
+      in @link(TCastleShadowMap.Size) and other parameters in @link(TCastleShadowMap).
+      They need careful configuration to make shadows look best.
+
+      Shadow casters can be arbitrary object (there's no requirement for them
+      to be 2-manifold, like in case of shadow volumes).
+      They can also use alpha testing, and be animated on GPU.
+      In effect, this technique can be more functional and faster than shadow
+      volumes, if configured correctly.
+
+      Multiple lights casting shadow maps are supported out-of-the-box.
+
+      See @url(https://castle-engine.io/shadow_maps shadow maps) for more details. }
+    stMaps,
+
+    { Shadow volumes.
+
+      Each light casting shadows this way introduces another rendering pass.
+
+      The shadows are only cast by models that are 2-manifold, which means
+      that every edge has exactly 2 neighboring faces.
+      You can force considering a model to be 2-manifold by
+      @link(TCastleRenderOptions.WholeSceneManifold), though artifacts will
+      appear if the scene is not really 2-manifold.
+
+      The shadows are precise, sharp.
+
+      Using shadow volumes forces the shadow casters to be animated on CPU,
+      which may hurt performance if you use @url(https://castle-engine.io/skin
+      skinned animation).
+
+      Right now, we only support a single light source for casting such shadows.
+      TODO: Though this limitation will be lifted, see
+      https://github.com/castle-engine/castle-engine/pull/740 .
+      But still every new light casting shadow volumes will introduce
+      new rendering pass -- so it will be prohibitively slow for too many lights.
+
+      See @url(https://castle-engine.io/shadow_volumes shadow volumes)
+      for more details. }
+    stVolumes
+  );
+
+  { Parameters of the shadow map calculation,
+    used when @link(TCastlePunctualLight.ShadowsTechnique) is stMaps and
+    @link(TCastlePunctualLight.Shadows) are enabled. }
+  TCastleShadowMap = class(TCastleComponent)
+  strict private
+    FSize: Integer;
+    FAutomaticUpdate: Boolean;
+    FScale: Single;
+    FBias: Single;
+    procedure SetSize(const Value: Integer);
+    procedure SetAutomaticUpdate(const Value: Boolean);
+    procedure SetScale(const Value: Single);
+    procedure SetBias(const Value: Single);
+  private
+    FNode: TGeneratedShadowMapNode;
+  public
+    const
+      DefaultSize = 1024;
+      DefaultAutomaticUpdate = true;
+      DefaultScale = TGeneratedShadowMapNode.DefaultScale;
+      DefaultBias = TGeneratedShadowMapNode.DefaultBias;
+
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    function PropertySections(const PropertyName: String): TPropertySections; override;
+
+    { Update shadow map now. Use only when @link(AutomaticUpdate) is @false. }
+    procedure Update;
+
+  published
+    { Resolution (size) of the shadow maps texture.
+      Smaller values imply faster updates, but look worse (blurred
+      at shadow edges). }
+    property Size: Integer read FSize write SetSize default DefaultSize;
+
+    { Should the shadow map be automatically updated,
+      which typically means it is rendered every frame.
+
+      (Engine already tries to optimize it under the hood,
+      it will not be updated when we are certain that no change occurred.
+      But in most practical cases, you have something animating in the game,
+      and it will trigger updating shadow maps every frame.)
+
+      Setting this to @false allows to be more optimal, at the risk of possibly
+      showing outdated shadows. In such case, you must manually call
+      @link(Update) method whenever the shadow map should be updated. }
+    property AutomaticUpdate: Boolean
+      read FAutomaticUpdate write SetAutomaticUpdate default DefaultAutomaticUpdate;
+
+    { Control the offset (scale for glPolygonOffset) with which the shadow map
+      is applied. See @url(https://castle-engine.io/shadow_maps shadow maps)
+      for details. }
+    property Scale: Single read FScale write SetScale
+      {$ifdef FPC}default DefaultScale{$endif};
+
+    { Control the offset (bias for glPolygonOffset) with which the shadow map
+      is applied. See @url(https://castle-engine.io/shadow_maps shadow maps)
+      for details. }
+    property Bias: Single read FBias write SetBias
+      {$ifdef FPC}default DefaultBias{$endif};
+  end;
+
   { Ancestor class for all punctual lights: point, spot, directional.
 
     The name "punctual" follows the glTF terminology,
@@ -28,37 +140,145 @@ type
   TCastlePunctualLight = class(TCastleAbstractLight)
   strict private
     FShadows: Boolean;
+    FShadowsTechnique: TShadowsTechnique;
+    FShadowMap: TCastleShadowMap;
     procedure SetShadows(const Value: Boolean);
+    procedure SetShadowsTechnique(const Value: TShadowsTechnique);
+    { Update FScene nodes to reflect current state of Shadows* properties. }
+    procedure UpdateShadows;
   protected
     FPunctualLight: TAbstractPunctualLightNode; //< Descendants should set it in constructor
   public
+    const
+      DefaultShadowsTechnique = stVolumes;
+
     constructor Create(AOwner: TComponent); override;
     function PropertySections(const PropertyName: String): TPropertySections; override;
   published
     { Cast shadows from this light.
 
-      Right now this property activates
-      @url(https://castle-engine.io/shadow_volumes shadow volumes).
-      Please consult the @url(https://castle-engine.io/shadow_volumes shadow volumes documentation)
-      about important requirements of this technique,
-      namely: models that cast shadows must be 2-manifold.
-      Moreover, right now, only one light in the world can cast shadows using
-      shadow volumes.
-
-      In the future we want to offer a choice between using
-      @url(https://castle-engine.io/shadow_volumes shadow volumes)
-      and
-      @url(https://castle-engine.io/x3d_extensions_shadow_maps.php shadow maps). }
+      See values of @link(TShadowsTechnique) for the possible ways how
+      we can calculate shadows, and their advantages / disadvantages.
+      Use @link(ShadowsTechnique) to control the current technique used. }
     property Shadows: Boolean read FShadows write SetShadows default false;
+
+    { Design note (not in API docs):
+      I did consider meging Shadows boolean with ShadowsTechnique,
+      to be an enum with additional value "stNone".
+      Rejected:
+      Separate Boolean to choose whether shadows are enabled at all,
+      separate from choosing shadows technique, seems more natural.
+      It is, conceptually, a different decision "do I want shadows" vs
+      "what shadows technique do I want" and users may want to toggle one
+      without touching the other. }
+
+    { Current technique to calculate shadows, if requested by @link(Shadows).
+      See docs of @link(TShadowsTechnique) value for the possible ways
+      and their advantages / disadvantages. }
+    property ShadowsTechnique: TShadowsTechnique
+      read FShadowsTechnique write SetShadowsTechnique default DefaultShadowsTechnique;
   end;
 
 {$endif read_interface}
 
 {$ifdef read_implementation}
 
+{ TCastleShadowMap ----------------------------------------------------------- }
+
+constructor TCastleShadowMap.Create(AOwner: TComponent);
+begin
+  inherited;
+  FSize := DefaultSize;
+  FAutomaticUpdate := DefaultAutomaticUpdate;
+  FScale := DefaultScale;
+  FBias := DefaultBias;
+
+  FNode := TGeneratedShadowMapNode.Create;
+  FNode.WaitForRelease;
+
+  // synchronize FNode with current property values
+  FNode.Size := FSize;
+  if FAutomaticUpdate then
+    FNode.Update := upAlways
+  else
+    FNode.Update := upNone;
+  FNode.Scale := FScale;
+  FNode.Bias := FBias;
+end;
+
+destructor TCastleShadowMap.Destroy;
+begin
+  NodeRelease(FNode);
+  inherited;
+end;
+
+function TCastleShadowMap.PropertySections(
+  const PropertyName: String): TPropertySections;
+begin
+  if ArrayContainsString(PropertyName, ['Size', 'AutomaticUpdate',
+      'Scale', 'Bias']) then
+    Result := [psBasic]
+  else
+    Result := inherited PropertySections(PropertyName);
+end;
+
+procedure TCastleShadowMap.SetSize(const Value: Integer);
+begin
+  if FSize <> Value then
+  begin
+    FSize := Value;
+    FNode.Size := FSize;
+  end;
+end;
+
+procedure TCastleShadowMap.SetAutomaticUpdate(const Value: Boolean);
+begin
+  if FAutomaticUpdate <> Value then
+  begin
+    FAutomaticUpdate := Value;
+    if FAutomaticUpdate then
+      FNode.Update := upAlways
+    else
+      FNode.Update := upNone;
+  end;
+end;
+
+procedure TCastleShadowMap.SetScale(const Value: Single);
+begin
+  if FScale <> Value then
+  begin
+    FScale := Value;
+    FNode.Scale := FScale;
+  end;
+end;
+
+procedure TCastleShadowMap.SetBias(const Value: Single);
+begin
+  if FBias <> Value then
+  begin
+    FBias := Value;
+    FNode.Bias := FBias;
+  end;
+end;
+
+procedure TCastleShadowMap.Update;
+begin
+  if FAutomaticUpdate then
+    Exit;
+  { upNextFrameOnly will trigger an update, and will change to upNone afterwards
+    (see TGeneratedTextureFunctionality.PostUpdate) }
+  FNode.Update := upNextFrameOnly;
+end;
+
+{ TCastlePunctualLight ------------------------------------------------------- }
+
 constructor TCastlePunctualLight.Create(AOwner: TComponent);
 begin
   inherited;
+  FShadowsTechnique := DefaultShadowsTechnique;
+  FShadowMap := TCastleShadowMap.Create(Self);
+  FShadowMap.SetSubComponent(true);
+  FShadowMap.Name := 'ShadowMap';
 end;
 
 procedure TCastlePunctualLight.SetShadows(const Value: Boolean);
@@ -66,14 +286,34 @@ begin
   if FShadows <> Value then
   begin
     FShadows := Value;
-    FPunctualLight.ShadowVolumesMain := Value;
-    FPunctualLight.ShadowVolumes := Value;
+    UpdateShadows;
   end;
+end;
+
+procedure TCastlePunctualLight.SetShadowsTechnique(const Value: TShadowsTechnique);
+begin
+  if FShadowsTechnique <> Value then
+  begin
+    FShadowsTechnique := Value;
+    UpdateShadows;
+  end;
+end;
+
+procedure TCastlePunctualLight.UpdateShadows;
+begin
+  FPunctualLight.FdShadowVolumesMain.Value := Shadows and (FShadowsTechnique = stVolumes);
+  FPunctualLight.FdShadowVolumes.Value := Shadows and (FShadowsTechnique = stVolumes);
+  FPunctualLight.FdShadows.Value := Shadows and (FShadowsTechnique = stMaps);
+  if Shadows and (FShadowsTechnique = stMaps) then
+    FPunctualLight.FdDefaultShadowMap.Value := FShadowMap.FNode
+  else
+    FPunctualLight.FdDefaultShadowMap.Value := nil;
+  FScene.ChangedAll;
 end;
 
 function TCastlePunctualLight.PropertySections(const PropertyName: String): TPropertySections;
 begin
-  if ArrayContainsString(PropertyName, ['Shadows']) then
+  if ArrayContainsString(PropertyName, ['Shadows', 'ShadowsTechnique']) then
     Result := [psBasic]
   else
     Result := inherited PropertySections(PropertyName);

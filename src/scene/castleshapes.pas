@@ -2995,6 +2995,13 @@ begin
         if Result <> nil then Exit;
       end;
 
+      if Lights.L[I].Node is TAbstractPunctualLightNode then
+      begin
+        Result := HandleTextureNode(
+          TAbstractPunctualLightNode(Lights.L[I].Node).FdDefaultShadowMap);
+        if Result <> nil then Exit;
+      end;
+
       Result := HandleIDecls(Lights.L[I].Node.FdEffects);
       if Result <> nil then Exit;
     end;
@@ -3008,7 +3015,7 @@ begin
   if InternalShadowMaps <> nil then
     for I := 0 to InternalShadowMaps.Count - 1 do
     begin
-      Result := HandleTextureNode(InternalShadowMaps[I] as TGeneratedShadowMapNode);
+      Result := HandleTextureNode(InternalShadowMaps[I]);
       if Result <> nil then Exit;
     end;
 
