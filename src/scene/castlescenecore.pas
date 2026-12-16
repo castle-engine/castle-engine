@@ -4464,12 +4464,12 @@ begin
         Also UsesShadowMaps are always @false if ShadowMaps have been toggled
         to @false.
 
-      2. We also honor UsesShadowMaps. Because it shadow maps have been detected
+      2. We also honor UsesShadowMaps. Because if shadow maps have been detected
         in the last ProcessShadowMapsReceivers call, then every ChangedAll
         should rebuild TShape.InternalShadowMaps, as we have recreated all TShape.
 
         Testcase:
-        - fps_game shadow maps,
+        - fps_game shadow maps (old version of the example, removed now),
         - or load model with shadow maps in castle-model-viewer, and do
           "Edit -> Remove Placeholders from CGE levels".
         Shadows *should not* disappear. }
