@@ -15,6 +15,7 @@ SpotLight {
     update "ALWAYS"
     size 1024
     #scale 4
+    #bias
   }
   shadows TRUE
 }

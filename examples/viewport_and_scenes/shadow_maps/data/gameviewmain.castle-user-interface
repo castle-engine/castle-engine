@@ -52,10 +52,22 @@
             "Perspective" : {
               "$$ClassName" : "TCastlePerspective"
             },
+            "RotationPersistent" : {
+              "$$ClassName" : "TCastleVector4RotationPersistent",
+              "W" : 3.1672260761260986E+000,
+              "X" : -5.2618829067796469E-004,
+              "Y" : 9.9594563245773315E-001,
+              "Z" : 8.9955613017082214E-002
+            },
+            "ScalePersistent" : {
+              "$$ClassName" : "TCastleVector3Persistent",
+              "X" : 9.9999994039535522E-001
+            },
             "TranslationPersistent" : {
               "$$ClassName" : "TCastleVector3Persistent",
-              "Y" : 2.0000000000000000E+000,
-              "Z" : 4.0000000000000000E+000
+              "X" : -2.5082885742187500E+001,
+              "Y" : 1.0044847488403320E+001,
+              "Z" : -3.2796920776367188E+001
             }
           },
           {
@@ -94,7 +106,7 @@
               "$$ClassName" : "TCastleVector3Persistent",
               "X" : 1.1412453651428223E+000,
               "Y" : 4.7252531051635742E+000,
-              "Z" : 2.8196301460266113E+000
+              "Z" : 5.6574525833129883E+000
             },
             "Url" : "castle-data:/light_with_shadow_maps.x3dv"
           },
@@ -161,6 +173,12 @@
           "Name" : "Background1"
         }
       ],
+      "$Children" : [
+        {
+          "$$ClassName" : "TCastleExamineNavigation",
+          "Name" : "ExamineNavigation1"
+        }
+      ],
       "InternalDesignCamera" : {
         "$$ClassName" : "TCastleCamera",
         "Name" : "",
@@ -172,20 +190,20 @@
         },
         "RotationPersistent" : {
           "$$ClassName" : "TCastleVector4RotationPersistent",
-          "W" : 3.1759464740753174E+000,
-          "X" : -2.4676992325112224E-004,
-          "Y" : 9.9647867679595947E-001,
-          "Z" : 8.3847075700759888E-002
+          "W" : 3.1672263145446777E+000,
+          "X" : -5.2584562217816710E-004,
+          "Y" : 9.9594563245773315E-001,
+          "Z" : 8.9955583214759827E-002
         },
         "ScalePersistent" : {
           "$$ClassName" : "TCastleVector3Persistent",
-          "Y" : 1.0000002384185791E+000
+          "X" : 9.9999994039535522E-001
         },
         "TranslationPersistent" : {
           "$$ClassName" : "TCastleVector3Persistent",
-          "X" : -1.8400033950805664E+001,
-          "Y" : 7.7095856666564941E+000,
-          "Z" : -2.0915382385253906E+001
+          "X" : -2.5082885742187500E+001,
+          "Y" : 1.0044847488403320E+001,
+          "Z" : -3.2796920776367188E+001
         }
       },
       "InternalDesignNavigations[dnFly]" : {

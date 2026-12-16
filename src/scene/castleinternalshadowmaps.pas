@@ -1,5 +1,5 @@
 {
-  Copyright 2010-2025 Michalis Kamburelis.
+  Copyright 2010-2026 Michalis Kamburelis.
 
   This file is part of "Castle Game Engine".
 
@@ -39,6 +39,8 @@ uses X3DNodes, CastleShapes;
     It will be the light source that casts shadows on this shape using
     this shadow map.
 
+  - Also, each DefaultShadowMap is set, for lights casting shadows by shadow maps.
+
   Also, this auto-calculates projection fields on light nodes
   with TAbstractPunctualLightNode.Shadows = true.
 
@@ -59,7 +61,12 @@ uses SysUtils, Generics.Collections,
 type
   { Information about light source relevant for shadow maps. }
   TLight = record
+    { Light casting shadow maps. }
     Light: TAbstractPunctualLightNode;
+    { Shadow map node.
+      Always Light.DefaultShadowMap is assigned to this.
+      Always ShadowMap.Light is assigned to @link(Light).
+      So these are inter-linked. }
     ShadowMap: TGeneratedShadowMapNode;
     ShadowReceiversBox: TBox3D;
   end;
@@ -74,7 +81,7 @@ type
 
     { Find existing or add new TLight record for this light node.
       This also creates shadow map for this light. }
-    function FindLight(Light: TAbstractPunctualLightNode): PLight;
+    function FindLight(const Light: TAbstractPunctualLightNode): PLight;
 
     procedure ShapeRemove(const Shape: TShape);
     procedure ShapeAdd(const Shape: TShape);
@@ -87,10 +94,9 @@ type
     procedure HandleLightCastingOnEverything(Node: TX3DNode);
   end;
 
-function TLightList.FindLight(Light: TAbstractPunctualLightNode): PLight;
+function TLightList.FindLight(const Light: TAbstractPunctualLightNode): PLight;
 var
   I: Integer;
-  LightUniqueName: string;
 begin
   for I := 0 to Count - 1 do
     if L[I].Light = Light then
@@ -101,32 +107,23 @@ begin
   Result^.Light := Light;
   Result^.ShadowReceiversBox := TBox3D.Empty;
 
-  { Assign unique nodenames to the created ShadowMap and TexGen nodes,
-    this way when saving they will be shared by DEF/USE.
-    Based on LightUniqueName. }
-  LightUniqueName := Light.X3DName;
-  if LightUniqueName = '' then
-    LightUniqueName := 'Light' + IntToStr(Random(1000000));
-
-  { create new (or use existing) GeneratedShadowMap node }
-
-  if (Light.FdDefaultShadowMap.Value <> nil) and
-     (Light.FdDefaultShadowMap.Value is TGeneratedShadowMapNode) then
-  begin
-    Result^.ShadowMap := TGeneratedShadowMapNode(Light.FdDefaultShadowMap.Value);
-  end else
+  { create or use existing TGeneratedShadowMapNode }
+  Result^.ShadowMap := Light.DefaultShadowMap;
+  if Result^.ShadowMap = nil then
   begin
     Result^.ShadowMap := TGeneratedShadowMapNode.Create;
-    { Allows castle-model-viewer lights editor to easily configure this node. }
-    Light.FdDefaultShadowMap.Value := Result^.ShadowMap;
+    { Allows castle-model-viewer lights editor to easily configure this node.
+      Logic of CastleRendererInternalLights also assumes that lights have
+      Light.DefaultShadowMap assigned. }
+    Light.DefaultShadowMap := Result^.ShadowMap;
     Result^.ShadowMap.Update := upAlways;
     Result^.ShadowMap.Size := DefaultShadowMapSize;
   end;
 
-  { Regardless if this is taken from defaultShadowMap or created,
+  { Regardless if ShadowMap is taken from Light.DefaultShadowMap or created,
     always set "light" to our light. This way user doesn't have to
-    specify defaultShadowMap.light is the same light. }
-  Result^.ShadowMap.FdLight.Value := Light;
+    specify that defaultShadowMap.light is the same light as parent. }
+  Result^.ShadowMap.Light := Light;
 end;
 
 { If this shape was processed by some ShapeAdd previously,
@@ -147,7 +144,7 @@ procedure TLightList.ShapeAdd(const Shape: TShape);
 
     // create Shape.InternalShadowMaps if necessary
     if Shape.InternalShadowMaps = nil then
-      Shape.InternalShadowMaps := TX3DNodeList.Create(false);
+      Shape.InternalShadowMaps := TGeneratedShadowMapNodeList.Create(false);
 
     // add Light^.ShadowMap to Shape.InternalShadowMaps
     Light := FindLight(LightNode);

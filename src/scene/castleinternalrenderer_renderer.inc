@@ -1363,34 +1363,37 @@ procedure TRenderer.RenderShapeTextures(const Shape: TX3DRendererShape;
       (Node is TIndexedLineSetNode));
   end;
 
-  procedure EnableShadowMaps(const ShadowMaps: TX3DNodeList;
+  { Enable single TGeneratedShadowMapNode to cast shadows. }
+  procedure EnableShadowMap(const ShadowMapNode: TGeneratedShadowMapNode;
+    var ABoundTextureUnits: Cardinal; const Shader: TShader);
+  var
+    Res: TTextureResource;
+  begin
+    // get TTextureResource instance
+    Res := TTextureResources.Get(ShadowMapNode);
+    if Res = nil then
+    begin
+      WritelnWarning('Shadow Map', 'Shadow map "%s" has no renderer texture resource, cannot use it', [
+        ShadowMapNode.NiceName
+      ]);
+      Exit;
+    end;
+
+    // bind the texture to the next free texture unit
+    Res.Bind(ABoundTextureUnits);
+
+    Shader.EnableShadowMap(ABoundTextureUnits, ShadowMapNode);
+    Inc(ABoundTextureUnits); // we used one more texture unit
+  end;
+
+  { Enable list of TGeneratedShadowMapNode to cast shadows. }
+  procedure EnableShadowMaps(const ShadowMaps: TGeneratedShadowMapNodeList;
     var ABoundTextureUnits: Cardinal; const Shader: TShader);
   var
     ShadowMapNode: TGeneratedShadowMapNode;
-    Res: TTextureResource;
-    I: Integer;
   begin
-    for I := 0 to ShadowMaps.Count - 1 do
-    begin
-      Assert(ShadowMaps[I] is TGeneratedShadowMapNode);
-      ShadowMapNode := TGeneratedShadowMapNode(ShadowMaps[I]);
-
-      // get TTextureResource instance
-      Res := TTextureResources.Get(ShadowMapNode);
-      if Res = nil then
-      begin
-        WritelnWarning('Shadow Map', 'Shadow map "%s" has no renderer texture resource, cannot use it', [
-          ShadowMapNode.NiceName
-        ]);
-        Continue;
-      end;
-
-      // bind the texture to the next free texture unit
-      Res.Bind(ABoundTextureUnits);
-
-      Shader.EnableShadowMap(ABoundTextureUnits, ShadowMapNode);
-      Inc(ABoundTextureUnits); // we used one more texture unit
-    end;
+    for ShadowMapNode in ShadowMaps do
+      EnableShadowMap(ShadowMapNode, ABoundTextureUnits, Shader);
   end;
 
   procedure EnableSkinJointTexture(var ABoundTextureUnits: Cardinal; const Shader: TShader);
@@ -1501,9 +1504,13 @@ procedure TRenderer.RenderShapeTextures(const Shape: TX3DRendererShape;
           FontTextureRes <> nil);
       BoundTextureUnits := TexCoordsNeeded;
 
-      if Shape.InternalShadowMaps <> nil then
-        EnableShadowMaps(Shape.InternalShadowMaps, BoundTextureUnits, Shader);
       EnableSkinJointTexture(BoundTextureUnits, Shader);
+      if Lighting then
+      begin
+        if Shape.InternalShadowMaps <> nil then
+          EnableShadowMaps(Shape.InternalShadowMaps, BoundTextureUnits, Shader);
+        EnableShadowMaps(LightsRenderer.ShadowMaps, BoundTextureUnits, Shader);
+      end;
 
       { If there is special texture like a normalmap, enable it. }
       BumpMappingEnable(Shape, RenderOptions, BoundTextureUnits, TexCoordsNeeded, Shader);

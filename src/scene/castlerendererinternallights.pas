@@ -20,7 +20,8 @@ unit CastleRendererInternalLights;
 
 interface
 
-uses CastleVectors, CastleGLUtils, X3DNodes, CastleRendererInternalShader,
+uses Generics.Collections,
+  CastleVectors, CastleGLUtils, X3DNodes, CastleRendererInternalShader,
   CastleTransform, CastleShapes;
 
 type
@@ -38,6 +39,8 @@ type
     FLightRenderEvent: TLightRenderEvent;
     LightsDone: array of PLightInstance;
     FMaxLightsPerShape: Cardinal;
+    FShadowMaps: TGeneratedShadowMapNodeList;
+
     { This avoids configuring the same light many times in case of fixed-function.
 
       Remembers what X3D light is set on which OpenGL light,
@@ -59,6 +62,7 @@ type
     RenderingCamera: TRenderingCamera;
 
     constructor Create;
+    destructor Destroy; override;
 
     { Maximum lights per shape.
 
@@ -99,6 +103,10 @@ type
       for the same Light values, LightRenderEvent will set LightOn the same. }
     property LightRenderEvent: TLightRenderEvent
       read FLightRenderEvent write FLightRenderEvent;
+
+    { Read-only list of TGeneratedShadowMapNode derived from last enabled
+      lights. }
+    property ShadowMaps: TGeneratedShadowMapNodeList read FShadowMaps;
   end;
 
 implementation
@@ -243,6 +251,13 @@ end;
 constructor TLightsRenderer.Create;
 begin
   inherited Create;
+  FShadowMaps := TGeneratedShadowMapNodeList.Create(false);
+end;
+
+destructor TLightsRenderer.Destroy;
+begin
+  FreeAndNil(FShadowMaps);
+  inherited;
 end;
 
 procedure TLightsRenderer.SetMaxLightsPerShape(const Value: Cardinal);
@@ -341,6 +356,7 @@ var
     I: Integer;
     LightOn: boolean;
     Light: PLightInstance;
+    ShadowMap: TGeneratedShadowMapNode;
   begin
     for I := 0 to Lights.Count - 1 do
     begin
@@ -352,9 +368,18 @@ var
 
       if LightOn and InsideLightRadius(Light^) then
       begin
+        { extend FShadowMaps with this light's shadow map, if it exists }
+        if Light^.Node is TAbstractPunctualLightNode then
+        begin
+          ShadowMap := TAbstractPunctualLightNode(Light^.Node).DefaultShadowMap;
+          if ShadowMap <> nil then
+            FShadowMaps.Add(ShadowMap);
+        end;
+
         if NeedRenderLight(LightsEnabled, Light) then
           glLightFromX3DLight(LightsEnabled, Light^, RenderingCamera);
         Shader.EnableLight(LightsEnabled, Light);
+
         Inc(LightsEnabled);
         if LightsEnabled >= FMaxLightsPerShape then Exit;
       end;
@@ -369,6 +394,7 @@ begin
   Assert(RenderingCamera <> nil);
 
   LightsEnabled := 0;
+  FShadowMaps.Clear;
   if LightsEnabled >= FMaxLightsPerShape then Exit;
 
   if GlobalLights <> nil then

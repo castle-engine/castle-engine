@@ -366,6 +366,9 @@ type
     property Depth: Cardinal read FDepth;
   end;
 
+  TGeneratedShadowMapNodeList =
+    {$ifdef FPC}specialize{$endif} TObjectList<TGeneratedShadowMapNode>;
+
   { Shape is a geometry node @link(Geometry) instance and it's
     @link(State). For VRML >= 2.0, this usually corresponds to
     a single instance of actual VRML @code(Shape) node.
@@ -499,7 +502,7 @@ type
       All children are always non-nil TGeneratedShadowMapNode instances.
 
       @exclude }
-    InternalShadowMaps: TX3DNodeList;
+    InternalShadowMaps: TGeneratedShadowMapNodeList;
 
     { Constructor.
       @param(ParentInfo Recursive information about parents,
