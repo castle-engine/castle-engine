@@ -1669,7 +1669,13 @@ procedure TCastleScene.Update(const SecondsPassed: Single; var RemoveMe: TRemove
 
     for I := 0 to GeneratedTextures.Count - 1 do
     begin
+      { Note: This will be nil for TGeneratedShadowMapNode. }
       Shape := TGLShape(GeneratedTextures.L[I].Shape);
+      Assert(
+        (Shape <> nil) xor (TextureNode is TGeneratedShadowMapNode),
+        'Shape should not be nil for TGeneratedShadowMapNode, or non-nil for other generated textures'
+      );
+
       TextureNode := GeneratedTextures.L[I].TextureNode;
       GenTexFunctionality := GeneratedTextures.L[I].Functionality;
 

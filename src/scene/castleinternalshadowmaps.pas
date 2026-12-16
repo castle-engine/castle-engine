@@ -47,10 +47,15 @@ uses X3DNodes, CastleShapes;
   @param(UsesShadowMaps When Enable, it calculates whether the model
     is using shadow maps at all. Checks whether the model has any
     non-empty TAppearanceNode.FdReceiveShadows or
-    TAbstractPunctualLightNode.Shadows = @true.) }
+    TAbstractPunctualLightNode.Shadows = @true.)
+
+  @param(EnumerateShadowMaps Function to call for every TGeneratedShadowMapNode
+    that is used. Only when Enable.)
+}
 procedure ProcessShadowMapsReceivers(Model: TX3DNode; Shapes: TShapeTree;
   const Enable: boolean; const DefaultShadowMapSize: Cardinal;
-  out UsesShadowMaps: Boolean);
+  out UsesShadowMaps: Boolean;
+  const EnumerateShadowMaps: TEnumerateShapeTexturesFunction);
 
 implementation
 
@@ -304,7 +309,8 @@ end;
 
 procedure ProcessShadowMapsReceivers(Model: TX3DNode; Shapes: TShapeTree;
   const Enable: boolean;
-  const DefaultShadowMapSize: Cardinal; out UsesShadowMaps: Boolean);
+  const DefaultShadowMapSize: Cardinal; out UsesShadowMaps: Boolean;
+  const EnumerateShadowMaps: TEnumerateShapeTexturesFunction);
 var
   Lights: TLightList;
   L: PLight;
@@ -360,6 +366,9 @@ begin
           with WritelnWarning after FindLight. }
         L^.ShadowMap.FreeIfUnused;
         L^.ShadowMap := nil;
+
+        if L^.ShadowMap <> nil then
+          EnumerateShadowMaps(nil, L^.ShadowMap);
       end;
 
       FreeAndNil(Lights.LightsCastingOnEverything);

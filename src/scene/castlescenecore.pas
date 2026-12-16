@@ -393,11 +393,19 @@ type
 
       TSceneValidities = set of TSceneValidity;
 
+      { Information about a generated texture (cube map, rendered texture, shadow map). }
       TGeneratedTexture = record
-        { May be only TGeneratedCubeMapTextureNode or TRenderedTextureNode
-          or TGeneratedShadowMapNode. }
+        { May be only
+          - TGeneratedCubeMapTextureNode
+          - TRenderedTextureNode
+          - TGeneratedShadowMapNode. }
         TextureNode: TAbstractTextureNode;
+
+        { Shortcut for TextureNode.GenTexFunctionality. }
         Functionality: TGeneratedTextureFunctionality;
+
+        { Always @nil when TextureNode is TGeneratedShadowMapNode.
+          Otherwise must be non-nil. }
         Shape: TShape;
       end;
       PGeneratedTexture = ^TGeneratedTexture;
@@ -2851,20 +2859,30 @@ begin
   GenTexFunctionality := Tex.GenTexFunctionality;
   if GenTexFunctionality <> nil then
   begin
+    { Shape does not matter for TGeneratedShadowMapNode.
+      Shadow map is rendered from view of its light/viewpoint,
+      referenced explicitly in the node.
+
+      This also means we simply ignore duplicate calls to AddShapeTexture
+      with same TGeneratedShadowMapNode, and we ignore if Shape is different.
+
+      Otherwise, placing multiple times the same node
+      on GeneratedTextures list would make it updated many times
+      in UpdateGeneratedTextures, instead of just once. }
+    if Tex is TGeneratedShadowMapNode then
+      Shape := nil;
+
     GenTex := FindTextureNode(Tex);
     if GenTex <> nil then
     begin
       { The same generated texture node Tex is instantiated more than once.
 
-        - For GeneratedShadowMap, the shape where it's used, and actually
-          the whole place where it's used in the X3D graph, doesn't matter.
-          (GeneratedShadowMap makes view from it's light/viewpoint,
-          referenced explicitly in the node).
-          Same thing for RenderedTexture (it makes view from specified viewpoint).
+        We make warning when this happens for RenderedTexture,
+        GeneratedCubeMapTexture.
 
-          So we can simply ignore duplicates (placing them
-          on GeneratedTextures list would make it updated many times
-          in UpdateGeneratedTextures, instead of just once).
+        - For RenderedTexture the shape matters in case it is used
+          with ViepointMirror (passed as ShapeForViewpointMirror).
+          We don't allow to use it with multiple different shapes.
 
         - For GeneratedCubeMapTexture, their view depends on the shape
           where they are used. They can be instanced many times only
@@ -2872,12 +2890,13 @@ begin
           and instance there the same GeneratedCubeMapTexture),
           then duplicates are simply ignored.
 
-          When GeneratedCubeMapTexture is instanced within different shapes,
-          make a warning, and reject duplicate. }
+        In case of GeneratedShadowMap, the Shape is always treated as @nil,
+        so this condition should never trigger a warning. }
 
-      if (Tex is TGeneratedCubeMapTextureNode) and
-         (Shape <> GenTex^.Shape) then
-        WritelnWarning('X3D', 'The same GeneratedCubeMapTexture node is used (instanced) within at least two different X3D shapes. This is incorrect, as we don''t know from which shape should environment be captured');
+      if Shape <> GenTex^.Shape then
+        WritelnWarning('X3D', 'The same %s node is used (instanced) within two different shapes. This is incorrect, as we don''t know from which shape should environment be captured', [
+          Tex.X3DType
+        ]);
     end else
     begin
       GenTex := PGeneratedTexture(Add);
@@ -4476,7 +4495,8 @@ begin
     if ScheduledShadowMapsProcessing or UsesShadowMaps then
     begin
       ProcessShadowMapsReceivers(RootNode, Shapes, ShadowMaps,
-        ShadowMapsDefaultSize, UsesShadowMaps);
+        ShadowMapsDefaultSize, UsesShadowMaps,
+        {$ifdef FPC}@{$endif}GeneratedTextures.AddShapeTexture);
       if UsesShadowMaps then
         WritelnLog('Scene %s (%s) is using shadow maps', [Name, UriDisplay(Url)]);
       ScheduledShadowMapsProcessing := false;
@@ -4485,10 +4505,11 @@ begin
     { Add items to GeneratedTextures for this Shape, if it has any
       generated textures.
 
-      Do this *after* ProcessShadowMapsReceivers was run
-      (before ProcessShadowMapsReceivers we may have old GeneratedShadowMap nodes
-      that will be freed during ProcessShadowMapsReceivers,
-      and new nodes added by ProcessShadowMapsReceivers would be missing.)
+      Note that ProcessShadowMapsReceivers above already added shadow maps
+      (which is good, as some of them may not associated with any shape,
+      so Shapes.EnumerateTextures would remove them).
+      GeneratedTextures.AddShapeTexture will ignore duplicates silently,
+      so it's not a problem.
 
       Note that clearing GeneratedTextures was already done at the beginning
       of ChangedAll (as part of BeforeNodesFree call). }
