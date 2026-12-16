@@ -2998,7 +2998,7 @@ begin
       if Lights.L[I].Node is TAbstractPunctualLightNode then
       begin
         Result := HandleTextureNode(
-          TAbstractPunctualLightNode(Lights.L[I].Node).FdDefaultShadowMap);
+          TAbstractPunctualLightNode(Lights.L[I].Node).FdDefaultShadowMap.Value);
         if Result <> nil then Exit;
       end;
 
