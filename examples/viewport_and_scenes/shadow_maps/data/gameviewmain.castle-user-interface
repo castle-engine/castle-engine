@@ -74,6 +74,9 @@
             "$$ClassName" : "TCastlePointLight",
             "Exists" : false,
             "Name" : "PointLight1",
+            "ShadowMap" : {
+              "$$ClassName" : "TCastleShadowMap"
+            },
             "TranslationPersistent" : {
               "$$ClassName" : "TCastleVector3Persistent",
               "X" : 4.0000000000000000E+000,
@@ -183,19 +186,95 @@
           },
           {
             "$$ClassName" : "TCastleSpotLight",
+            "ColorPersistent" : {
+              "$$ClassName" : "TCastleColorRGBPersistent",
+              "Green" : 3.3333334326744080E-001,
+              "Red" : 3.3333334326744080E-001
+            },
             "Name" : "SpotLight1",
             "RotationPersistent" : {
               "$$ClassName" : "TCastleVector4RotationPersistent",
-              "W" : 2.0037434995174408E-001,
-              "X" : -9.9999433755874634E-001
+              "W" : 5.7660418748855591E-001,
+              "X" : -9.9999839067459106E-001
+            },
+            "ShadowMap" : {
+              "$$ClassName" : "TCastleShadowMap"
             },
             "Shadows" : true,
             "ShadowsTechnique" : "stMaps",
             "TranslationPersistent" : {
               "$$ClassName" : "TCastleVector3Persistent",
-              "X" : -2.2123071670532227E+001,
-              "Y" : 6.2146549224853516E+000,
-              "Z" : 1.8188980102539062E+001
+              "X" : 1.5009605407714844E+001,
+              "Y" : 1.0778569221496582E+001,
+              "Z" : 8.8023595809936523E+000
+            }
+          },
+          {
+            "$$ClassName" : "TCastleSpotLight",
+            "ColorPersistent" : {
+              "$$ClassName" : "TCastleColorRGBPersistent",
+              "Green" : 3.3333334326744080E-001,
+              "Red" : 3.3333334326744080E-001
+            },
+            "Name" : "SpotLight2",
+            "RotationPersistent" : {
+              "$$ClassName" : "TCastleVector4RotationPersistent",
+              "W" : 3.1088328361511230E+000,
+              "X" : -2.1336831152439117E-002,
+              "Y" : 9.4273000955581665E-001,
+              "Z" : 3.3287146687507629E-001
+            },
+            "ShadowMap" : {
+              "$$ClassName" : "TCastleShadowMap"
+            },
+            "Shadows" : true,
+            "ShadowsTechnique" : "stMaps",
+            "TranslationPersistent" : {
+              "$$ClassName" : "TCastleVector3Persistent",
+              "X" : 2.2091558456420898E+001,
+              "Y" : 1.2219063758850098E+001,
+              "Z" : -2.2640155792236328E+001
+            }
+          },
+          {
+            "$$ClassName" : "TCastleBox",
+            "Name" : "Box5",
+            "RenderOptions" : {
+              "$$ClassName" : "TCastleScene.TSceneRenderOptions"
+            },
+            "TranslationPersistent" : {
+              "$$ClassName" : "TCastleVector3Persistent",
+              "X" : 2.2477489471435547E+001,
+              "Y" : 1.2124376296997070E+000,
+              "Z" : -1.8157653808593750E+000
+            }
+          },
+          {
+            "$$ClassName" : "TCastleBox",
+            "Material" : "pmPhong",
+            "Name" : "Box6",
+            "RenderOptions" : {
+              "$$ClassName" : "TCastleScene.TSceneRenderOptions"
+            },
+            "TranslationPersistent" : {
+              "$$ClassName" : "TCastleVector3Persistent",
+              "X" : 2.4497619628906250E+001,
+              "Y" : 5.6393074989318848E-001,
+              "Z" : -1.1687956809997559E+001
+            }
+          },
+          {
+            "$$ClassName" : "TCastleBox",
+            "Material" : "pmUnlit",
+            "Name" : "Box7",
+            "RenderOptions" : {
+              "$$ClassName" : "TCastleScene.TSceneRenderOptions"
+            },
+            "TranslationPersistent" : {
+              "$$ClassName" : "TCastleVector3Persistent",
+              "X" : 1.5712198257446289E+001,
+              "Y" : 1.1576313972473145E+000,
+              "Z" : -5.9100847244262695E+000
             }
           }
         ]
@@ -224,10 +303,10 @@
         },
         "RotationPersistent" : {
           "$$ClassName" : "TCastleVector4RotationPersistent",
-          "W" : 1.5508311986923218E+000,
-          "X" : -1.6002582013607025E-001,
-          "Y" : 9.7571605443954468E-001,
-          "Z" : 1.4956572651863098E-001
+          "W" : 1.9676084518432617E+000,
+          "X" : -1.7330086231231689E-001,
+          "Y" : 9.5391088724136353E-001,
+          "Z" : 2.4499152600765228E-001
         },
         "ScalePersistent" : {
           "$$ClassName" : "TCastleVector3Persistent",
@@ -235,9 +314,9 @@
         },
         "TranslationPersistent" : {
           "$$ClassName" : "TCastleVector3Persistent",
-          "X" : 2.5445852279663086E+001,
-          "Y" : 1.9187179565429688E+001,
-          "Z" : 6.8630638122558594E+000
+          "X" : 6.4599494934082031E+001,
+          "Y" : 2.6531276702880859E+001,
+          "Z" : -2.5161966323852539E+001
         }
       },
       "InternalDesignNavigations[dnFly]" : {
