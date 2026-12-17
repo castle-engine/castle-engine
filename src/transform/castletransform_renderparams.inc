@@ -67,6 +67,12 @@
 
   { @exclude Internal.
 
+    List of lights casting shadow volumes.
+    Always TShadowVolumesLightList, but we cannot declare it here as such.  }
+  TAbstractShadowVolumesLightList = TObject;
+
+  { @exclude Internal.
+
     Fog node. Always TFogNode, but we cannot declare it here as such. }
   TAbstractFogNode = TObject;
 
@@ -239,9 +245,10 @@
       should be turned off. }
     DisableShadowVolumeCastingLights: Boolean;
 
-    { Lights (TAbstractPunctualLightNode instances) that cast shadow volumes
+    { Lights that cast shadow volumes
       when rendering shadow volumes from several lights
       (see TCastleViewport.ShadowVolumes).
+      Always TShadowVolumesLightList.
 
       When this is not @nil and DisableShadowVolumeCastingLights is @true,
       only the lights on this list are turned off (instead of all lights
@@ -249,7 +256,7 @@
       then light everything, without shadows.
 
       @nil by default (after @link(Init)). Not owned. }
-    ShadowVolumesLights: Contnrs.TObjectList;
+    ShadowVolumesLights: TAbstractShadowVolumesLightList;
 
     { When not @nil, render only the contribution of this one light
       (TAbstractPunctualLightNode instance), to be added (blended with

@@ -20,7 +20,7 @@ unit CastleViewport;
 
 interface
 
-uses SysUtils, Classes, Generics.Collections, Contnrs,
+uses SysUtils, Classes, Generics.Collections,
   {$ifdef OpenGLES} CastleGLES, {$else} CastleGL, {$endif}
   CastleVectors, X3DNodes, CastleInternalBaseTriangleOctree, CastleScene,
   CastleSceneCore, CastleCameras, CastleRenderOptions,
@@ -113,10 +113,9 @@ type
 
       FShadowVolumes: boolean;
       FShadowVolumesRender: boolean;
-      { Lights casting shadow volumes this frame
-        and their positions in world space. Calculated by ShadowVolumesLights. }
-      FShadowVolumesLights: Contnrs.TObjectList;
-      FShadowVolumesLightPositions: TVector4List;
+      { Lights casting shadow volumes this frame,
+        with their positions in world space. Calculated by UpdateShadowVolumesLights. }
+      FShadowVolumesLights: TShadowVolumesLightList;
 
       FScreenSpaceAmbientOcclusion: boolean;
       SSAOShader: TSSAOScreenEffect;
@@ -348,19 +347,13 @@ type
       so you can do shadow volumes culling. }
     procedure RenderShadowVolume(const Params: TRenderParams);
 
-    { Detect position/direction of the main light that produces shadow volumes.
-      Looks at MainScene.InternalMainLightForShadowVolumes.
-      Returns light position (or direction, if W = 0) in world space. }
-    function MainLightForShadowVolumes(out AMainLightPosition: TVector4): boolean;
-
-    { Find the lights casting shadow volumes:
-      lights in GlobalLights (from scenes with TCastleScene.CastGlobalLights,
-      TCastle*Light components, MainScene) that are on
-      and have shadowVolumes = shadowVolumesMain = TRUE,
-      in the order of GlobalLights.
-      Sets FShadowVolumesLights and FShadowVolumesLightPositions,
-      returns their count. }
-    function ShadowVolumesLights(const GlobalLights: TAbstractLightInstancesList): Integer;
+    { Find the lights casting shadow volumes (to FShadowVolumesLights):
+      the lights with shadowVolumes = shadowVolumesMain = TRUE
+      in MainScene and in the scenes with TCastleScene.CastGlobalLights
+      (this includes TCastle*Light components), with their positions
+      in world space. When several of them are on, only those that are on.
+      Returns if any was found. }
+    function UpdateShadowVolumesLights: Boolean;
 
     { Pass pointing device (mouse or touch) press event
       to TCastleTransform instances in @link(Items).
@@ -1158,7 +1151,8 @@ type
       Notes about several lights:
       @unorderedList(
         @item(Only lights in @link(TCastleScene.CastGlobalLights) scenes
-          (this includes TCastle*Light components) are considered.)
+          (this includes TCastle*Light components) and in the deprecated
+          MainScene are considered.)
         @item(Lights with shadowVolumes = TRUE but shadowVolumesMain = FALSE
           light everything, without shadows.)
         @item(The contribution of each light is added in the color buffer,
@@ -1170,9 +1164,11 @@ type
           The result is exact (except that colors are clamped to 1 per pass)
           for Phong and unlit materials with the default @link(ColorSpace),
           and for all materials with @link(ColorSpace) = csSRGB.)
-        @item(When only one light is found (in a given frame),
+        @item(When at most one of these lights is on (in a given frame),
           rendering is the same as before several lights were supported:
-          the "fake light" trick (main light with on = FALSE) works then.)
+          the first light found casts shadows, so the "fake light" trick
+          (a shadow volumes light with on = FALSE) works then.
+          With several lights on, those that are off are ignored.)
       ) }
     property ShadowVolumes: boolean
       read FShadowVolumes write FShadowVolumes default DefaultShadowVolumes;
@@ -1548,8 +1544,7 @@ begin
   FPrepareParams := TPrepareParams.Create;
   FRenderWithoutScreenEffectsRenderingCamera := TRenderingCamera.Create;
   FShadowVolumes := DefaultShadowVolumes;
-  FShadowVolumesLights := Contnrs.TObjectList.Create(false);
-  FShadowVolumesLightPositions := TVector4List.Create;
+  FShadowVolumesLights := TShadowVolumesLightList.Create;
   FScreenSpaceReflectionsSurfaceGlossiness := DefaultScreenSpaceReflectionsSurfaceGlossiness;
   FClearDepth := true;
   InternalDistortFieldOfViewY := 1;
@@ -1762,7 +1757,6 @@ begin
   FreeAndNil(FRenderParams);
   FreeAndNil(FPrepareParams);
   FreeAndNil(FShadowVolumesLights);
-  FreeAndNil(FShadowVolumesLightPositions);
   FreeAndNil(FRenderWithoutScreenEffectsRenderingCamera);
   FreeAndNil(AllShapesCollector);
   FreeAndNil(FilteredShapesCollector);
@@ -2587,93 +2581,41 @@ begin
     InternalCamera = InternalDesignCamera);
 end;
 
-function TCastleViewport.MainLightForShadowVolumes(out AMainLightPosition: TVector4): boolean;
-
-  { Check does scene define light for shadow volumes,
-    if yes - calculate the position/direction of it in world space to AMainLightPosition
-    and return @true.
-
-    May modify AMainLightPosition even when returns @false, the value AMainLightPosition
-    is undefined after returning @false. }
-  function LightForShadowVolumesFromScene(const Scene: TCastleScene;
-    out AMainLightPosition: TVector4): Boolean;
-  begin
-    Result :=
-      Scene.InternalMainLightForShadowVolumes(AMainLightPosition) and
-      { We need WorldTransform for below conversion local<->world space.
-        It may not be available, if
-        - Scene is present multiple times in Items
-        - Scene is not present in Items at all, temporarily, but is still a MainScene.
-          Testcase: castle-game, change from level to level using debug menu.
-      }
-      Scene.HasWorldTransform;
-    { Transform AMainLightPosition to world space. }
-    if Result then
-    begin
-      if AMainLightPosition.W = 0 then
-        AMainLightPosition.XYZ := Scene.LocalToWorldDirection(AMainLightPosition.XYZ)
-      else
-        AMainLightPosition := Vector4(
-          Scene.LocalToWorld(AMainLightPosition.XYZ / AMainLightPosition.W), 1.0);
-    end;
-  end;
-
+function TCastleViewport.UpdateShadowVolumesLights: Boolean;
 var
   SceneCastingLights: TCastleScene;
+  I, OnCount: Integer;
 begin
-  Result := false;
+  { Clear keeps the list's capacity: no memory allocation every frame. }
+  FShadowVolumesLights.Clear;
 
   {$warnings off} // using deprecated MainScene to keep it working
   if Items.MainScene <> nil then
-  begin
-    Result := LightForShadowVolumesFromScene(Items.MainScene, AMainLightPosition);
-    if Result then
-      Exit;
-  end;
-
-  { scan InternalScenesCastGlobalLights }
+    Items.MainScene.InternalAddShadowVolumesLights(FShadowVolumesLights);
   if Items.InternalScenesCastGlobalLights <> nil then
     for SceneCastingLights in Items.InternalScenesCastGlobalLights do
       if Items.MainScene <> SceneCastingLights then // MainScene is already accounted for above
-      begin
-        Result := LightForShadowVolumesFromScene(SceneCastingLights, AMainLightPosition);
-        if Result then
-          Exit;
-      end;
+        SceneCastingLights.InternalAddShadowVolumesLights(FShadowVolumesLights);
   {$warnings on}
-end;
 
-function TCastleViewport.ShadowVolumesLights(const GlobalLights: TAbstractLightInstancesList): Integer;
-
-  function CastsShadowVolumes(const Light: TAbstractLightNode): Boolean;
+  { With several lights that are on, each of them gets its own pass:
+    the lights that are off would only cost passes adding nothing.
+    Otherwise only the first light found casts, even if it is off
+    (the "fake light" trick, see the ShadowVolumes property). }
+  OnCount := 0;
+  for I := 0 to FShadowVolumesLights.Count - 1 do
+    if FShadowVolumesLights.L[I].LightNode.FdOn.Value then
+      Inc(OnCount);
+  if OnCount > 1 then
   begin
-    Result :=
-      (Light is TAbstractPunctualLightNode) and
-      Light.FdOn.Value and
-      TAbstractPunctualLightNode(Light).FdShadowVolumes.Value and
-      TAbstractPunctualLightNode(Light).FdShadowVolumesMain.Value;
-  end;
+    for I := FShadowVolumesLights.Count - 1 downto 0 do
+      if not FShadowVolumesLights.L[I].LightNode.FdOn.Value then
+        FShadowVolumesLights.Delete(I);
+  end else
+  if FShadowVolumesLights.Count > 1 then
+    FShadowVolumesLights.Count := 1;
 
-var
-  Lights: TLightInstancesList;
-  Light: PLightInstance;
-  I: Integer;
-begin
-  { Clear keeps the lists' capacity: no memory allocation every frame. }
-  FShadowVolumesLights.Clear;
-  FShadowVolumesLightPositions.Clear;
-  Lights := GlobalLights as TLightInstancesList;
-  for I := 0 to Lights.Count - 1 do
-  begin
-    Light := PLightInstance(Lights.Ptr(I));
-    if CastsShadowVolumes(Light^.Node) then
-    begin
-      FShadowVolumesLights.Add(Light^.Node);
-      { GlobalLights are in world space, see TCastleViewport.AddGlobalLightsFromScene. }
-      FShadowVolumesLightPositions.Add(Light^.Position);
-    end;
-  end;
-  Result := FShadowVolumesLights.Count;
+  Result := FShadowVolumesLights.Count <> 0;
 end;
 
 procedure TCastleViewport.RenderOnePass(const Params: TRenderParams;
@@ -2870,7 +2812,7 @@ procedure TCastleViewport.RenderFromView3D(const Params: TRenderParams);
     end;
   end;
 
-  procedure RenderWithShadowVolumes(const MainLightPosition: TVector4);
+  procedure RenderWithShadowVolumes;
   begin
     if (FProjection.ProjectionFar <> ZFarInfinity) and (not FWarningZFarInfinityDone) then
     begin
@@ -2886,20 +2828,19 @@ procedure TCastleViewport.RenderFromView3D(const Params: TRenderParams);
       FShadowVolumeRenderer.PrepareRenderingResources;
     end;
     FShadowVolumeRenderer.DebugRender := ShadowVolumesRender;
-    FShadowVolumeRenderer.InitFrustumAndLight(Params.RenderingCamera.Frustum, MainLightPosition);
+    FShadowVolumeRenderer.InitFrustumAndLight(Params.RenderingCamera.Frustum,
+      FShadowVolumesLights.L[0].GlobalPosition);
     if FShadowVolumesLights.Count > 1 then
       FShadowVolumeRenderer.RenderSeveralLights(Params,
         {$ifdef FPC}@{$endif}RenderOnePass,
         {$ifdef FPC}@{$endif}RenderShadowVolume,
-        FShadowVolumesLights, FShadowVolumesLightPositions)
+        FShadowVolumesLights)
     else
       FShadowVolumeRenderer.Render(Params,
         {$ifdef FPC}@{$endif}RenderOnePass,
         {$ifdef FPC}@{$endif}RenderShadowVolume);
   end;
 
-var
-  MainLightPosition: TVector4;
 begin
   { Calculate contents of AllShapesCollector.
     This way Items.Render, with all transformation calcuations,
@@ -2908,22 +2849,15 @@ begin
   AllShapesCollector.Clear;
   Assert(Params.Collector = AllShapesCollector);
   Params.Frustum := @Params.RenderingCamera.Frustum;
-  FShadowVolumesLights.Clear;
-  Params.UsingShadowVolumes := false;
-  if GLFeatures.ShadowVolumesPossible and ShadowVolumes then
-  begin
-    if ShadowVolumesLights(Params.GlobalLights) > 1 then
-    begin
-      Params.UsingShadowVolumes := true;
-      MainLightPosition := FShadowVolumesLightPositions[0];
-    end else
-      Params.UsingShadowVolumes := MainLightForShadowVolumes(MainLightPosition);
-  end;
+  Params.UsingShadowVolumes :=
+    GLFeatures.ShadowVolumesPossible and
+    ShadowVolumes and
+    UpdateShadowVolumesLights;
   Items.Render(Params);
 
   // call RenderOnePass multiple times, filtering AllShapesCollector in different ways
   if Params.UsingShadowVolumes then
-    RenderWithShadowVolumes(MainLightPosition)
+    RenderWithShadowVolumes
   else
     RenderNoShadowVolumes;
 end;
@@ -2951,7 +2885,6 @@ procedure TCastleViewport.RenderFromViewEverything(const RenderingCamera: TRende
   var
     ClearBuffers: TClearBuffers;
     ClearColor: TCastleColor;
-    MainLightPosition: TVector4; { ignored }
   begin
     { Make ClearColor anything defined.
       If we will include cbColor in ClearBuffers, it will actually always
@@ -2989,7 +2922,7 @@ procedure TCastleViewport.RenderFromViewEverything(const RenderingCamera: TRende
 
     if GLFeatures.ShadowVolumesPossible and
        ShadowVolumes and
-       MainLightForShadowVolumes(MainLightPosition) then
+       UpdateShadowVolumesLights then
       Include(ClearBuffers, cbStencil);
 
     RenderContext.Clear(ClearBuffers, ClearColor);
@@ -3786,8 +3719,6 @@ end;
 
 procedure TCastleViewport.PrepareResources(const Item: TCastleTransform;
   Options: TPrepareResourcesOptions);
-var
-  MainLightPosition: TVector4; // value of this is ignored
 begin
   if not ApplicationProperties.IsGLContextOpen then
   begin
@@ -3803,7 +3734,7 @@ begin
   if (GLFeatures <> nil) and
      GLFeatures.ShadowVolumesPossible and
      ShadowVolumes and
-     MainLightForShadowVolumes(MainLightPosition) then
+     UpdateShadowVolumesLights then
     Include(Options, prShadowVolume);
 
   { call TCastleScreenEffects.PrepareResources. }

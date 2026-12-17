@@ -385,7 +385,7 @@ type
         fvLocalBoundingBox,
         fvVerticesCount,
         fvTrianglesCount,
-        fvMainLightForShadows,
+        fvShadowVolumesLights,
         fvDetectedWholeSceneManifold,
         fvShapesActiveCount,
         fvShapesActiveVisibleCount
@@ -428,6 +428,14 @@ type
       end;
       PCompiledScriptHandlerInfo = ^TCompiledScriptHandlerInfo;
       TCompiledScriptHandlerInfoList = {$ifdef FPC}specialize{$endif} TStructList<TCompiledScriptHandlerInfo>;
+
+      { Light casting shadow volumes in this scene, with its transformation
+        (in this scene's space). }
+      TSceneShadowVolumesLight = record
+        LightNode: TAbstractPunctualLightNode;
+        Transform: TMatrix4;
+      end;
+      TSceneShadowVolumesLightList = {$ifdef FPC}specialize{$endif} TStructList<TSceneShadowVolumesLight>;
 
       TExposedTransform = class
       strict private
@@ -817,17 +825,13 @@ type
 
     procedure SetPreciseCollisions(const Value: Boolean);
   private
-    FMainLightForShadowsExists: boolean;
-    FMainLightForShadows: TVector4;
-    FMainLightForShadowsNode: TAbstractPunctualLightNode;
-    FMainLightForShadowsTransform: TMatrix4;
-    function SearchMainLightForShadows(
+    { Lights with shadowVolumes = shadowVolumesMain = TRUE,
+      valid when fvShadowVolumesLights in Validities. }
+    FShadowVolumesLights: TSceneShadowVolumesLightList;
+    function SearchShadowVolumesLights(
       Node: TX3DNode; StateStack: TX3DGraphTraverseStateStack;
       ParentInfo: PTraversingInfo; var TraverseIntoChildren: boolean): Pointer;
-    { Based on FMainLightForShadowsNode and FMainLightForShadowsTransform,
-      calculate FMainLightForShadows (position). }
-    procedure CalculateMainLightForShadowsPosition;
-    procedure ValidateMainLightForShadows;
+    procedure ValidateShadowVolumesLights;
   private
     FAutoAnimation: String;
     FAutoAnimationLoop: Boolean;
@@ -1844,26 +1848,19 @@ type
       deprecated 'use Camera.AnimateTo(APosition, ADirection, AUp)';
     { @groupEnd }
 
-    { Detect position/direction of the main light that produces shadow volumes.
-      This is useful when you want to make shadows on the scene
-      from only a single light, but your scene has many lights.
+    { Add the lights of this scene that cast shadow volumes to Lights:
+      the lights with both @code(shadowVolumes) and
+      @code(shadowVolumesMain) fields set to @true, whether they are on or not
+      (see [https://castle-engine.io/x3d_extensions.php#section_ext_shadows]).
+      Their positions (W = 1) or directions (W = 0) are in world space.
 
-      The main light is simply one with both @code(shadowVolumes) and
-      @code(shadowVolumesMain) fields set to @true. See
-      [https://castle-engine.io/x3d_extensions.php#section_ext_shadows]
-      for more info.
-      If no light with shadowVolumes = shadowVolumesMain = TRUE
-      is present then this function returns @false,
-      since AMainLightPosition cannot be calculated.
-
-      AMainLightPosition[3] is always set to 1
-      (positional light) or 0 (indicates that this is a directional light).
-      Returned value is local to this transformation (i.e. it is in this scene's space,
-      not world space).
+      Adds nothing when this scene has no world transformation
+      (it is present multiple times in the viewport's items,
+      or temporarily not present at all while still the MainScene).
 
       @exclude
       Should only be used internally by TCastleViewport. }
-    function InternalMainLightForShadowVolumes(out AMainLightPosition: TVector4): boolean;
+    procedure InternalAddShadowVolumesLights(const Lights: TShadowVolumesLightList);
 
     { Light node that should be used for headlight, or @nil if default
       directional headlight is suitable.
@@ -3222,6 +3219,7 @@ begin
   FShapes := TShapeTreeGroup.Create(Self);
   ShapeLODs := TObjectList.Create(false);
   FGlobalLights := TLightInstancesList.Create;
+  FShadowVolumesLights := TSceneShadowVolumesLightList.Create;
 
   FBackgroundStack := TBackgroundStack.Create(Self);
   FFogStack := TFogStack.Create(Self);
@@ -3309,6 +3307,7 @@ begin
   FreeAndNil(FShapes);
   FreeAndNil(ShapeLODs);
   FreeAndNil(FGlobalLights);
+  FreeAndNil(FShadowVolumesLights);
 
   FreeAndNil(FOctreeRendering);
   FreeAndNil(FOctreeDynamicCollisions);
@@ -4732,8 +4731,8 @@ var
   procedure HandleChangeLightForShadowVolumes;
   begin
     { When some shadowVolumes or shadowVolumesMain field changes,
-      then MainLightForShadows must be recalculated. }
-    Exclude(Validities, fvMainLightForShadows);
+      then the lights casting shadow volumes must be found again. }
+    Exclude(Validities, fvShadowVolumesLights);
     VisibleChangeHere([vcVisibleNonGeometry]);
   end;
 
@@ -4742,19 +4741,14 @@ var
     L: PLightInstance;
     I: Integer;
   begin
-    { If we had calculated MainLightForShadows, and this ANode is the
-      main light for shadows, then update FMainLightForShadows.
-      Thanks to varius FMainLightForShadows* properties, we can check
-      and recalculate it very fast --- this is good for scenes where main
-      shadow light location is moving. }
-
-    if (fvMainLightForShadows in Validities) and
-       FMainLightForShadowsExists and
-       (FMainLightForShadowsNode = ANode) then
-    begin
-      CalculateMainLightForShadowsPosition;
+    { Lights casting shadow volumes need nothing recalculated here:
+      InternalAddShadowVolumesLights calculates their positions
+      from their location / direction every time. }
+    if (fvShadowVolumesLights in Validities) and
+       (ANode is TAbstractPunctualLightNode) and
+       TAbstractPunctualLightNode(ANode).FdShadowVolumes.Value and
+       TAbstractPunctualLightNode(ANode).FdShadowVolumesMain.Value then
       VisibleChangeHere([vcVisibleNonGeometry]);
-    end;
 
     { Change light instance on GlobalLights list, if any.
       This way other scenes, using our lights by
@@ -4795,7 +4789,7 @@ var
       fvShapesActiveCount,
       fvShapesActiveVisibleCount,
       { Calculation traverses over active nodes (uses RootNode.Traverse). }
-      fvMainLightForShadows];
+      fvShadowVolumesLights];
 
     InternalGeometryChanged([gcActiveShapesChanged], nil);
     VisibleChangeHere([vcVisibleGeometry, vcVisibleNonGeometry]);
@@ -7655,64 +7649,62 @@ begin
   Result := FFogStack;
 end;
 
-procedure TCastleSceneCore.CalculateMainLightForShadowsPosition;
-begin
-  if FMainLightForShadowsNode is TAbstractPositionalLightNode then
-    FMainLightForShadows := Vector4(
-      FMainLightForShadowsTransform.MultPoint(
-        TAbstractPositionalLightNode(FMainLightForShadowsNode).FdLocation.Value), 1) else
-  if FMainLightForShadowsNode is TAbstractDirectionalLightNode then
-    FMainLightForShadows := Vector4(
-      FMainLightForShadowsTransform.MultDirection(
-        TAbstractDirectionalLightNode(FMainLightForShadowsNode).FdDirection.Value).Normalize, 0) else
-    raise Exception.CreateFmt('TCastleSceneCore.MainLightForShadows: ' +
-      'light node "%s" cannot be used to cast shadows, it has no position ' +
-      'and no direction', [FMainLightForShadowsNode.X3DType]);
-end;
-
-function TCastleSceneCore.SearchMainLightForShadows(
+function TCastleSceneCore.SearchShadowVolumesLights(
   Node: TX3DNode; StateStack: TX3DGraphTraverseStateStack;
   ParentInfo: PTraversingInfo; var TraverseIntoChildren: boolean): Pointer;
 var
   L: TAbstractPunctualLightNode absolute Node;
+  Light: TSceneShadowVolumesLight;
 begin
   if L.FdShadowVolumes.Value and
      L.FdShadowVolumesMain.Value then
   begin
-    FMainLightForShadowsNode := L;
-    FMainLightForShadowsTransform := StateStack.Top.Transformation.Transform;
-    FMainLightForShadowsExists := true;
-    CalculateMainLightForShadowsPosition;
-    Result := Node; // anything non-nil to break traversing
-  end else
-    Result := nil;
+    Light.LightNode := L;
+    Light.Transform := StateStack.Top.Transformation.Transform;
+    FShadowVolumesLights.Add(Light);
+  end;
+  Result := nil;
 end;
 
-procedure TCastleSceneCore.ValidateMainLightForShadows;
-
-  procedure CalculateMainLightForShadows;
+procedure TCastleSceneCore.ValidateShadowVolumesLights;
+begin
+  if not (fvShadowVolumesLights in Validities) then
   begin
-    FMainLightForShadowsExists := false;
+    FShadowVolumesLights.Clear;
     if RootNode <> nil then
       RootNode.Traverse(TAbstractPunctualLightNode,
-        {$ifdef FPC}@{$endif}SearchMainLightForShadows);
-  end;
-
-begin
-  if not (fvMainLightForShadows in Validities) then
-  begin
-    CalculateMainLightForShadows;
-    Include(Validities, fvMainLightForShadows);
+        {$ifdef FPC}@{$endif}SearchShadowVolumesLights);
+    Include(Validities, fvShadowVolumesLights);
   end;
 end;
 
-function TCastleSceneCore.InternalMainLightForShadowVolumes(
-  out AMainLightPosition: TVector4): boolean;
+procedure TCastleSceneCore.InternalAddShadowVolumesLights(const Lights: TShadowVolumesLightList);
+var
+  I: Integer;
+  SceneLight: TSceneShadowVolumesLight;
+  Light: TShadowVolumesLight;
 begin
-  ValidateMainLightForShadows;
-  Result := FMainLightForShadowsExists;
-  if Result then
-    AMainLightPosition := FMainLightForShadows;
+  ValidateShadowVolumesLights;
+  { We need WorldTransform for the conversion local->world space below. }
+  if (FShadowVolumesLights.Count = 0) or not HasWorldTransform then
+    Exit;
+  for I := 0 to FShadowVolumesLights.Count - 1 do
+  begin
+    SceneLight := FShadowVolumesLights.L[I];
+    Light.LightNode := SceneLight.LightNode;
+    if SceneLight.LightNode is TAbstractPositionalLightNode then
+      Light.GlobalPosition := Vector4(LocalToWorld(SceneLight.Transform.MultPoint(
+        TAbstractPositionalLightNode(SceneLight.LightNode).FdLocation.Value)), 1)
+    else
+    if SceneLight.LightNode is TAbstractDirectionalLightNode then
+      Light.GlobalPosition := Vector4(LocalToWorldDirection(SceneLight.Transform.MultDirection(
+        TAbstractDirectionalLightNode(SceneLight.LightNode).FdDirection.Value)).Normalize, 0)
+    else
+      raise Exception.CreateFmt('TCastleSceneCore.InternalAddShadowVolumesLights: ' +
+        'light node "%s" cannot be used to cast shadows, it has no position ' +
+        'and no direction', [SceneLight.LightNode.X3DType]);
+    Lights.Add(Light);
+  end;
 end;
 
 procedure TCastleSceneCore.SetHeadlightOn(const Value: boolean);
@@ -8547,7 +8539,7 @@ procedure TCastleSceneCore.LocalRender(const Params: TRenderParams);
           fvShapesActiveCount,
           fvShapesActiveVisibleCount,
           { Calculation traverses over active nodes (uses RootNode.Traverse). }
-          fvMainLightForShadows];
+          fvShadowVolumesLights];
 
         InternalGeometryChanged([gcActiveShapesChanged], nil);
 

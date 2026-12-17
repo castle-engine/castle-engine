@@ -21,10 +21,9 @@ unit CastleInternalGLShadowVolumes;
 interface
 
 uses
-  Contnrs,
   {$ifdef OpenGLES} CastleGLES, {$else} CastleGL, {$endif}
   CastleTransform, CastleVectors, CastleBoxes, CastleGLUtils, CastleFrustum,
-  CastleRenderPrimitives, CastleUtils;
+  CastleRenderPrimitives, CastleUtils, X3DNodes;
 
 type
   TGLShadowVolumeRenderer = class;
@@ -157,9 +156,8 @@ type
 
     { Do actual rendering with shadow volumes from several lights.
 
-      Lights are TAbstractPunctualLightNode instances,
-      LightPositions are their positions (or directions, with W = 0) in world space,
-      in the same order. They should be at least 2 (for 1 light, @link(Render)
+      Lights are the lights with their positions (or directions, with W = 0)
+      in world space. They should be at least 2 (for 1 light, @link(Render)
       is equivalent and faster).
 
       Algorithm (like Doom 3's renderer, see
@@ -186,8 +184,7 @@ type
       const Params: TRenderParams;
       const RenderOnePass: TSVRenderOnePassProc;
       const RenderShadowVolumes: TSVRenderProc;
-      const Lights: Contnrs.TObjectList;
-      const LightPositions: TVector4List);
+      const Lights: TShadowVolumesLightList);
 
     { Use this to render shadow quads. }
     property Mesh: TCastleRenderUnlitMesh read FMesh;
@@ -714,8 +711,7 @@ procedure TGLShadowVolumeRenderer.RenderSeveralLights(
   const Params: TRenderParams;
   const RenderOnePass: TSVRenderOnePassProc;
   const RenderShadowVolumes: TSVRenderProc;
-  const Lights: Contnrs.TObjectList;
-  const LightPositions: TVector4List);
+  const Lights: TShadowVolumesLightList);
 const
   { See TGLShadowVolumeRenderer.Render. }
   StencilShadowBits = $FF;
@@ -800,7 +796,7 @@ var
         PassParams.Init;
         PassParams.UsingBlending := false;
         PassParams.FilterShadowVolumesReceivers := [true];
-        PassParams.LightContributionOnly := Lights[LightIndex];
+        PassParams.LightContributionOnly := Lights.L[LightIndex].LightNode;
         PassParams.InsideStencilTest := true;
         RenderOnePass(Params, PassParams);
 
@@ -829,7 +825,7 @@ var
 
     for I := 0 to Lights.Count - 1 do
     begin
-      InitFrustumAndLight(FFrustum, LightPositions[I]);
+      InitFrustumAndLight(FFrustum, Lights.L[I].GlobalPosition);
       RenderShadowVolumes(Params);
     end;
 
@@ -844,7 +840,6 @@ var
   I: Integer;
 begin
   Assert(GLFeatures.ShadowVolumesPossible);
-  Assert(Lights.Count = LightPositions.Count);
   Assert(Params.InternalPass = 0);
 
   // render opaque stuff that is never in shadow, because it does not receive shadows
@@ -871,7 +866,7 @@ begin
 
   for I := 0 to Lights.Count - 1 do
   begin
-    InitFrustumAndLight(FFrustum, LightPositions[I]);
+    InitFrustumAndLight(FFrustum, Lights.L[I].GlobalPosition);
     RenderShadowVolumesToStencil;
     SumCounters;
     AddLightContribution(I);
