@@ -76,7 +76,7 @@
       FGenTexFunctionality: TGenShadowMapGenTex;
   public
     const
-      DefaultSize = 128;
+      DefaultSize = 1024;
       DefaultScale = 4.0;
       DefaultBias = 4.0;
 

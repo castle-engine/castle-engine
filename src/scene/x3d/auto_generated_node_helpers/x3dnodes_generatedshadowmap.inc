@@ -160,7 +160,7 @@ begin
    FdUpdate.ChangeAlways := chRedisplay;
   AddField(FFdUpdate);
 
-  FFdSize := TSFInt32.Create(Self, False, 'size', 128);
+  FFdSize := TSFInt32.Create(Self, False, 'size', DefaultSize);
    FdSize.ChangeAlways := chTextureRendererProperties;
    FdSize.MustBeNonnegative := true;
   AddField(FFdSize);

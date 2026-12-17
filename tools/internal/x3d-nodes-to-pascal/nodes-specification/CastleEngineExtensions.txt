@@ -36,7 +36,7 @@ GeneratedShadowMap : X3DSingleTextureNode {
     doc: When to update the texture contents.
     # See GeneratedCubeMapTexture.change for reasoning why chRedisplay is good.
     change: chRedisplay
-  SFInt32    []            size             128
+  SFInt32    []            size             DefaultSize
     range: (0,Inf)
     change: chTextureRendererProperties
   SFNode     []            light            NULL

@@ -24,7 +24,13 @@ uses X3DNodes, CastleShapes;
 
 { Initialize shadow maps for nodes (TX3DNode) with a shape tree (TShapeTree).
 
-  This initializes TShape.InternalShadowMaps on all shapes.
+  This:
+
+  - initializes TShape.InternalShadowMaps on all shapes.
+
+  - calls EnumerateShadowMaps for every shadow map used.
+
+  How it works:
 
   - Every shape that receives shadows (using shadow maps)
     will have TShape.InternalShadowMaps assigned to a list of
@@ -44,17 +50,12 @@ uses X3DNodes, CastleShapes;
   Also, this auto-calculates projection fields on light nodes
   with TAbstractPunctualLightNode.Shadows = true.
 
-  @param(UsesShadowMaps When Enable, it calculates whether the model
-    is using shadow maps at all. Checks whether the model has any
-    non-empty TAppearanceNode.FdReceiveShadows or
-    TAbstractPunctualLightNode.Shadows = @true.)
-
   @param(EnumerateShadowMaps Function to call for every TGeneratedShadowMapNode
     that is used. Only when Enable.)
 }
-procedure ProcessShadowMapsReceivers(Model: TX3DNode; Shapes: TShapeTree;
-  const Enable: boolean; const DefaultShadowMapSize: Cardinal;
-  out UsesShadowMaps: Boolean;
+procedure ProcessShadowMapsReceivers(
+  const Model: TX3DNode; const Shapes: TShapeTree;
+  const Enable: boolean;
   const EnumerateShadowMaps: TEnumerateShapeTexturesFunction);
 
 implementation
@@ -79,17 +80,17 @@ type
 
   TLightList = class({$ifdef FPC}specialize{$endif} TStructList<TLight>)
   public
-    DefaultShadowMapSize: Cardinal;
     ShadowCastersBox: TBox3D;
     LightsCastingOnEverything: TX3DNodeList;
-    UsesShadowMaps: Boolean;
+
+    { Should we enable shadow maps during ShapeProcess. }
+    EnableShadowMaps: Boolean;
 
     { Find existing or add new TLight record for this light node.
       This also creates shadow map for this light. }
     function FindLight(const Light: TAbstractPunctualLightNode): PLight;
 
-    procedure ShapeRemove(const Shape: TShape);
-    procedure ShapeAdd(const Shape: TShape);
+    procedure ShapeProcess(const Shape: TShape);
 
     { Finish calculating light's projectionXxx parameters,
       and assign them to the light node. }
@@ -122,7 +123,6 @@ begin
       Light.DefaultShadowMap assigned. }
     Light.DefaultShadowMap := Result^.ShadowMap;
     Result^.ShadowMap.Update := upAlways;
-    Result^.ShadowMap.Size := DefaultShadowMapSize;
   end;
 
   { Regardless if ShadowMap is taken from Light.DefaultShadowMap or created,
@@ -131,22 +131,13 @@ begin
   Result^.ShadowMap.Light := Light;
 end;
 
-{ If this shape was processed by some ShapeAdd previously,
-  make Shape.InternalShadowMaps empty. }
-procedure TLightList.ShapeRemove(const Shape: TShape);
-begin
-  FreeAndNil(Shape.InternalShadowMaps);
-end;
-
-procedure TLightList.ShapeAdd(const Shape: TShape);
+procedure TLightList.ShapeProcess(const Shape: TShape);
 
   { Add given light to Shape. }
   procedure HandleLight(LightNode: TAbstractPunctualLightNode);
   var
     Light: PLight;
   begin
-    UsesShadowMaps := true; // at least one light casts shadows by shadow maps
-
     // create Shape.InternalShadowMaps if necessary
     if Shape.InternalShadowMaps = nil then
       Shape.InternalShadowMaps := TGeneratedShadowMapNodeList.Create(false);
@@ -169,30 +160,47 @@ var
   I: Integer;
   App: TAppearanceNode;
 begin
-  { Handle VRML 1.0 nodes, without TShapeNode, early.
-    They cannot be shadow maps receivers, but they can be shadow casters. }
-  if Shape.Node = nil then
+  { Clear InternalShadowMaps, it will be refilled if EnableShadowMaps.
+    Do not free it, to avoid wasting time in typical case when HandleLight
+    would need recreate it. }
+  if Shape.InternalShadowMaps <> nil then
+    Shape.InternalShadowMaps.Clear;
+
+  if EnableShadowMaps then
   begin
-    HandleShadowCaster;
-    Exit; { VRML <= 1.0 shapes  }
+    { Handle VRML 1.0 nodes, without TShapeNode, early.
+      They cannot be shadow maps receivers, but they can be shadow casters. }
+    if Shape.Node = nil then
+    begin
+      HandleShadowCaster;
+      Exit; { VRML <= 1.0 shapes  }
+    end;
+
+    App := Shape.Node.Appearance;
+    if (App = nil) or App.ShadowCaster then
+      HandleShadowCaster;
+
+    // handle Appearance.receiveShadows
+    if App <> nil then
+    begin
+      for I := 0 to App.FdReceiveShadows.Count - 1 do
+        if App.FdReceiveShadows[I] is TAbstractPunctualLightNode then
+          HandleLight(TAbstractPunctualLightNode(App.FdReceiveShadows[I]));
+    end;
+
+    // add receiving shadows implied by shadows=TRUE on light sources
+    for I := 0 to LightsCastingOnEverything.Count - 1 do
+      HandleLight(TAbstractPunctualLightNode(LightsCastingOnEverything[I]));
   end;
-
-  App := Shape.Node.Appearance;
-  if (App = nil) or App.ShadowCaster then
-    HandleShadowCaster;
-
-  // handle Appearance.receiveShadows
-  if App <> nil then
-  begin
-    for I := 0 to App.FdReceiveShadows.Count - 1 do
-      if App.FdReceiveShadows[I] is TAbstractPunctualLightNode then
-        HandleLight(TAbstractPunctualLightNode(App.FdReceiveShadows[I]));
-  end;
-
-  // add receiving shadows implied by shadows=TRUE on light sources
-  for I := 0 to LightsCastingOnEverything.Count - 1 do
-    HandleLight(TAbstractPunctualLightNode(LightsCastingOnEverything[I]));
 end;
+
+const
+  { TODO: These should be configurable at shadow map.
+    Right now, our auto-calculation follows box within the current scene,
+    which is useless because we have cross-scene lights,
+    and most lights (ones in TCastleAbstractLight) are alone in their scene. }
+  DefaultProjectionNear = 0.1;
+  DefaultProjectionFar = 100;
 
 procedure TLightList.HandleLightAutomaticProjection(const Light: TLight);
 
@@ -205,9 +213,9 @@ procedure TLightList.HandleLightAutomaticProjection(const Light: TLight);
   begin
     if ShadowCastersBox.IsEmpty then
     begin
-      { No shadow casters? So any sensible values are fine. }
-      ProjectionNear := 0.1;
-      ProjectionFar := 1;
+      { No shadow casters in this scene (but maybe shadow casters in other scenes). }
+      ProjectionNear := DefaultProjectionNear;
+      ProjectionFar := DefaultProjectionFar;
     end else
     begin
       { Projection near/far must include all shadow casters between
@@ -222,9 +230,9 @@ procedure TLightList.HandleLightAutomaticProjection(const Light: TLight);
       if ProjectionNear > ProjectionFar then
       begin
         { No shadow casters that can cast shadows on our shadow receivers?
-          So any sensible values are fine. }
-        ProjectionNear := 0.1;
-        ProjectionFar := 1;
+          (but maybe shadow casters in other scenes). }
+        ProjectionNear := DefaultProjectionNear;
+        ProjectionFar := DefaultProjectionFar;
       end else
       begin
         { So we know now that ProjectionNear >= 0 and
@@ -307,74 +315,56 @@ begin
     LightsCastingOnEverything.Add(Node);
 end;
 
-procedure ProcessShadowMapsReceivers(Model: TX3DNode; Shapes: TShapeTree;
+procedure ProcessShadowMapsReceivers(
+  const Model: TX3DNode; const Shapes: TShapeTree;
   const Enable: boolean;
-  const DefaultShadowMapSize: Cardinal; out UsesShadowMaps: Boolean;
   const EnumerateShadowMaps: TEnumerateShapeTexturesFunction);
 var
   Lights: TLightList;
   L: PLight;
   I: Integer;
 begin
-  UsesShadowMaps := false; // default
-
   { This is valid situation (TCastleSceneCore.RootNode may be nil).
     Nothing to do then. }
   if Model = nil then Exit;
 
   Lights := TLightList.Create;
   try
+    Lights.EnableShadowMaps := Enable;
+    Lights.ShadowCastersBox := TBox3D.Empty;
+
+    { calculate Lights.LightsCastingOnEverything first }
+    Lights.LightsCastingOnEverything := TX3DNodeList.Create(false);
+    Model.EnumerateNodes(TAbstractPunctualLightNode,
+      {$ifdef FPC}@{$endif}Lights.HandleLightCastingOnEverything,
+      false);
+
     { Shapes.Traverse here enumerate all (active and not) shapes.
       In case a shape is not active, it may become active later
       (e.g. by Switch.whichChoice change), and ProcessShadowMapsReceivers
       will not necessarily be run again. So we better account for this
       shape already. }
+    Shapes.Traverse({$ifdef FPC}@{$endif} Lights.ShapeProcess, false);
 
-    { We first remove all old GeneratedShadowMap
-      nodes, in one Shapes.Traverse run. Then, if Enable,
-      we make another Shapes.Traverse run and only add necessary nodes.
+    { Add to Lights all lights from LightsCastingOnEverything.
+      Otherwise lights that are in LightsCastingOnEverything,
+      but are not present in any shape (which is possible if we have no shapes,
+      like in TCastleAbstactPunctualLight) would not be present in Lights,
+      and thus would not be send to EnumerateShadowMaps. }
+    for I := 0 to Lights.LightsCastingOnEverything.Count - 1 do
+      Lights.FindLight(TAbstractPunctualLightNode(Lights.LightsCastingOnEverything[I]));
 
-      Previously I tried to do both (removal and addition) at the same time,
-      but this was just too error-prone. Notice that multiple shapes may refer
-      to the same light node. And shapes may have multiple GeneratedShadowMap,
-      if they receive shadow from more then one light. So it was too easy
-      to remove a shadow map (or projector) that we have just added... }
-    Shapes.Traverse({$ifdef FPC}@{$endif} Lights.ShapeRemove, false);
-
-    if Enable then
+    { calculate projection parameters for all lights
+      and call EnumerateShadowMaps }
+    for I := 0 to Lights.Count - 1 do
     begin
-      Lights.DefaultShadowMapSize := DefaultShadowMapSize;
-      Lights.ShadowCastersBox := TBox3D.Empty;
-
-      { calculate Lights.LightsCastingOnEverything first }
-      Lights.LightsCastingOnEverything := TX3DNodeList.Create(false);
-      Model.EnumerateNodes(TAbstractPunctualLightNode,
-        {$ifdef FPC}@{$endif}Lights.HandleLightCastingOnEverything,
-        false);
-
-      Shapes.Traverse({$ifdef FPC}@{$endif} Lights.ShapeAdd, false);
-
-      for I := 0 to Lights.Count - 1 do
-      begin
-        L := PLight(Lights.Ptr(I));
-
-        Lights.HandleLightAutomaticProjection(L^);
-
-        { Although we try to construct things only when they will be actually
-          used (so no unused nodes should remain now for free), actually
-          there is a chance something remained unused if HandleLight failed
-          with WritelnWarning after FindLight. }
-        L^.ShadowMap.FreeIfUnused;
-        L^.ShadowMap := nil;
-
-        if L^.ShadowMap <> nil then
-          EnumerateShadowMaps(nil, L^.ShadowMap);
-      end;
-
-      FreeAndNil(Lights.LightsCastingOnEverything);
+      L := PLight(Lights.Ptr(I));
+      Lights.HandleLightAutomaticProjection(L^);
+      Assert(L^.ShadowMap <> nil);
+      EnumerateShadowMaps(nil, L^.ShadowMap);
     end;
 
-    UsesShadowMaps := Lights.UsesShadowMaps;
+    FreeAndNil(Lights.LightsCastingOnEverything);
   finally FreeAndNil(Lights) end;
 end;
 

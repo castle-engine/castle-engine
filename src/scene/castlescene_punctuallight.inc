@@ -86,10 +86,10 @@ type
     FNode: TGeneratedShadowMapNode;
   public
     const
-      DefaultSize = 1024;
-      DefaultAutomaticUpdate = true;
+      DefaultSize = TGeneratedShadowMapNode.DefaultSize;
       DefaultScale = TGeneratedShadowMapNode.DefaultScale;
       DefaultBias = TGeneratedShadowMapNode.DefaultBias;
+      DefaultAutomaticUpdate = true;
 
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -159,11 +159,15 @@ type
 
       See values of @link(TShadowsTechnique) for the possible ways how
       we can calculate shadows, and their advantages / disadvantages.
-      Use @link(ShadowsTechnique) to control the current technique used. }
+      Use @link(ShadowsTechnique) to control the current technique used.
+
+      When shadow maps are uses (if this is @true and
+      @link(ShadowsTechnique) is set to @link(stMaps)), @link(ShadowMap)
+      allows to customize the shadow map settings. }
     property Shadows: Boolean read FShadows write SetShadows default false;
 
     { Design note (not in API docs):
-      I did consider meging Shadows boolean with ShadowsTechnique,
+      I did consider merging the Shadows boolean with ShadowsTechnique,
       to be an enum with additional value "stNone".
       Rejected:
       Separate Boolean to choose whether shadows are enabled at all,
@@ -174,9 +178,16 @@ type
 
     { Current technique to calculate shadows, if requested by @link(Shadows).
       See docs of @link(TShadowsTechnique) value for the possible ways
-      and their advantages / disadvantages. }
+      and their advantages / disadvantages.
+
+      When shadow maps are uses (if @link(Shadows) is @true and
+      @link(ShadowsTechnique) is set to @link(stMaps)), @link(ShadowMap)
+      allows to customize the shadow map settings. }
     property ShadowsTechnique: TShadowsTechnique
       read FShadowsTechnique write SetShadowsTechnique default DefaultShadowsTechnique;
+
+    { Shadow map settings. }
+    property ShadowMap: TCastleShadowMap read FShadowMap;
   end;
 
 {$endif read_interface}
@@ -313,7 +324,8 @@ end;
 
 function TCastlePunctualLight.PropertySections(const PropertyName: String): TPropertySections;
 begin
-  if ArrayContainsString(PropertyName, ['Shadows', 'ShadowsTechnique']) then
+  if ArrayContainsString(PropertyName, ['Shadows', 'ShadowsTechnique',
+      'ShadowMap']) then
     Result := [psBasic]
   else
     Result := inherited PropertySections(PropertyName);

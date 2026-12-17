@@ -245,6 +245,8 @@ type
       This is not concerned whether we have light using shadow volumes,
       and this is not concerned whether the scene or shapes are 2-manifold. }
     function EffectiveCastShadowVolumes: Boolean;
+
+    procedure PrepareGeneratedTexture(const GeneratedTexture: TGeneratedTexture);
   private
     PreparedShapesResources, PreparedRender: Boolean;
   protected
@@ -848,16 +850,21 @@ procedure TCastleScene.GLContextClose;
         TScreenEffectNode(ScreenEffectNodes[I]).InternalRendererResourceFree;
   end;
 
-  { When the OpenGL(ES) context is lost, generated textures contents are lost.
-    Make sure to regenerate them when entering context again.
-    Testcase: Silhouette on Android, switch from application and back. }
-  procedure ScheduleUpdateGeneratedTextures;
+  procedure GeneratedTexturesGLContextClose;
   var
     I: Integer;
+    GenTex: PGeneratedTexture;
   begin
     if GeneratedTextures <> nil then
       for I := 0 to GeneratedTextures.Count - 1 do
-        GeneratedTextures.L[I].Functionality.InternalUpdateNeeded := true;
+      begin
+        GenTex := GeneratedTextures.Ptr(I);
+        { When the OpenGL(ES) context is lost, generated textures contents are lost.
+          Make sure to regenerate them when entering context again.
+          Testcase: Silhouette on Android, switch from application and back. }
+        GenTex^.Functionality.InternalUpdateNeeded := true;
+        TTextureResources.Unprepare(GenTex^.TextureNode);
+      end;
   end;
 
 begin
@@ -867,10 +874,8 @@ begin
   PreparedShapesResources := false;
 
   ScreenEffectsGLContextClose;
-
   ShapesGLContextClose;
-
-  ScheduleUpdateGeneratedTextures;
+  GeneratedTexturesGLContextClose;
 
   InternalInvalidateBackgroundRenderer;
 end;
@@ -1013,6 +1018,12 @@ begin
     CollectShape_SomeTests(TGLShape(FilteredShapes[I]));
 end;
 
+procedure TCastleScene.PrepareGeneratedTexture(
+  const GeneratedTexture: TGeneratedTexture);
+begin
+  TTextureResources.Prepare(RenderOptions, GeneratedTexture.TextureNode);
+end;
+
 procedure TCastleScene.PrepareResources(
   const Options: TPrepareResourcesOptions;
   const Params: TPrepareParams);
@@ -1093,6 +1104,17 @@ var
     Renderer.RenderMode := rmRender; // restore Renderer.RenderMode
   end;
 
+  { Prepare everything in GeneratedTextures.
+    Some textures there may be not associated with any shape
+    (shadow maps, when they are in separate scene with only a light source). }
+  procedure PrepareGeneratedTextures;
+  var
+    I: Integer;
+  begin
+    for I := 0 to GeneratedTextures.Count - 1 do
+      PrepareGeneratedTexture(GeneratedTextures[I]);
+  end;
+
 var
   I: Integer;
   PossiblyTimeConsuming: Boolean;
@@ -1160,6 +1182,8 @@ begin
         TScreenEffectResources.Prepare(RenderOptions,
           ScreenEffectNodes[I] as TScreenEffectNode);
     end;
+
+    PrepareGeneratedTextures;
 
     if PossiblyTimeConsuming then
       Profiler.Stop(TimeStart);
@@ -1669,15 +1693,17 @@ procedure TCastleScene.Update(const SecondsPassed: Single; var RemoveMe: TRemove
 
     for I := 0 to GeneratedTextures.Count - 1 do
     begin
+      PrepareGeneratedTexture(GeneratedTextures.L[I]);
+
       { Note: This will be nil for TGeneratedShadowMapNode. }
       Shape := TGLShape(GeneratedTextures.L[I].Shape);
+      TextureNode := GeneratedTextures.L[I].TextureNode;
+      GenTexFunctionality := GeneratedTextures.L[I].Functionality;
+
       Assert(
         (Shape <> nil) xor (TextureNode is TGeneratedShadowMapNode),
         'Shape should not be nil for TGeneratedShadowMapNode, or non-nil for other generated textures'
       );
-
-      TextureNode := GeneratedTextures.L[I].TextureNode;
-      GenTexFunctionality := GeneratedTextures.L[I].Functionality;
 
       { update GenTexFunctionality.InternalUpdateNeeded }
       if TextureNode is TGeneratedShadowMapNode then

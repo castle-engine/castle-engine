@@ -393,35 +393,6 @@ type
 
       TSceneValidities = set of TSceneValidity;
 
-      { Information about a generated texture (cube map, rendered texture, shadow map). }
-      TGeneratedTexture = record
-        { May be only
-          - TGeneratedCubeMapTextureNode
-          - TRenderedTextureNode
-          - TGeneratedShadowMapNode. }
-        TextureNode: TAbstractTextureNode;
-
-        { Shortcut for TextureNode.GenTexFunctionality. }
-        Functionality: TGeneratedTextureFunctionality;
-
-        { Always @nil when TextureNode is TGeneratedShadowMapNode.
-          Otherwise must be non-nil. }
-        Shape: TShape;
-      end;
-      PGeneratedTexture = ^TGeneratedTexture;
-
-      { @exclude
-        Internal for TCastleSceneCore: list of generated textures
-        (GeneratedCubeMapTexture, RenderedTexture and similar nodes)
-        along with their shape. }
-      TGeneratedTextureList = class({$ifdef FPC}specialize{$endif} TStructList<TGeneratedTexture>)
-      public
-        function IndexOfTextureNode(TextureNode: TX3DNode): Integer;
-        function FindTextureNode(TextureNode: TX3DNode): PGeneratedTexture;
-        function AddShapeTexture(Shape: TShape; Tex: TAbstractTextureNode): Pointer;
-        procedure UpdateShadowMaps(LightNode: TAbstractLightNode);
-      end;
-
       TProximitySensorInstanceList = {$ifdef FPC}specialize{$endif} TObjectList<TProximitySensorInstance>;
       TTimeDependentList = class({$ifdef FPC}specialize{$endif} TObjectList<TTimeDependentFunctionality>)
         procedure AddIfNotExists(const Item: TTimeDependentFunctionality);
@@ -493,7 +464,6 @@ type
     FUrl: String;
     FUrlMonitoring: TUrlMonitoring;
     FShadowMaps: boolean;
-    FShadowMapsDefaultSize: Cardinal;
     ScheduleHeadlightOnFromNavigationInfoInChangedAll: boolean;
     LastUpdateFrameId: TFrameId;
     LastCameraStateId: TFrameId;
@@ -597,7 +567,6 @@ type
 
     procedure SetUrl(const AValue: String);
     procedure SetShadowMaps(const Value: boolean);
-    procedure SetShadowMapsDefaultSize(const Value: Cardinal);
 
     { Handle change of transformation of a node with TTransformFunctionality.
       TransformFunctionality.Parent must be associated only with TShapeTreeTransform,
@@ -725,15 +694,6 @@ type
     FFogStack: TFogStack;
     FNavigationInfoStack: TNavigationInfoStack;
     FViewpointStack: TViewpointStack;
-
-    { If @true, then next ChangedAll call will do ProcessShadowMapsReceivers
-      at the end, regardless of UsesShadowMaps.
-      So it will detect if model starts using shadow maps. }
-    ScheduledShadowMapsProcessing: boolean;
-
-    { Is model using shadow maps.
-      Detected by last ProcessShadowMapsReceivers call. }
-    UsesShadowMaps: Boolean;
 
     { Mechanism to schedule ChangedAll and GeometryChanged calls. }
     ChangedAllSchedule: Cardinal;
@@ -878,14 +838,45 @@ type
       Always use this to free FRootNode. }
     procedure FreeRootNode;
   protected
-    { List of TScreenEffectNode nodes, collected by ChangedAll. }
-    ScreenEffectNodes: TX3DNodeList;
+    type
+      { Information about a generated texture (cube map, rendered texture, shadow map). }
+      TGeneratedTexture = record
+        { May be only
+          - TGeneratedCubeMapTextureNode
+          - TRenderedTextureNode
+          - TGeneratedShadowMapNode. }
+        TextureNode: TAbstractTextureNode;
 
-    { Is the scene visible currently. Descendants may set this to @true
-      during @link(TCastleTransform.LocalRender). }
-    IsVisibleNow: boolean;
+        { Shortcut for TextureNode.GenTexFunctionality. }
+        Functionality: TGeneratedTextureFunctionality;
 
-    GeneratedTextures: TGeneratedTextureList;
+        { Always @nil when TextureNode is TGeneratedShadowMapNode.
+          Otherwise must be non-nil. }
+        Shape: TShape;
+      end;
+      PGeneratedTexture = ^TGeneratedTexture;
+
+      { @exclude
+        Internal for TCastleSceneCore: list of generated textures
+        (GeneratedCubeMapTexture, RenderedTexture and similar nodes)
+        along with their shape. }
+      TGeneratedTextureList = class({$ifdef FPC}specialize{$endif} TStructList<TGeneratedTexture>)
+      public
+        function IndexOfTextureNode(TextureNode: TX3DNode): Integer;
+        function FindTextureNode(TextureNode: TX3DNode): PGeneratedTexture;
+        function AddShapeTexture(Shape: TShape; Tex: TAbstractTextureNode): Pointer;
+        procedure UpdateShadowMaps(LightNode: TAbstractLightNode);
+      end;
+
+    var
+      { List of TScreenEffectNode nodes, collected by ChangedAll. }
+      ScreenEffectNodes: TX3DNodeList;
+
+      { Is the scene visible currently. Descendants may set this to @true
+        during @link(TCastleTransform.LocalRender). }
+      IsVisibleNow: boolean;
+
+      GeneratedTextures: TGeneratedTextureList;
 
     { Render options used to render this scene, @nil for TCastleSceneCore itself.
       Use descendant TCastleScene to get non-@nil value. }
@@ -999,9 +990,6 @@ type
       { @exclude
         Do not warn when changed node seems to belong to a different TCastleSceneCore. }
       InternalNodeSharing: Boolean;
-
-    const
-      DefaultShadowMapsDefaultSize = 256;
 
   public // repeat "public" is necessary for FPC to parse Node<NodeType> method declaration later with FPC 3.2.2
 
@@ -2342,18 +2330,26 @@ type
     }
     property PreciseCollisions: Boolean read FPreciseCollisions write SetPreciseCollisions default false;
 
-    { Should the event mechanism (a basic of animations and interactions) work.
+    { Should the event mechanism (a basis of animations and interactions) work.
 
-      If @true, then events will be send and received
-      through X3D routes, time dependent nodes (TTimeDependentFunctionality,
-      like TTimeSensorNode) will be activated and updated from @link(Time) time
-      property, @link(Press), @link(Release) and other methods will activate
-      key/mouse sensor nodes, scripts will be initialized and work, etc.
+      If @true, then:
 
-      In other words, this makes the scene fully animated and interacting
-      with the user.
+      @unorderedList(
+        @item(events will be send and received through X3D routes,)
 
-      If @false, this all doesn't work, which makes the scene static. }
+        @item(time dependent nodes (like TTimeSensorNode)
+          will be activated and updated based on @link(Time) passing,
+          which makes animation possible,)
+
+        @item(@link(Press), @link(Release) will activate
+          key/mouse sensor nodes (if @link(ListenPressRelease) is also @true),)
+
+        @item(Script nodes will be initialized and work.)
+      )
+      In other words, this makes the scene fully animated and interactive.
+
+      If @false, the scene is static (unless you will manually change nodes
+      from code). }
     property ProcessEvents: boolean
       read FProcessEvents write SetProcessEvents default false;
 
@@ -2375,31 +2371,8 @@ type
     }
     property Url: String read FUrl write SetUrl;
 
-    { At loading, process the scene to support shadow maps.
-      This happens at the @link(Load) method call,
-      and it makes "receiveShadows" field automatically handled.
-
-      Note that this is not the only way to make shadow maps.
-      VRML/X3D author can always make shadow maps by using lower-level nodes, see
-      [https://castle-engine.io/x3d_extensions.php#section_ext_shadow_maps].
-      When using these lower-level nodes, this property does not matter
-      This property (and related ones
-      like ShadowMapsDefaultSize)
-      is relevant only for handling shadows by the "receiveShadows" field. }
+    { Support shadows by @link(https://castle-engine.io/shadow_maps shadow maps). }
     property ShadowMaps: boolean read FShadowMaps write SetShadowMaps default true;
-
-    { Default shadow map texture size.
-
-      Affects how shadow maps are handled for the "receiveShadows"
-      field.  This is taken into account at the scene @link(Load) time,
-      and only if @link(ShadowMaps) is @true.
-
-      VRML/X3D author can always override this by placing a @code(GeneratedShadowMap)
-      node inside light's @code(defaultShadowMap) field. In this case,
-      @code(GeneratedShadowMap.size) determines shadow map size. }
-    property ShadowMapsDefaultSize: Cardinal
-      read FShadowMapsDefaultSize write SetShadowMapsDefaultSize
-      default DefaultShadowMapsDefaultSize;
 
     { When loading new model, use this viewpoint index to initialize camera.
       VRML/X3D specification says to use the first (index = 0) viewpoint,
@@ -3269,7 +3242,6 @@ begin
   FTimePlayingSpeed := 1.0;
 
   FShadowMaps := true;
-  FShadowMapsDefaultSize := DefaultShadowMapsDefaultSize;
   FAnimationPrefix := DefaultAnimationPrefix;
 
   FAutoAnimationLoop := true;
@@ -3410,7 +3382,6 @@ begin
   FRootNode := ARootNode; // set using FRootNode, we will call ChangedAll later
   FRootNodeCacheOrigin := ARootNodeCacheOrigin;
   FOwnsRootNode := AOwnsRootNode;
-  ScheduledShadowMapsProcessing := true;
 
   { We can't call UpdateHeadlightOnFromNavigationInfo here,
     as NavigationInfoStack may contain now already freed nodes
@@ -4478,36 +4449,15 @@ begin
     FreeAndNil(FAnimationsList);
     FAnimationsList := CreateAnimations;
 
-    { 1. We honor ScheduledShadowMapsProcessing, to detect if shadow maps are maybe
-        used. Because at the beginning, UsesShadowMaps are always @false.
-        Also UsesShadowMaps are always @false if ShadowMaps have been toggled
-        to @false.
-
-      2. We also honor UsesShadowMaps. Because if shadow maps have been detected
-        in the last ProcessShadowMapsReceivers call, then every ChangedAll
-        should rebuild TShape.InternalShadowMaps, as we have recreated all TShape.
-
-        Testcase:
-        - fps_game shadow maps (old version of the example, removed now),
-        - or load model with shadow maps in castle-model-viewer, and do
-          "Edit -> Remove Placeholders from CGE levels".
-        Shadows *should not* disappear. }
-    if ScheduledShadowMapsProcessing or UsesShadowMaps then
-    begin
-      ProcessShadowMapsReceivers(RootNode, Shapes, ShadowMaps,
-        ShadowMapsDefaultSize, UsesShadowMaps,
-        {$ifdef FPC}@{$endif}GeneratedTextures.AddShapeTexture);
-      if UsesShadowMaps then
-        WritelnLog('Scene %s (%s) is using shadow maps', [Name, UriDisplay(Url)]);
-      ScheduledShadowMapsProcessing := false;
-    end;
+    ProcessShadowMapsReceivers(RootNode, Shapes, ShadowMaps,
+      {$ifdef FPC}@{$endif}GeneratedTextures.AddShapeTexture);
 
     { Add items to GeneratedTextures for this Shape, if it has any
       generated textures.
 
       Note that ProcessShadowMapsReceivers above already added shadow maps
       (which is good, as some of them may not associated with any shape,
-      so Shapes.EnumerateTextures would remove them).
+      so Shapes.EnumerateTextures would miss them).
       GeneratedTextures.AddShapeTexture will ignore duplicates silently,
       so it's not a problem.
 
@@ -5183,10 +5133,7 @@ var
   procedure HandleChangeShadowMaps;
   begin
     if ShadowMaps then { if not ShadowMaps, then no need to reprocess }
-    begin
-      ScheduledShadowMapsProcessing := true;
       ScheduleChangedAll;
-    end;
   end;
 
   procedure HandleChangeWireframe;
@@ -7856,23 +7803,7 @@ begin
   if FShadowMaps <> Value then
   begin
     FShadowMaps := Value;
-
-    ScheduledShadowMapsProcessing := true;
     ScheduleChangedAll;
-  end;
-end;
-
-procedure TCastleSceneCore.SetShadowMapsDefaultSize(const Value: Cardinal);
-begin
-  if FShadowMapsDefaultSize <> Value then
-  begin
-    FShadowMapsDefaultSize := Value;
-
-    if ShadowMaps then { if not ShadowMaps, then no need to reprocess }
-    begin
-      ScheduledShadowMapsProcessing := true;
-      ScheduleChangedAll;
-    end;
   end;
 end;
 
