@@ -72,16 +72,15 @@
           },
           {
             "$$ClassName" : "TCastlePointLight",
-            "Exists" : false,
             "Name" : "PointLight1",
             "ShadowMap" : {
               "$$ClassName" : "TCastleShadowMap"
             },
             "TranslationPersistent" : {
               "$$ClassName" : "TCastleVector3Persistent",
-              "X" : 4.0000000000000000E+000,
-              "Y" : 3.0000000000000000E+000,
-              "Z" : 1.0000000000000000E+000
+              "X" : 4.9858692169189453E+001,
+              "Y" : 6.0397877693176270E+000,
+              "Z" : -8.7895298004150391E-001
             }
           },
           {
@@ -204,8 +203,8 @@
                 },
                 "RotationPersistent" : {
                   "$$ClassName" : "TCastleVector4RotationPersistent",
-                  "W" : 1.8965119123458862E+000,
-                  "Y" : 9.9999994039535522E-001
+                  "W" : 1.6799885034561157E+000,
+                  "Y" : 1.0000000000000000E+000
                 },
                 "Size" : 2.0000000000000000E+000,
                 "Text" : [
@@ -354,8 +353,8 @@
                 },
                 "RotationPersistent" : {
                   "$$ClassName" : "TCastleVector4RotationPersistent",
-                  "W" : 1.8965119123458862E+000,
-                  "Y" : 9.9999994039535522E-001
+                  "W" : 1.6799885034561157E+000,
+                  "Y" : 1.0000000000000000E+000
                 },
                 "Size" : 2.0000000000000000E+000,
                 "Text" : [
@@ -371,126 +370,134 @@
                     "Name" : "Billboard2"
                   }
                 ]
+              },
+              {
+                "$$ClassName" : "TCastleScene",
+                "AutoAnimation" : "Run",
+                "ExposeTransforms" : [
+                ],
+                "Name" : "SceneCharactersSkeleton1",
+                "ProcessEvents" : true,
+                "RenderOptions" : {
+                  "$$ClassName" : "TCastleScene.TSceneRenderOptions",
+                  "WholeSceneManifold" : true
+                },
+                "ScalePersistent" : {
+                  "$$ClassName" : "TCastleVector3Persistent",
+                  "X" : 2.0000000000000000E+000,
+                  "Y" : 2.0000000000000000E+000,
+                  "Z" : 2.0000000000000000E+000
+                },
+                "TranslationPersistent" : {
+                  "$$ClassName" : "TCastleVector3Persistent",
+                  "X" : 1.8471355438232422E+001,
+                  "Z" : -7.6240396499633789E+000
+                },
+                "Url" : "castle-data:/skeleton/Characters_Skeleton.gltf"
+              },
+              {
+                "$$ClassName" : "TCastleScene",
+                "AutoAnimation" : "Run",
+                "ExposeTransforms" : [
+                ],
+                "Name" : "SceneCharactersSkeleton2",
+                "ProcessEvents" : true,
+                "RenderOptions" : {
+                  "$$ClassName" : "TCastleScene.TSceneRenderOptions",
+                  "WholeSceneManifold" : true
+                },
+                "ScalePersistent" : {
+                  "$$ClassName" : "TCastleVector3Persistent",
+                  "X" : 2.0000000000000000E+000,
+                  "Y" : 2.0000000000000000E+000,
+                  "Z" : 2.0000000000000000E+000
+                },
+                "TranslationPersistent" : {
+                  "$$ClassName" : "TCastleVector3Persistent",
+                  "X" : 2.5529466629028320E+001,
+                  "Z" : -7.6240396499633789E+000
+                },
+                "Url" : "castle-data:/skeleton/Characters_Skeleton.gltf"
+              },
+              {
+                "$$ClassName" : "TCastleScene",
+                "AutoAnimation" : "Run",
+                "ExposeTransforms" : [
+                ],
+                "Name" : "SceneCharactersSkeleton3",
+                "ProcessEvents" : true,
+                "RenderOptions" : {
+                  "$$ClassName" : "TCastleScene.TSceneRenderOptions",
+                  "WholeSceneManifold" : true
+                },
+                "ScalePersistent" : {
+                  "$$ClassName" : "TCastleVector3Persistent",
+                  "X" : 2.0000000000000000E+000,
+                  "Y" : 2.0000000000000000E+000,
+                  "Z" : 2.0000000000000000E+000
+                },
+                "TranslationPersistent" : {
+                  "$$ClassName" : "TCastleVector3Persistent",
+                  "X" : 2.1784030914306641E+001,
+                  "Z" : -7.6240396499633789E+000
+                },
+                "Url" : "castle-data:/skeleton/Characters_Skeleton.gltf"
+              },
+              {
+                "$$ClassName" : "TCastleImageTransform",
+                "Name" : "ImageFence1",
+                "RenderOptions" : {
+                  "$$ClassName" : "TCastleScene.TSceneRenderOptions"
+                },
+                "RepeatImagePersistent" : {
+                  "$$ClassName" : "TCastleVector2Persistent",
+                  "X" : 1.0000000000000000E+001
+                },
+                "RotationPersistent" : {
+                  "$$ClassName" : "TCastleVector4RotationPersistent",
+                  "Z" : 1.0000000000000000E+000
+                },
+                "SizePersistent" : {
+                  "$$ClassName" : "TCastleVector2Persistent",
+                  "X" : 2.0000000000000000E+000,
+                  "Y" : 1.0000000000000000E+000
+                },
+                "TranslationPersistent" : {
+                  "$$ClassName" : "TCastleVector3Persistent",
+                  "X" : 1.5748374938964844E+001,
+                  "Y" : 5.0000000000000000E-001,
+                  "Z" : -2.7810387611389160E+000
+                },
+                "Url" : "castle-data:/fence.png"
+              },
+              {
+                "$$ClassName" : "TCastleImageTransform",
+                "Name" : "ImageFence2",
+                "RenderOptions" : {
+                  "$$ClassName" : "TCastleScene.TSceneRenderOptions"
+                },
+                "RepeatImagePersistent" : {
+                  "$$ClassName" : "TCastleVector2Persistent",
+                  "X" : 1.0000000000000000E+001
+                },
+                "RotationPersistent" : {
+                  "$$ClassName" : "TCastleVector4RotationPersistent",
+                  "Z" : 1.0000000000000000E+000
+                },
+                "SizePersistent" : {
+                  "$$ClassName" : "TCastleVector2Persistent",
+                  "X" : 2.0000000000000000E+000,
+                  "Y" : 1.0000000000000000E+000
+                },
+                "TranslationPersistent" : {
+                  "$$ClassName" : "TCastleVector3Persistent",
+                  "X" : 1.5748374938964844E+001,
+                  "Y" : 5.0000000000000000E-001,
+                  "Z" : -1.1949972152709961E+001
+                },
+                "Url" : "castle-data:/fence.png"
               }
             ]
-          },
-          {
-            "$$ClassName" : "TCastleScene",
-            "AutoAnimation" : "Run",
-            "ExposeTransforms" : [
-            ],
-            "Name" : "SceneCharactersSkeleton1",
-            "ProcessEvents" : true,
-            "RenderOptions" : {
-              "$$ClassName" : "TCastleScene.TSceneRenderOptions",
-              "WholeSceneManifold" : true
-            },
-            "ScalePersistent" : {
-              "$$ClassName" : "TCastleVector3Persistent",
-              "X" : 2.0000000000000000E+000,
-              "Y" : 2.0000000000000000E+000,
-              "Z" : 2.0000000000000000E+000
-            },
-            "TranslationPersistent" : {
-              "$$ClassName" : "TCastleVector3Persistent",
-              "X" : 4.2189327239990234E+001,
-              "Z" : -7.6240396499633789E+000
-            },
-            "Url" : "castle-data:/skeleton/Characters_Skeleton.gltf"
-          },
-          {
-            "$$ClassName" : "TCastleScene",
-            "AutoAnimation" : "Run",
-            "ExposeTransforms" : [
-            ],
-            "Name" : "SceneCharactersSkeleton2",
-            "ProcessEvents" : true,
-            "RenderOptions" : {
-              "$$ClassName" : "TCastleScene.TSceneRenderOptions",
-              "WholeSceneManifold" : true
-            },
-            "ScalePersistent" : {
-              "$$ClassName" : "TCastleVector3Persistent",
-              "X" : 2.0000000000000000E+000,
-              "Y" : 2.0000000000000000E+000,
-              "Z" : 2.0000000000000000E+000
-            },
-            "TranslationPersistent" : {
-              "$$ClassName" : "TCastleVector3Persistent",
-              "X" : 5.1540168762207031E+001,
-              "Z" : -7.6240396499633789E+000
-            },
-            "Url" : "castle-data:/skeleton/Characters_Skeleton.gltf"
-          },
-          {
-            "$$ClassName" : "TCastleScene",
-            "AutoAnimation" : "Run",
-            "ExposeTransforms" : [
-            ],
-            "Name" : "SceneCharactersSkeleton3",
-            "ProcessEvents" : true,
-            "RenderOptions" : {
-              "$$ClassName" : "TCastleScene.TSceneRenderOptions",
-              "WholeSceneManifold" : true
-            },
-            "ScalePersistent" : {
-              "$$ClassName" : "TCastleVector3Persistent",
-              "X" : 2.0000000000000000E+000,
-              "Y" : 2.0000000000000000E+000,
-              "Z" : 2.0000000000000000E+000
-            },
-            "TranslationPersistent" : {
-              "$$ClassName" : "TCastleVector3Persistent",
-              "X" : 4.6776065826416016E+001,
-              "Z" : -7.6240396499633789E+000
-            },
-            "Url" : "castle-data:/skeleton/Characters_Skeleton.gltf"
-          },
-          {
-            "$$ClassName" : "TCastleImageTransform",
-            "Name" : "ImageFence1",
-            "RenderOptions" : {
-              "$$ClassName" : "TCastleScene.TSceneRenderOptions"
-            },
-            "RepeatImagePersistent" : {
-              "$$ClassName" : "TCastleVector2Persistent",
-              "X" : 1.0000000000000000E+001
-            },
-            "SizePersistent" : {
-              "$$ClassName" : "TCastleVector2Persistent",
-              "X" : 2.0000000000000000E+000,
-              "Y" : 1.0000000000000000E+000
-            },
-            "TranslationPersistent" : {
-              "$$ClassName" : "TCastleVector3Persistent",
-              "X" : 3.8130386352539062E+001,
-              "Y" : 5.0000000000000000E-001,
-              "Z" : -2.7810387611389160E+000
-            },
-            "Url" : "castle-data:/fence.png"
-          },
-          {
-            "$$ClassName" : "TCastleImageTransform",
-            "Name" : "ImageFence2",
-            "RenderOptions" : {
-              "$$ClassName" : "TCastleScene.TSceneRenderOptions"
-            },
-            "RepeatImagePersistent" : {
-              "$$ClassName" : "TCastleVector2Persistent",
-              "X" : 1.0000000000000000E+001
-            },
-            "SizePersistent" : {
-              "$$ClassName" : "TCastleVector2Persistent",
-              "X" : 2.0000000000000000E+000,
-              "Y" : 1.0000000000000000E+000
-            },
-            "TranslationPersistent" : {
-              "$$ClassName" : "TCastleVector3Persistent",
-              "X" : 3.8130386352539062E+001,
-              "Y" : 5.0000000000000000E-001,
-              "Z" : -1.1949972152709961E+001
-            },
-            "Url" : "castle-data:/fence.png"
           }
         ]
       },
@@ -518,22 +525,21 @@
         },
         "RotationPersistent" : {
           "$$ClassName" : "TCastleVector4RotationPersistent",
-          "W" : 1.9344124794006348E+000,
-          "X" : -1.6645812988281250E-001,
-          "Y" : 9.5946002006530762E-001,
-          "Z" : 2.2743846476078033E-001
+          "W" : 1.7366131544113159E+000,
+          "X" : -2.2342295944690704E-001,
+          "Y" : 9.4337338209152222E-001,
+          "Z" : 2.4521191418170929E-001
         },
         "ScalePersistent" : {
           "$$ClassName" : "TCastleVector3Persistent",
-          "X" : 9.9999994039535522E-001,
-          "Y" : 9.9999994039535522E-001,
-          "Z" : 9.9999994039535522E-001
+          "Y" : 1.0000001192092896E+000,
+          "Z" : 1.0000001192092896E+000
         },
         "TranslationPersistent" : {
           "$$ClassName" : "TCastleVector3Persistent",
-          "X" : 7.0580329895019531E+001,
-          "Y" : 1.4011380195617676E+001,
-          "Z" : -1.2272288322448730E+001
+          "X" : 6.1429248809814453E+001,
+          "Y" : 1.0239233016967773E+001,
+          "Z" : -3.4825229644775391E+000
         }
       },
       "InternalDesignNavigations[dnFly]" : {

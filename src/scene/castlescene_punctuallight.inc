@@ -162,6 +162,7 @@ type
       DefaultShadowsTechnique = stVolumes;
 
     constructor Create(AOwner: TComponent); override;
+    procedure AfterConstruction; override;
     function PropertySections(const PropertyName: String): TPropertySections; override;
   published
     { Cast shadows from this light.
@@ -330,9 +331,19 @@ constructor TCastlePunctualLight.Create(AOwner: TComponent);
 begin
   inherited;
   FShadowsTechnique := DefaultShadowsTechnique;
+
   FShadowMap := TCastleShadowMap.Create(Self);
   FShadowMap.SetSubComponent(true);
   FShadowMap.Name := 'ShadowMap';
+end;
+
+procedure TCastlePunctualLight.AfterConstruction;
+begin
+  inherited;
+  { Always set DefaultShadowMap, as it doesn't cause shadows by itself
+    (it is only taken into account when FPunctualLight.Shadows=true).
+    TODO: We do this now in UpdateShadows. }
+  //FPunctualLight.DefaultShadowMap := FShadowMap.FNode;
 end;
 
 procedure TCastlePunctualLight.SetShadows(const Value: Boolean);
@@ -354,15 +365,29 @@ begin
 end;
 
 procedure TCastlePunctualLight.UpdateShadows;
+var
+  ShadowVolumes, ShadowMaps: Boolean;
 begin
-  FPunctualLight.FdShadowVolumesMain.Value := Shadows and (FShadowsTechnique = stVolumes);
-  FPunctualLight.FdShadowVolumes.Value := Shadows and (FShadowsTechnique = stVolumes);
-  FPunctualLight.FdShadows.Value := Shadows and (FShadowsTechnique = stMaps);
-  if Shadows and (FShadowsTechnique = stMaps) then
+  ShadowVolumes := Shadows and (FShadowsTechnique = stVolumes);
+  ShadowMaps := Shadows and (FShadowsTechnique = stMaps)
+    // TODO: completely disable activating shadow maps on point lights, otherwise causes weird errors
+    and (not (Self is TCastlePointLight));
+
+  { These changes are light-weight: only chLightForShadowVolumes, which merely
+    invalidates scene's fvMainLightForShadows. }
+  FPunctualLight.ShadowVolumesMain := ShadowVolumes;
+  FPunctualLight.ShadowVolumes := ShadowVolumes;
+
+  { TODO: It would be better to not need this switching, and just set
+    FdDefaultShadowMap in TCastlePunctualLight.AfterConstruction,
+    but for now it causes a flood of warnings about uninitialized shadow maps. }
+  if ShadowMaps then
     FPunctualLight.FdDefaultShadowMap.Value := FShadowMap.FNode
   else
     FPunctualLight.FdDefaultShadowMap.Value := nil;
-  FScene.ChangedAll;
+
+  { This change is heavy-weight: it will cause Scene.ChangedAll. }
+  FPunctualLight.Shadows := ShadowMaps;
 end;
 
 function TCastlePunctualLight.PropertySections(const PropertyName: String): TPropertySections;
