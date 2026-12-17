@@ -78,10 +78,12 @@ type
     FAutomaticUpdate: Boolean;
     FScale: Single;
     FBias: Single;
+    FSampling: TShadowSampling;
     procedure SetSize(const Value: Integer);
     procedure SetAutomaticUpdate(const Value: Boolean);
     procedure SetScale(const Value: Single);
     procedure SetBias(const Value: Single);
+    procedure SetSampling(const Value: TShadowSampling);
   private
     FNode: TGeneratedShadowMapNode;
   public
@@ -90,6 +92,7 @@ type
       DefaultScale = TGeneratedShadowMapNode.DefaultScale;
       DefaultBias = TGeneratedShadowMapNode.DefaultBias;
       DefaultAutomaticUpdate = true;
+      DefaultSampling = TCastleRenderOptions.DefaultShadowSampling;
 
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -129,6 +132,12 @@ type
       for details. }
     property Bias: Single read FBias write SetBias
       {$ifdef FPC}default DefaultBias{$endif};
+
+    { Sampling of the shadow map affects the performance and sharp look of the shadows.
+      Special value ssVarianceShadowMaps activates also a different storage
+      (variance shadow maps), which sometimes looks better. }
+    property Sampling: TShadowSampling read FSampling write SetSampling
+      {$ifdef FPC}default DefaultSampling{$endif};
   end;
 
   { Ancestor class for all punctual lights: point, spot, directional.
@@ -203,6 +212,7 @@ begin
   FAutomaticUpdate := DefaultAutomaticUpdate;
   FScale := DefaultScale;
   FBias := DefaultBias;
+  FSampling := DefaultSampling;
 
   FNode := TGeneratedShadowMapNode.Create;
   FNode.WaitForRelease;
@@ -227,7 +237,7 @@ function TCastleShadowMap.PropertySections(
   const PropertyName: String): TPropertySections;
 begin
   if ArrayContainsString(PropertyName, ['Size', 'AutomaticUpdate',
-      'Scale', 'Bias']) then
+      'Scale', 'Bias', 'Sampling']) then
     Result := [psBasic]
   else
     Result := inherited PropertySections(PropertyName);
@@ -297,6 +307,21 @@ begin
   { upNextFrameOnly will trigger an update, and will change to upNone afterwards
     (see TGeneratedTextureFunctionality.PostUpdate) }
   FNode.Update := upNextFrameOnly;
+end;
+
+procedure TCastleShadowMap.SetSampling(const Value: TShadowSampling);
+begin
+  if FSampling <> Value then
+  begin
+    FSampling := Value;
+    { TODO: This way makes no sense, as Scene.RenderOptions (of TCastlePointLight)
+      only determines whether we make variance or not shadow maps.
+      The receiver's scenes RenderOptions determine sampling.
+      Change this. }
+
+    // Assert(Scene <> nil);
+    // Scene.RenderOptions.ShadowSampling := FSampling;
+  end;
 end;
 
 { TCastlePunctualLight ------------------------------------------------------- }
