@@ -133,3 +133,4 @@
   {$warn COMBINING_SIGNED_UNSIGNED off}
   {$if CompilerVersion >= 32} {$warn COMBINING_SIGNED_UNSIGNED64 off} {$endif} // only since Delphi 10.2
 {$endif}
+{$I castle_disable_false_warnings.inc}

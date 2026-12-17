@@ -1532,7 +1532,7 @@ begin
         Memory.Size,
         SizeOf(Char)
       ]);
-    {$warnings on}
+    {$warnings on} {$I castle_disable_false_warnings.inc}
 
     SetLength(Result, Memory.Size div SizeOf(Char));
     if Memory.Size <> 0 then

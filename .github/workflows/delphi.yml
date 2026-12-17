@@ -161,6 +161,24 @@ jobs:
       - name: Build Examples (Win32)
         run: make examples-delphi CASTLE_ENGINE_TOOL_OPTIONS="--os=win32 --cpu=i386" BUILD_TOOL="castle-engine" QUICK_DELPHI_EXAMPLES=${{ matrix.host-label == 'delphi_10_2' }}
 
+  # Build C++ Builder examples.
+  # Only on delphi_12_2 runner (which has RAD Studio 13 now, with C++ Builder),
+  # as we support C++ Builder >= 11.3.
+  cpp_builder:
+    name: C++ Builder (Job)
+    runs-on: delphi_12_2
+    steps:
+      - uses: actions/checkout@v7
+      # bash fix below is not stricly necessary (our script should have LF
+      # everywhere thanks to .gitattributes) but it's safer for future
+      # and it makes CI work even with outdated line endings in git clone.
+      - name: Fix bash multi-line scripts in this job
+        run: echo "SHELLOPTS=igncr" >> $GITHUB_ENV
+      - name: Build C++ Builder Examples (Win32)
+        run: tools/internal/build_cpp_builder_examples Win32
+      - name: Build C++ Builder Examples (Win64)
+        run: tools/internal/build_cpp_builder_examples Win64
+
   delphi_non_windows:
     name: Delphi build for Non-Windows (Job)
     runs-on: delphi_12_2

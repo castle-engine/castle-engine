@@ -16,6 +16,9 @@
 { Build and package tool for Castle Game Engine programs.
   Call with --help for detailed usage instructions.
 }
+program castle_engine;
+
+{$apptype CONSOLE}
 
 {$I castleconf.inc}
 
@@ -415,14 +418,14 @@ var
 begin
   ApplicationProperties.ApplicationName := 'castle-engine';
   ApplicationProperties.Version := CastleEngineVersion;
-  ApplicationProperties.OnWarning.Add(@ApplicationProperties.WriteWarningOnConsole);
+  ApplicationProperties.OnWarning.Add({$ifdef FPC}@{$endif}ApplicationProperties.WriteWarningOnConsole);
 
   OS := DefaultOS;
   CPU := DefaultCPU;
   CompilerExtraOptions := TCastleStringList.Create();
 
   { parse parameters }
-  Parameters.Parse(Options, @OptionProc, nil);
+  Parameters.Parse(Options, {$ifdef FPC}@{$endif}OptionProc, nil);
   if Parameters.High < 1 then
     raise EInvalidParams.Create('Not enough command-line parameters, expected a COMMAND to perform. Use --help to get usage information') else
   Command := Parameters[1];

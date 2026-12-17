@@ -417,6 +417,8 @@ begin
     P.Targets.AddUnit('castleinternalrichtext.pas');
     P.Targets.AddUnit('castletexturefont_defaultui.pas');
     P.Targets.AddUnit('castletexturefont_default3d_sans.pas');
+    P.Targets.AddUnit('castletexturefont_defaultui_ascii.pas');
+    P.Targets.AddUnit('castletexturefont_default3d_sans_ascii.pas');
     P.Targets.AddUnit('castletexturefontdata.pas');
 
     P.SourcePath.Add('src/images');

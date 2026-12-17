@@ -78,7 +78,7 @@ jobs:
             docker-tag: cge-none-fpc331
     name: Examples
     runs-on: ubuntu-latest
-    container: kambi/castle-engine-cloud-builds-tools:cge-none
+    container: kambi/castle-engine-cloud-builds-tools:${{ matrix.docker-tag }}
     steps:
       - uses: actions/checkout@v7
       - name: Set environment
@@ -99,7 +99,7 @@ jobs:
             docker-tag: cge-none-fpc331
     name: Examples Using Lazarus
     runs-on: ubuntu-latest
-    container: kambi/castle-engine-cloud-builds-tools:cge-none
+    container: kambi/castle-engine-cloud-builds-tools:${{ matrix.docker-tag }}
     steps:
       - uses: actions/checkout@v7
       - name: Set environment

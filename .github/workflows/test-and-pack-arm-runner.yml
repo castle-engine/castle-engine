@@ -160,10 +160,22 @@ jobs:
             make -C /cge-work/pasdoc/
             pasdoc --version # check it's OK
 
-            # Pack Release
+            # Pack Release.
+            # Make uncompressed tar, it is compressed to tar.xz in the next step,
+            # outside of the emulated environment: "xz -9" under QEMU takes
+            # ~40 minutes, natively it is a few minutes.
             cd "${CASTLE_ENGINE_PATH}"
             export CGE_PACK_BUNDLE=yes
-            ./tools/internal/pack_release/pack_release.sh zip,tarxz ${FPC_OS} ${FPC_CPU}
+            ./tools/internal/pack_release/pack_release.sh zip,tar ${FPC_OS} ${FPC_CPU}
+
+      # Same xz options as pack_tarxz in pack_release.sh .
+      # xz replaces castle-engine*.tar with castle-engine*.tar.xz .
+      # Using sudo, as the tar was created by root inside arm-runner-action.
+      - name: Compress tar to tar.xz
+        run: |
+          ls -l castle-engine*.tar
+          sudo xz -T0 -9 castle-engine*.tar
+          ls -l castle-engine*.tar.xz
 
       - name: Archive Artifacts
         uses: actions/upload-artifact@v7

@@ -90,10 +90,10 @@ type
     procedure GeneratedSourceFile(
       const TemplateRelativeUrl, TargetRelativePath, ErrorMessageMissingGameUnits: string;
       const CreateIfNecessary: boolean;
-      out RelativeResult, AbsoluteResult: string);
+      out RelativeResult, AbsoluteResult: string); overload;
     procedure GeneratedSourceFile(
       const TemplateRelativeUrl, TargetRelativePath, ErrorMessageMissingGameUnits: string;
-      const CreateIfNecessary: boolean);
+      const CreateIfNecessary: boolean); overload;
 
     { Determine the final compiler: use OverrideCompiler (specified on
       command-line), then compiler specified in CastleEngineManifest.xml,
@@ -152,8 +152,8 @@ type
     procedure AddMacrosAndroid(const Macros: TStringStringMap);
     procedure AddMacrosIOS(const Macros: TStringStringMap);
   public
-    constructor Create;
-    constructor Create(const APath: string);
+    constructor Create; overload;
+    constructor Create(const APath: string); overload;
     constructor CreateNewProject(const ParentDir,
       ProjectName, TemplateName, ProjectCaption, MainView: String);
     destructor Destroy; override;
@@ -1362,8 +1362,8 @@ begin
   Result += '-src';
 
   case PackageFormatFinal of
-    pfZip  : Result += '.zip';
-    pfTarGz: Result += '.tar.gz';
+    pfZip  : Result := Result + '.zip';
+    pfTarGz: Result := Result + '.tar.gz';
     else raise Exception.CreateFmt('Package format "%s" not supported for source package', [
       PackageFormatToString(PackageFormatFinal)
     ]);
@@ -1645,7 +1645,7 @@ procedure TCastleProject.DoClean;
 
   procedure DeleteFilesRecursive(const Mask: string);
   begin
-    FindFiles(Path, Mask, false, @DeleteFoundFile, [ffRecursive]);
+    FindFiles(Path, Mask, false, {$ifdef FPC}@{$endif}DeleteFoundFile, [ffRecursive]);
   end;
 
   procedure DeleteExternalLibraries(const LibrariesOutputPath: String; const OS: TOS; const CPU: TCPU);
@@ -2079,14 +2079,15 @@ begin
         Writeln(R.RelativeFileName + ' (' + SizeToStr(R.Size) + ')');
       end;
 
+      // these are unused when RemoveMask = '', but initialize them to avoid Delphi warnings
+      RemovedSize := 0;
+      RemovedCount := 0;
       if RemoveMask <> '' then
       begin
         Writeln;
         Writeln('Removing:');
         Writeln;
 
-        RemovedSize := 0;
-        RemovedCount := 0;
         for R in DetectUnusedData.UnusedData do
           if IsWild(R.RelativeFileName, RemoveMask, not FileNameCaseSensitive) then
           begin
@@ -2885,7 +2886,7 @@ begin
     raise Exception.Create('Cannot find template in "' + ExtractTemplateDir + '". ' + SErrDataDir);
 
   TemplateFilesCount := FindFiles(ExtractTemplateDir, '*', false,
-    @ExtractTemplateFoundFile, [ffRecursive]);
+    {$ifdef FPC}@{$endif}ExtractTemplateFoundFile, [ffRecursive]);
   if Verbose then
     Writeln(Format('Copied template "%s" (%d files) to "%s"',
       [TemplatePath, TemplateFilesCount, DestinationPath]));
@@ -2939,35 +2940,35 @@ begin
       DestinationRelativeFileName, '\', '/', [rfReplaceAll]);
 
     if SameText(DestinationRelativeFileNameSlashes, Name + '/AppDelegate.m') then
-      MergeIOSAppDelegate(SourceFileName, DestinationFileName, @ReplaceMacros)
+      MergeIOSAppDelegate(SourceFileName, DestinationFileName, {$ifdef FPC}@{$endif}ReplaceMacros)
     else
     if SameText(DestinationRelativeFileNameSlashes, 'Podfile') then
-      MergeIOSPodfile(SourceFileName, DestinationFileName, @ReplaceMacros)
+      MergeIOSPodfile(SourceFileName, DestinationFileName, {$ifdef FPC}@{$endif}ReplaceMacros)
     else
     if SameText(DestinationRelativeFileNameSlashes, Name + '/' + Name + '-Info.plist') then
-      MergeIOSInfoPlist(SourceFileName, DestinationFileName, @ReplaceMacros)
+      MergeIOSInfoPlist(SourceFileName, DestinationFileName, {$ifdef FPC}@{$endif}ReplaceMacros)
     else
     if SameText(DestinationRelativeFileNameSlashes, 'app/src/main/AndroidManifest.xml') then
-      MergeAndroidManifest(SourceFileName, DestinationFileName, @ReplaceMacros)
+      MergeAndroidManifest(SourceFileName, DestinationFileName, {$ifdef FPC}@{$endif}ReplaceMacros)
     else
     if SameText(DestinationRelativeFileNameSlashes, 'app/src/main/CMakeLists.txt') then
-      MergeAppend(SourceFileName, DestinationFileName, @ReplaceMacros)
+      MergeAppend(SourceFileName, DestinationFileName, {$ifdef FPC}@{$endif}ReplaceMacros)
     else
     if SameText(DestinationRelativeFileNameSlashes, 'app/src/main/res/values/strings.xml') then
-      MergeStringsXml(SourceFileName, DestinationFileName, @ReplaceMacros)
+      MergeStringsXml(SourceFileName, DestinationFileName, {$ifdef FPC}@{$endif}ReplaceMacros)
     else
     if SameText(DestinationRelativeFileNameSlashes, 'app/src/main/java/io/castleengine/MainActivity.java') then
-      MergeAndroidMainActivity(SourceFileName, DestinationFileName, @ReplaceMacros)
+      MergeAndroidMainActivity(SourceFileName, DestinationFileName, {$ifdef FPC}@{$endif}ReplaceMacros)
     else
     if SameText(DestinationRelativeFileNameSlashes, 'app/src/main/jni/Android.mk') or
        SameText(DestinationRelativeFileNameSlashes, 'app/src/main/custom-proguard-project.txt') then
-      MergeAppend(SourceFileName, DestinationFileName, @ReplaceMacros)
+      MergeAppend(SourceFileName, DestinationFileName, {$ifdef FPC}@{$endif}ReplaceMacros)
     else
     if SameText(DestinationRelativeFileNameSlashes, 'app/build.gradle') then
-      MergeBuildGradle(SourceFileName, DestinationFileName, @ReplaceMacros)
+      MergeBuildGradle(SourceFileName, DestinationFileName, {$ifdef FPC}@{$endif}ReplaceMacros)
     else
     if SameText(DestinationRelativeFileNameSlashes, 'build.gradle') then
-      MergeBuildGradle(SourceFileName, DestinationFileName, @ReplaceMacros)
+      MergeBuildGradle(SourceFileName, DestinationFileName, {$ifdef FPC}@{$endif}ReplaceMacros)
     else
       WritelnWarning('Template not overwriting custom ' + DestinationRelativeFileName);
 

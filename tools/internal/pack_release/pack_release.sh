@@ -6,7 +6,7 @@ set -euxo pipefail
 #
 # Call with 3 arguments: PACK_FORMAT OS CPU
 #
-# - PACK_FORMAT is a comma-separated list of: zip, innosetup, 7z, tarxz
+# - PACK_FORMAT is a comma-separated list of: zip, innosetup, 7z, tarxz, tar
 #
 # - OS and CPU are the target for which to build everything,
 #   names matching CGE build tool and FPC.
@@ -119,7 +119,7 @@ parse_parameters ()
   # early check that $PACK_FORMAT is valid
   for ONE_PACK_FORMAT in ${PACK_FORMAT//,/ }; do
     case "${ONE_PACK_FORMAT}" in
-      zip|innosetup|7z|tarxz) ;;
+      zip|innosetup|7z|tarxz|tar) ;;
       *) echo "pack_release: Invalid format ${ONE_PACK_FORMAT}"; exit 1 ;;
     esac
   done
@@ -434,8 +434,16 @@ cge_clean_all ()
 	       tools/build-tool/data/ios/services/game_analytics/cge_project_name/game_analytics/GameAnalytics.h \
 	       tools/build-tool/data/ios/services/game_analytics/cge_project_name/game_analytics/libGameAnalytics.a
 
-  # Delete previous pack_release.sh leftovers
-	rm -f castle-engine*.zip tools/internal/pack_release/castle-engine*.zip
+  # Delete previous pack_release.sh outputs.
+  #
+  # They are written to the current directory, which can in principle be anything.
+  # 2 typical cases are: CGE root or tools/internal/pack_release/
+  # (when following the "./pack_release.sh ..."
+  # example in the header of this script).
+  # E.g. test-and-pack-runner-native.yml packs zip and then innosetup,7z
+  # in the same CGE directory, the 2nd run should not include the zip.
+  rm -f {,tools/internal/pack_release/}castle-engine*.{zip,7z,tar,tar.xz} \
+        {,tools/internal/pack_release/}castle-engine-setup-*.exe
 
   # Delete bundled FPC leftovers
 	rm -Rf fpc-*.zip tools/contrib/fpc/
@@ -459,9 +467,6 @@ cge_clean_all ()
   # (as may contain user data, API keys, that is also not auto-generated).
   rm -f examples/network/ask_openai_assistant/code/openai_config.inc \
         examples/network/random_image_from_unsplash/code/unsplash_secrets.inc
-
-  # Remove previous artifacts from test-and-pack-runner-native.yml steps
-  rm -f castle-engine-setup-*.exe castle-engine*.zip
 }
 
 # Prepare directory with precompiled CGE.
@@ -566,6 +571,13 @@ pack_platform_dir ()
     echo "Error: TEMP_PATH_CGE must end with /. But TEMP_PATH_CGE is ${TEMP_PATH_CGE}"
     exit 1
   fi
+  # Archives are written directly to OUTPUT_DIRECTORY while packing
+  # TEMP_PATH_CGE, so OUTPUT_DIRECTORY must not be inside it.
+  case "$(cd "${OUTPUT_DIRECTORY}" && pwd -P)/" in
+    "$(cd "${TEMP_PATH_CGE}" && pwd -P)/"*)
+      echo "Error: Run pack_release.sh outside of ${TEMP_PATH_CGE} (e.g. from its parent), as archives are written to the current directory."
+      exit 1 ;;
+  esac
 
   cd "${TEMP_PATH_CGE}"
 
@@ -788,10 +800,10 @@ pack_innosetup ()
   #sign_executables "${OUTPUT_DIRECTORY}/${ARCHIVE_NAME}.exe"
 }
 
-# Start packing to zip / 7z / tar.xz.
+# Start packing to archive.
 # Pass $ARCHIVE_NAME as $1.
 # After this, the current working directory contains a child called
-# castle_game_engine/ which you should pack to $ARCHIVE_NAME .
+# castle_game_engine/ which you should pack to "${OUTPUT_DIRECTORY}/${ARCHIVE_NAME}".
 common_pack_begin ()
 {
   local ARCHIVE_NAME
@@ -802,31 +814,7 @@ common_pack_begin ()
 
   # Remove old archive, as both zip and 7z would just add to existing archive
   # if it exists, while we want to create new one.
-  rm -f "${ARCHIVE_NAME}"
-}
-
-# Finish packing to zip / 7z / tar.xz.
-# Again pass $ARCHIVE_NAME as $1.
-# Moves $ARCHIVE_NAME to $OUTPUT_DIRECTORY .
-common_pack_end ()
-{
-  local ARCHIVE_NAME
-  ARCHIVE_NAME="$1"
-  shift 1
-
-  # move ARCHIVE_NAME to OUTPUT_DIRECTORY
-  local CURRENT_DIRECTORY
-  CURRENT_DIRECTORY=$(pwd)
-  if which cygpath.exe > /dev/null; then
-    CURRENT_DIRECTORY="$(cygpath --mixed "${CURRENT_DIRECTORY}")"
-  fi
-  # Do not try to move if archive is already in OUTPUT_DIRECTORY.
-  # This can happen when CASTLE_PACK_GHA_DISK_SPACE_SAVE=true,
-  # then zip is not created in /tmp/... but in parent of castle_game_engine,
-  # which may be exactly OUTPUT_DIRECTORY.
-  if [[ "${CURRENT_DIRECTORY}" != "${OUTPUT_DIRECTORY}" ]]; then
-    mv -f "${ARCHIVE_NAME}" "${OUTPUT_DIRECTORY}"
-  fi
+  rm -f "${OUTPUT_DIRECTORY}/${ARCHIVE_NAME}"
 }
 
 # Prepare zip with precompiled CGE.
@@ -835,8 +823,7 @@ pack_zip ()
 {
   local ARCHIVE_NAME="castle-engine-${CGE_VERSION}-${OS}-${CPU}${ARCHIVE_NAME_BUNDLE}.zip"
   common_pack_begin "${ARCHIVE_NAME}"
-  zip -r "${ARCHIVE_NAME}" castle_game_engine/
-  common_pack_end "${ARCHIVE_NAME}"
+  zip -r "${OUTPUT_DIRECTORY}/${ARCHIVE_NAME}" castle_game_engine/
 }
 
 # Pack to 7z.
@@ -846,8 +833,7 @@ pack_7z ()
 {
   local ARCHIVE_NAME="castle-engine-${CGE_VERSION}-${OS}-${CPU}${ARCHIVE_NAME_BUNDLE}.7z"
   common_pack_begin "${ARCHIVE_NAME}"
-  7z a -t7z -mx=9 "${ARCHIVE_NAME}" castle_game_engine
-  common_pack_end "${ARCHIVE_NAME}"
+  7z a -t7z -mx=9 "${OUTPUT_DIRECTORY}/${ARCHIVE_NAME}" castle_game_engine
 }
 
 # Pack to tar.xz.
@@ -859,8 +845,17 @@ pack_tarxz ()
   common_pack_begin "${ARCHIVE_NAME}"
   # xz options: -T0 uses all cores (big speedup on multi-core machines),
   # -9 is max compression level.
-  tar -cf - castle_game_engine/ | xz -T0 -9 > "${ARCHIVE_NAME}"
-  common_pack_end "${ARCHIVE_NAME}"
+  tar -cf - castle_game_engine/ | xz -T0 -9 > "${OUTPUT_DIRECTORY}/${ARCHIVE_NAME}"
+}
+
+# Pack to uncompressed tar.
+# Caller can compress it later, e.g. by "xz -T0 -9 castle-engine-....tar"
+# (same options as pack_tarxz) to get the same tar.xz as pack_tarxz.
+pack_tar ()
+{
+  local ARCHIVE_NAME="castle-engine-${CGE_VERSION}-${OS}-${CPU}${ARCHIVE_NAME_BUNDLE}.tar"
+  common_pack_begin "${ARCHIVE_NAME}"
+  tar -cf - castle_game_engine/ > "${OUTPUT_DIRECTORY}/${ARCHIVE_NAME}"
 }
 
 # ----------------------------------------------------------------------------

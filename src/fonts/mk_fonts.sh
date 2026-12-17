@@ -3,6 +3,9 @@ set -eu
 
 TEXTUREFONT2PASCAL='texture-font-to-pascal'
 
+# Used for fonts with only ASCII characters, see below.
+TEXTUREFONT2PASCAL_ASCII="${TEXTUREFONT2PASCAL}"
+
 # Directory with TTF fonts is configurable.
 # The default is to use fonts shipped in our data/ subdirectory,
 # but you can also use system fonts, e.g. /usr/share/fonts/truetype/dejavu/ .
@@ -38,3 +41,20 @@ $TEXTUREFONT2PASCAL --size "${TEXT_NODE_FONT_SIZE}" "${TTF_FONTS_DIR}"/DejaVuSan
 # Note that changing the default size here will change the default font size in UI,
 # so we actually cannot do this, to not break compatibility.
 $TEXTUREFONT2PASCAL --size 20 "${TTF_FONTS_DIR}"/DejaVuSans.ttf --unit-name CastleTextureFont_DefaultUi --function-name Font_DefaultUi
+
+# Variants of the above fonts with only ASCII characters.
+#
+# They have much smaller textures (256x256 for UI, 512x512 for 3D)
+# than the fonts above with common Unicode characters (2048x2048).
+# They are used automatically instead of the above fonts when the OpenGL
+# maximum texture size is small (at most 1024, like the ancient software
+# OpenGL 1.1 on virtual Windows machines), as then
+# the larger textures would be scaled down, making all texts blurry.
+#
+# Size test: these 2 new ASCII-only fonts add 59 KiB in -dRELEASE,
+# 77 KiB in -dDEBUG to exe size. This is ~nothing compared to
+# 1.3 MiB already added by default non-ASCII fonts above.
+# (Tested on Linux/x86_64 with FPC 3.3.1). So not worth optimizing
+# e.g. to have 1 font.
+$TEXTUREFONT2PASCAL_ASCII --size "${TEXT_NODE_FONT_SIZE}" "${TTF_FONTS_DIR}"/DejaVuSans.ttf --unit-name CastleTextureFont_Default3D_Sans_Ascii --function-name Font_Default3D_Sans_Ascii
+$TEXTUREFONT2PASCAL_ASCII --size 20 "${TTF_FONTS_DIR}"/DejaVuSans.ttf --unit-name CastleTextureFont_DefaultUi_Ascii --function-name Font_DefaultUi_Ascii

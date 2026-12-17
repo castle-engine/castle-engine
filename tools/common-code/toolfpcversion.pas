@@ -227,6 +227,8 @@ begin
   Result := LazarusVersionCached;
 end;
 
+initialization
+
 finalization
   FreeAndNil(FpcVersionCached);
   FreeAndNil(LazarusVersionCached);

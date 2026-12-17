@@ -63,6 +63,26 @@
       DefaultJustifyMinor = fjFirst;
       DefaultBlending = true;
 
+    class var
+      { Maximum texture size of the renderer, or 0 if not known yet.
+        Set by CastleScene unit when OpenGL context is created
+        (equal to GLFeatures.MaxTextureSize there).
+
+        When it is smaller than the texture of the default font of X3D Text nodes
+        (with common Unicode characters, 2048x2048 texture),
+        this font is replaced by its variant with only ASCII characters (512x512 texture).
+        Otherwise the font texture would be scaled down, making all texts blurry.
+        This would happen with the ancient software OpenGL 1.1 on virtual Windows
+        machines.
+        Other fonts in DefaultFontData (that applications may set,
+        like castle-model-viewer) are used as they are.
+
+        The decision is made when the default font is used for the first time,
+        so the OpenGL context should be created before loading the X3D Text nodes.
+
+        @exclude }
+      InternalMaxTextureSize: Cardinal;
+
     constructor Create(const AX3DName: string = ''; const ABaseUrl: String = ''); override;
     destructor Destroy; override;
 
@@ -740,6 +760,25 @@ var
   ] of TCastleFont;
 
 class function TFontStyleNode.GetDefaultFont(const Family: TX3DFontFamily; const Bold, Italic: Boolean): TCastleFont;
+
+  { Font data to use, see InternalMaxTextureSize for the rule. }
+  function DefaultFontDataForRenderer: TTextureFontData;
+  begin
+    Result := DefaultFontData[Family, Bold, Italic];
+    if (Result = Font_Default3d_Sans) and
+       (TFontStyleNode.InternalMaxTextureSize <> 0) and
+       ( (Result.Image.Width  > TFontStyleNode.InternalMaxTextureSize) or
+         (Result.Image.Height > TFontStyleNode.InternalMaxTextureSize) ) then
+    begin
+      WritelnLog('Font', 'Using default font for X3D Text with only ASCII characters, because maximum texture size %d is smaller than the font texture size %d x %d', [
+        TFontStyleNode.InternalMaxTextureSize,
+        Result.Image.Width,
+        Result.Image.Height
+      ]);
+      Result := Font_Default3d_Sans_Ascii;
+    end;
+  end;
+
 begin
   { Create TCastleFont on-demand, as it creates a texture,
     and we don't want to create all 3 * 2 * 2 font textures always,
@@ -747,7 +786,7 @@ begin
   if DefaultFont[Family, Bold, Italic] = nil then
   begin
     DefaultFont[Family, Bold, Italic] := TCastleFont.Create(nil);
-    DefaultFont[Family, Bold, Italic].Load(DefaultFontData[Family, Bold, Italic]);
+    DefaultFont[Family, Bold, Italic].Load(DefaultFontDataForRenderer);
   end;
   Result := DefaultFont[Family, Bold, Italic];
 end;

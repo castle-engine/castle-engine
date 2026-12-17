@@ -37,9 +37,9 @@ procedure CompileMacOS(const Compiler: TCompiler;
     executable, icon (if already in icns format) and data,
     otherwise we will copy them into the bundle.) }
 procedure CreateMacAppBundle(const Project: TCastleProject; const BundleParenPath: String;
-  const SymlinkToFiles: Boolean; out ExeInBundle: String);
+  const SymlinkToFiles: Boolean; out ExeInBundle: String); overload;
 procedure CreateMacAppBundle(const Project: TCastleProject; const BundleParenPath: String;
-  const SymlinkToFiles: Boolean);
+  const SymlinkToFiles: Boolean); overload;
 
 { Zip the bundle created by CreateMacAppBundle.
 

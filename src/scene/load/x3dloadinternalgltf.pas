@@ -1470,10 +1470,8 @@ var
 
   function GltfPhongMaterials: Boolean;
   begin
-    {$warnings off} // using deprecated GltfForcePhongMaterials to keep it working
     Result := GltfForcePhongMaterials or
       ((LoadOptions <> nil) and LoadOptions.GltfPhongMaterials);
-    {$warnings on}
   end;
 
   function ReadAppearance(const Material: TPasGLTF.TMaterial): TGltfAppearanceNode;
@@ -3162,16 +3160,37 @@ type
   { Cache for materials during save. Maps X3D material node to glTF material index. }
   TMaterialCache = {$ifdef FPC}specialize{$endif} TDictionary<TX3DNode, Integer>;
 
+  { Convert X3D lines (TLineSetNode, TIndexedLineSetNode) into glTF lines,
+    that is: pairs of vertex indexes, each pair is a segment.
+    Use by passing HandleRange to TAbstractGeometryNode.InternalMakeCoordRanges. }
+  TLineGeometryRangesHelper = class
+    { Add the segments here. }
+    Indices: TInt32List;
+    { X3D lines coordIndex, @nil if lines are not indexed. }
+    CoordIndex: TMFLong;
+    { X3D lines mode. }
+    Mode: TLineMode;
+    { Add to Indices the segments of one range of X3D lines. }
+    procedure HandleRange(const RangeNumber: Cardinal;
+      BeginIndex, EndIndex: Integer);
+  end;
+
   { Context for saving glTF. }
   TGltfSaveContext = class
     Document: TPasGLTF.TDocument;
     BufferBuilder: TGltfBufferBuilder;
     MaterialCache: TMaterialCache;
     function GetOrCreateMaterial(const Appearance: TAppearanceNode): Integer;
+    { Convert X3D geometry into a new glTF mesh.
+      Returns @false if this geometry type is not supported.
+      MeshIndex is the index of the new glTF mesh,
+      or -1 if nothing was saved (e.g. empty or invalid geometry). }
     function ProcessGeometry(const Geometry: TAbstractGeometryNode;
       const State: TX3DGraphTraverseState;
-      const MaterialIndex: Integer): Boolean;
-    procedure ProcessShape(const Shape: TShapeNode);
+      const MaterialIndex: Integer; out MeshIndex: Integer): Boolean;
+    { Convert X3D shape into a new glTF mesh.
+      Returns the index of the new glTF mesh, or -1 if nothing was saved. }
+    function ProcessShape(const Shape: TShapeNode): Integer;
     { Process X3D Node into glTF.
       In a correct X3D graph, argument should always be TAbstractChildNode. }
     function ProcessChildNode(const Node: TX3DNode): Integer;
@@ -3329,12 +3348,46 @@ begin
   MaterialCache.Add(Appearance, Result);
 end;
 
+procedure TLineGeometryRangesHelper.HandleRange(const RangeNumber: Cardinal;
+  BeginIndex, EndIndex: Integer);
+
+  { Vertex index at given position in the range. }
+  function VertexIndex(const I: Integer): Int32;
+  begin
+    if CoordIndex <> nil then
+      Result := CoordIndex.Items[I]
+    else
+      Result := I;
+  end;
+
+var
+  I: Integer;
+begin
+  if Mode = lmPair then
+  begin
+    // the last (unmatched) vertex is ignored
+    for I := 0 to (EndIndex - BeginIndex) div 2 - 1 do
+      Indices.AddRange([
+        VertexIndex(BeginIndex + 2 * I),
+        VertexIndex(BeginIndex + 2 * I + 1)
+      ]);
+  end else
+  begin
+    for I := BeginIndex to EndIndex - 2 do
+      Indices.AddRange([VertexIndex(I), VertexIndex(I + 1)]);
+    // close the loop, unless it is just one segment
+    if (Mode = lmLoop) and (EndIndex - BeginIndex > 2) then
+      Indices.AddRange([VertexIndex(EndIndex - 1), VertexIndex(BeginIndex)]);
+  end;
+end;
+
 function TGltfSaveContext.ProcessGeometry(const Geometry: TAbstractGeometryNode;
   const State: TX3DGraphTraverseState;
-  const MaterialIndex: Integer): Boolean;
+  const MaterialIndex: Integer; out MeshIndex: Integer): Boolean;
 var
   Mesh: TPasGLTF.TMesh;
   Primitive: TPasGLTF.TMesh.TPrimitive;
+  Mode: TPasGLTF.TMesh.TPrimitive.TMode;
   Positions: TVector3List;
   Normals: TVector3List;
   TexCoords: TVector2List;
@@ -3342,14 +3395,18 @@ var
   CoordNode: TCoordinateNode;
   NormalNode: TNormalNode;
   TexCoordNode: TTextureCoordinateNode;
+  Coords: TMFVec3f;
+  LinesHelper: TLineGeometryRangesHelper;
   I, J, FaceStart, FaceVertexCount: Integer;
   TriSet: TIndexedTriangleSetNode;
-  TriSetNonIndexed: TTriangleSetNode;
+  NonIndexedSet: TAbstractComposedGeometryNode;
   IndexedFaceSet: TIndexedFaceSetNode;
   CoordIndices: TInt32List;
   PosAccessor, NormAccessor, TexAccessor, IdxAccessor: Integer;
 begin
   Result := False;
+  MeshIndex := -1;
+  Mode := TPasGLTF.TMesh.TPrimitive.TMode.Triangles;
   Positions := nil;
   Normals := nil;
   TexCoords := nil;
@@ -3444,43 +3501,95 @@ begin
 
       Result := True;
     end
-    // Handle TTriangleSetNode (non-indexed)
-    else if Geometry is TTriangleSetNode then
+    // Handle TTriangleSetNode and TQuadSetNode (non-indexed)
+    else if (Geometry is TTriangleSetNode) or (Geometry is TQuadSetNode) then
     begin
-      TriSetNonIndexed := TTriangleSetNode(Geometry);
-      CoordNode := TriSetNonIndexed.Coord as TCoordinateNode;
+      NonIndexedSet := TAbstractComposedGeometryNode(Geometry);
+      CoordNode := NonIndexedSet.Coord as TCoordinateNode;
       if CoordNode = nil then Exit;
 
       Positions := TVector3List.Create;
       Positions.Assign(CoordNode.FdPoint.Items);
 
       // Get normals if available
-      if (TriSetNonIndexed.Normal <> nil) and (TriSetNonIndexed.Normal is TNormalNode) then
+      if (NonIndexedSet.Normal <> nil) and (NonIndexedSet.Normal is TNormalNode) then
       begin
-        NormalNode := TNormalNode(TriSetNonIndexed.Normal);
+        NormalNode := TNormalNode(NonIndexedSet.Normal);
         Normals := TVector3List.Create;
         Normals.Assign(NormalNode.FdVector.Items);
       end;
 
       // Get texture coordinates if available
-      if (TriSetNonIndexed.TexCoord <> nil) and (TriSetNonIndexed.TexCoord is TTextureCoordinateNode) then
+      if (NonIndexedSet.TexCoord <> nil) and (NonIndexedSet.TexCoord is TTextureCoordinateNode) then
       begin
-        TexCoordNode := TTextureCoordinateNode(TriSetNonIndexed.TexCoord);
+        TexCoordNode := TTextureCoordinateNode(NonIndexedSet.TexCoord);
         TexCoords := TVector2List.Create;
         TexCoords.Assign(TexCoordNode.FdPoint.Items);
       end;
+
+      { Split each quad into 2 triangles.
+        Remaining vertexes, if count is not a multiple of 4, are ignored. }
+      if Geometry is TQuadSetNode then
+      begin
+        Indices := TInt32List.Create;
+        for I := 0 to Positions.Count div 4 - 1 do
+          Indices.AddRange([4 * I, 4 * I + 1, 4 * I + 2, 4 * I, 4 * I + 2, 4 * I + 3]);
+      end;
+
+      Result := True;
+    end
+    // Handle TLineSetNode and TIndexedLineSetNode, as glTF lines
+    else if (Geometry is TLineSetNode) or (Geometry is TIndexedLineSetNode) then
+    begin
+      Coords := Geometry.InternalCoordinates(State);
+      if Coords = nil then Exit;
+
+      Positions := TVector3List.Create;
+      Positions.Assign(Coords.Items);
+
+      Indices := TInt32List.Create;
+      LinesHelper := TLineGeometryRangesHelper.Create;
+      try
+        LinesHelper.Indices := Indices;
+        LinesHelper.CoordIndex := Geometry.CoordIndexField; // nil for TLineSetNode
+        if Geometry is TLineSetNode then
+          LinesHelper.Mode := TLineSetNode(Geometry).Mode
+        else
+          LinesHelper.Mode := TIndexedLineSetNode(Geometry).Mode;
+        Geometry.InternalMakeCoordRanges(State, {$ifdef FPC}@{$endif} LinesHelper.HandleRange);
+      finally FreeAndNil(LinesHelper) end;
+      Mode := TPasGLTF.TMesh.TPrimitive.TMode.Lines;
 
       Result := True;
     end;
 
     if not Result then Exit;
 
+    { Nothing to save. Note that empty Indices would make glTF primitive
+      non-indexed (using all vertexes in order), so avoid this too. }
+    if (Positions.Count = 0) or
+       ((Indices <> nil) and (Indices.Count = 0)) then
+      Exit;
+
+    // Invalid indexes would make invalid glTF
+    if Indices <> nil then
+      for I := 0 to Indices.Count - 1 do
+        if (Indices[I] < 0) or (Indices[I] >= Positions.Count) then
+        begin
+          WritelnWarning('glTF', 'Invalid vertex index %d (only %d vertexes) in %s, not saving it', [
+            Indices[I],
+            Positions.Count,
+            Geometry.NiceName
+          ]);
+          Exit;
+        end;
+
     // Create mesh and primitive
     Mesh := TPasGLTF.TMesh.Create(Document);
     Mesh.Name := Geometry.X3DName;
 
     Primitive := TPasGLTF.TMesh.TPrimitive.Create(Document);
-    Primitive.Mode := TPasGLTF.TMesh.TPrimitive.TMode.Triangles;
+    Primitive.Mode := Mode;
     Primitive.Material := MaterialIndex;
 
     // Add position accessor
@@ -3516,6 +3625,7 @@ begin
 
     Mesh.Primitives.Add(Primitive);
     Document.Meshes.Add(Mesh);
+    MeshIndex := Document.Meshes.Count - 1;
   finally
     FreeAndNil(Positions);
     FreeAndNil(Normals);
@@ -3524,16 +3634,26 @@ begin
   end;
 end;
 
-procedure TGltfSaveContext.ProcessShape(const Shape: TShapeNode);
+function TGltfSaveContext.ProcessShape(const Shape: TShapeNode): Integer;
 var
   Geometry: TAbstractGeometryNode;
   ProxyState: TX3DGraphTraverseState;
   ProxyGeometry: TAbstractGeometryNode;
   MaterialIndex: Integer;
 begin
+  Result := -1;
   if Shape.Geometry = nil then Exit;
 
   Geometry := Shape.Geometry;
+
+  { Text proxy is a set of quads, that only make sense with the font texture.
+    We don't save it, it would be just a set of rectangles in glTF. }
+  if Geometry is TTextNode then
+  begin
+    WritelnWarning('glTF', 'Unsupported geometry: %s', [Geometry.ClassName]);
+    Exit;
+  end;
+
   MaterialIndex := GetOrCreateMaterial(Shape.Appearance);
 
   // Try to handle geometry directly
@@ -3541,14 +3661,14 @@ begin
   try
     ProxyState.ShapeNode := Shape;
 
-    if not ProcessGeometry(Geometry, ProxyState, MaterialIndex) then
+    if not ProcessGeometry(Geometry, ProxyState, MaterialIndex, Result) then
     begin
       // Try using Proxy
       ProxyGeometry := Geometry.Proxy(ProxyState);
       if ProxyGeometry <> nil then
       begin
         try
-          if not ProcessGeometry(ProxyGeometry, ProxyState, MaterialIndex) then
+          if not ProcessGeometry(ProxyGeometry, ProxyState, MaterialIndex, Result) then
             WritelnWarning('glTF', 'Unsupported geometry: %s, proxy to %s', [
               Geometry.ClassName,
               ProxyGeometry.ClassName
@@ -3581,13 +3701,11 @@ begin
   if Node is TShapeNode then
   begin
     Shape := TShapeNode(Node);
-    ProcessShape(Shape);
 
-    // Create a node for this shape
+    // Create a node for this shape, without a mesh (-1) if nothing was saved
     GltfNode := TPasGLTF.TNode.Create(Document);
     GltfNode.Name := Shape.X3DName;
-    if Document.Meshes.Count > 0 then
-      GltfNode.Mesh := Document.Meshes.Count - 1;
+    GltfNode.Mesh := ProcessShape(Shape);
     Document.Nodes.Add(GltfNode);
     Result := Document.Nodes.Count - 1;
   end else

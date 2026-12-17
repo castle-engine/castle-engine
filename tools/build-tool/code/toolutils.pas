@@ -251,7 +251,7 @@ begin
     This is good for FPC >= 3.2.2. }
   Handler := TFindLinkResHandler.Create;
   try
-    FindFiles(Path, 'linkfiles*.res', false, @Handler.FoundFile, []);
+    FindFiles(Path, 'linkfiles*.res', false, {$ifdef FPC}@{$endif}Handler.FoundFile, []);
     Result := Handler.FileName;
     if Result <> '' then
       Exit;
@@ -261,7 +261,7 @@ begin
     This is good for FPC development between 3.2.0 and 3.2.2. }
   Handler := TFindLinkResHandler.Create;
   try
-    FindFiles(Path, 'link*.res', false, @Handler.FoundFile, []);
+    FindFiles(Path, 'link*.res', false, {$ifdef FPC}@{$endif}Handler.FoundFile, []);
     Result := Handler.FileName;
     if Result <> '' then
       Exit;
@@ -292,7 +292,7 @@ begin
   Handler := TDeleteLinkResHandler.Create;
   try
     //FindFiles(Path, 'linkfiles*.res', false, @Handler.FoundFile, []);
-    FindFiles(Path, 'link*.res', false, @Handler.FoundFile, []);
+    FindFiles(Path, 'link*.res', false, {$ifdef FPC}@{$endif}Handler.FoundFile, []);
   finally FreeAndNil(Handler) end;
 end;
 
