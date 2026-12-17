@@ -141,6 +141,12 @@ procedure WritelnWarningOnce(var WarningDone: Boolean;
 procedure WritelnWarningOnce(var WarningDone: Boolean;
   const Category: string; const MessageBase: String; const Args: array of const); overload;
 
+{ Shortcut to output a warning, but only TimesToShow times.
+  Decrements TimesToShow each time it is called.
+  When TimesToShow reaches 0, further warnings of this type are suppressed. }
+procedure WritelnWarningMaxTimes(var TimesToShow: Cardinal;
+  const Category, Msg: String; const Args: array of const);
+
 var
   { Dump backtrace (call stack) with each log.
     Displaying line info requires compiling your program with -gl.
@@ -570,6 +576,21 @@ begin
   begin
     WritelnWarning(Category, MessageBase, Args);
     WarningDone := true;
+  end;
+end;
+
+procedure WritelnWarningMaxTimes(var TimesToShow: Cardinal;
+  const Category, Msg: String; const Args: array of const);
+var
+  FinalMsg: String;
+begin
+  if TimesToShow > 0 then
+  begin
+    Dec(TimesToShow);
+    FinalMsg := Format(Msg, Args);
+    if TimesToShow = 0 then
+      FinalMsg := FinalMsg + ' [suppressing further warnings of this type]';
+    WritelnWarning(Category, FinalMsg);
   end;
 end;
 
