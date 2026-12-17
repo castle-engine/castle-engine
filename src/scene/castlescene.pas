@@ -246,7 +246,7 @@ type
       and this is not concerned whether the scene or shapes are 2-manifold. }
     function EffectiveCastShadowVolumes: Boolean;
 
-    procedure PrepareGeneratedTexture(const GeneratedTexture: TGeneratedTexture);
+    procedure PrepareGeneratedTexture(const GeneratedTextureNode: TAbstractTextureNode);
   private
     PreparedShapesResources, PreparedRender: Boolean;
   protected
@@ -1019,9 +1019,9 @@ begin
 end;
 
 procedure TCastleScene.PrepareGeneratedTexture(
-  const GeneratedTexture: TGeneratedTexture);
+  const GeneratedTextureNode: TAbstractTextureNode);
 begin
-  TTextureResources.Prepare(RenderOptions, GeneratedTexture.TextureNode);
+  TTextureResources.Prepare(RenderOptions, GeneratedTextureNode);
 end;
 
 procedure TCastleScene.PrepareResources(
@@ -1112,7 +1112,7 @@ var
     I: Integer;
   begin
     for I := 0 to GeneratedTextures.Count - 1 do
-      PrepareGeneratedTexture(GeneratedTextures[I]);
+      PrepareGeneratedTexture(GeneratedTextures[I].TextureNode);
   end;
 
 var
@@ -1693,7 +1693,7 @@ procedure TCastleScene.Update(const SecondsPassed: Single; var RemoveMe: TRemove
 
     for I := 0 to GeneratedTextures.Count - 1 do
     begin
-      PrepareGeneratedTexture(GeneratedTextures.L[I]);
+      PrepareGeneratedTexture(GeneratedTextures.L[I].TextureNode);
 
       { Note: This will be nil for TGeneratedShadowMapNode. }
       Shape := TGLShape(GeneratedTextures.L[I].Shape);
