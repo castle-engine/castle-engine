@@ -384,15 +384,6 @@ begin
   Result := Names[C];
 end;
 
-{$ifdef weg}
-function StringToCompiler(const S: String): TCompiler;
-begin
-  for Result in TCompiler do
-    if SameText(CompilerToString(Result), S) then
-      Exit;
-  raise Exception.CreateFmt('Invalid compiler name "%s"', [S]);
-end;
-{$endif}
 function StringToCompiler(const S: String): TCompiler;
 var
   C: TCompiler;
