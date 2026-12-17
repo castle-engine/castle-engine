@@ -78,9 +78,9 @@
             },
             "TranslationPersistent" : {
               "$$ClassName" : "TCastleVector3Persistent",
-              "X" : 4.9858692169189453E+001,
+              "X" : 2.8793987274169922E+001,
               "Y" : 6.0397877693176270E+000,
-              "Z" : -8.7895298004150391E-001
+              "Z" : -2.9888122558593750E+001
             }
           },
           {
@@ -203,8 +203,8 @@
                 },
                 "RotationPersistent" : {
                   "$$ClassName" : "TCastleVector4RotationPersistent",
-                  "W" : 1.6799885034561157E+000,
-                  "Y" : 1.0000000000000000E+000
+                  "W" : 1.8072322607040405E+000,
+                  "Y" : 9.9999994039535522E-001
                 },
                 "Size" : 2.0000000000000000E+000,
                 "Text" : [
@@ -353,8 +353,8 @@
                 },
                 "RotationPersistent" : {
                   "$$ClassName" : "TCastleVector4RotationPersistent",
-                  "W" : 1.6799885034561157E+000,
-                  "Y" : 1.0000000000000000E+000
+                  "W" : 1.8072322607040405E+000,
+                  "Y" : 9.9999994039535522E-001
                 },
                 "Size" : 2.0000000000000000E+000,
                 "Text" : [
@@ -496,6 +496,27 @@
                   "Z" : -1.1949972152709961E+001
                 },
                 "Url" : "castle-data:/fence.png"
+              },
+              {
+                "$$ClassName" : "TCastleDirectionalLight",
+                "Exists" : false,
+                "Name" : "DirectionalLight1",
+                "RotationPersistent" : {
+                  "$$ClassName" : "TCastleVector4RotationPersistent",
+                  "W" : 5.4975781440734863E+000,
+                  "X" : 9.9999541044235229E-001
+                },
+                "ShadowMap" : {
+                  "$$ClassName" : "TCastleShadowMap"
+                },
+                "Shadows" : true,
+                "ShadowsTechnique" : "stMaps",
+                "TranslationPersistent" : {
+                  "$$ClassName" : "TCastleVector3Persistent",
+                  "X" : 2.6826129913330078E+001,
+                  "Y" : 7.6247196197509766E+000,
+                  "Z" : 4.7212305068969727E+000
+                }
               }
             ]
           }
@@ -525,21 +546,21 @@
         },
         "RotationPersistent" : {
           "$$ClassName" : "TCastleVector4RotationPersistent",
-          "W" : 1.7366131544113159E+000,
-          "X" : -2.2342295944690704E-001,
-          "Y" : 9.4337338209152222E-001,
-          "Z" : 2.4521191418170929E-001
+          "W" : 1.8661553859710693E+000,
+          "X" : -2.1513161063194275E-001,
+          "Y" : 9.3918496370315552E-001,
+          "Z" : 2.6767507195472717E-001
         },
         "ScalePersistent" : {
           "$$ClassName" : "TCastleVector3Persistent",
-          "Y" : 1.0000001192092896E+000,
-          "Z" : 1.0000001192092896E+000
+          "X" : 9.9999994039535522E-001,
+          "Y" : 9.9999994039535522E-001
         },
         "TranslationPersistent" : {
           "$$ClassName" : "TCastleVector3Persistent",
-          "X" : 6.1429248809814453E+001,
-          "Y" : 1.0239233016967773E+001,
-          "Z" : -3.4825229644775391E+000
+          "X" : 6.8937858581542969E+001,
+          "Y" : 1.7637075424194336E+001,
+          "Z" : -6.4420890808105469E+000
         }
       },
       "InternalDesignNavigations[dnFly]" : {
