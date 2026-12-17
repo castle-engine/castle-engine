@@ -214,7 +214,7 @@ begin
 
   { recursively scan children }
   if FileInfo.Directory then
-    FindFiles(FileInfo.AbsoluteName, '*', true, {$ifdef PFC}@{$endif}F.AddChildFile, []);
+    FindFiles(FileInfo.AbsoluteName, '*', true, {$ifdef FPC}@{$endif}F.AddChildFile, []);
 end;
 
 { TXcodeProject -------------------------------------------------------------- }
@@ -242,7 +242,7 @@ begin
   Files.Add(TopLevelDir);
 
   { recursively scan children }
-  FindFiles(InclPathDelim(Path) + Name, '*', true, {$ifdef PFC}@{$endif}TopLevelDir.AddChildFile, []);
+  FindFiles(InclPathDelim(Path) + Name, '*', true, {$ifdef FPC}@{$endif}TopLevelDir.AddChildFile, []);
 end;
 
 function TXcodeProject.SectionPBXFileReference: string;
