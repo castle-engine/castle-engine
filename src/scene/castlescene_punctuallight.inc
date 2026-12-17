@@ -234,11 +234,29 @@ begin
 end;
 
 procedure TCastleShadowMap.SetSize(const Value: Integer);
+var
+  ReinitializeRendererResources: Boolean;
+  RenderOptions: TCastleRenderOptions;
 begin
   if FSize <> Value then
   begin
     FSize := Value;
+
+    { TODO: Doing the explicit TTextureResources.Unprepare/Prepare should
+      not be necessary. Merely changing FNode.Size should be enough. }
+    ReinitializeRendererResources :=
+      (FNode.InternalRendererResource <> nil) and
+      (FNode.Scene <> nil);
+    if ReinitializeRendererResources then
+      TTextureResources.Unprepare(FNode);
+
     FNode.Size := FSize;
+
+    if ReinitializeRendererResources then
+    begin
+      RenderOptions := (FNode.Scene as TCastleScene).RenderOptions;
+      TTextureResources.Prepare(RenderOptions, FNode);
+    end;
   end;
 end;
 
