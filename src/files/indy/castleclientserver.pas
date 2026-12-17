@@ -18,7 +18,7 @@
   See https://castle-engine.io/multi_player#indy .
 
   On Android, it requires adding
-  @url(https://castle-engine.io/android-Services
+  @url(https://castle-engine.io/android_services
   client_server service in your project).
   On other platforms, it requires having
   @url(http://www.indyproject.org/ Indy) available. }
