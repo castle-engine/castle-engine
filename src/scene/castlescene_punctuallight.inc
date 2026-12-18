@@ -98,7 +98,8 @@ type
     destructor Destroy; override;
     function PropertySections(const PropertyName: String): TPropertySections; override;
 
-    { Update shadow map now. Use only when @link(AutomaticUpdate) is @false. }
+    { Update shadow map at the soonest possible moment.
+      Use this only when @link(AutomaticUpdate) is @false, ignored otherwise. }
     procedure Update;
 
   published
