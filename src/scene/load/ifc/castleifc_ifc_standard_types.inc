@@ -149,6 +149,7 @@
   // forward declarations
   TIfcRepresentationItem = class;
   TIfcStyledItem = class;
+  TIfcSurfaceStyle = class;
   TIfcRelAggregatesList = class;
   TIfcProductList = class;
   TIfcRelVoidsElement = class;
@@ -314,7 +315,11 @@
   published
     property Name: TIfcLabel read FName write FName;
   end;
-  TIfcPresentationStyleList = {$ifdef FPC}specialize{$endif} TObjectList<TIfcPresentationStyle>;
+  TIfcPresentationStyleList = class({$ifdef FPC}specialize{$endif} TObjectList<TIfcPresentationStyle>)
+  public
+    { First TIfcSurfaceStyle on the list, @nil if none. }
+    function SurfaceStyle: TIfcSurfaceStyle;
+  end;
 
   { Collection of all those items, that are assigned to a single layer.
     This is either TIfcRepresentationItem or TIfcRepresentation.
@@ -389,6 +394,11 @@
     function BuildNode(const Mapping: TCastleIfcMapping;
       const ParentProduct: TIfcProduct;
       const LitAppearance, UnlitAppearance: TAppearanceNode): TAbstractChildNode; virtual;
+
+    { Surface style assigned to this item by an IfcStyledItem
+      (see StyledByItem). @nil if none.
+      Use this for geometric items, like TIfcExtrudedAreaSolid. }
+    function AssignedSurfaceStyle: TIfcSurfaceStyle;
   published
     { Assignment of the representation item to a single or multiple layer(s).
       @nil if none. }
@@ -426,6 +436,11 @@
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+
+    { Surface style held by this styled item (first TIfcSurfaceStyle in Styles).
+      @nil if none.
+      It is assigned to Item, or describes a material (when Item is @nil). }
+    function SurfaceStyle: TIfcSurfaceStyle;
   published
     { A geometric representation item to which the style is assigned.
       May be @nil, e.g. when this describes the style of a material
@@ -1896,6 +1911,14 @@
 
     Spec: https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/lexical/IfcMaterialSelect.htm }
   TIfcMaterialSelect = class(TIfcPersistent)
+  public
+    { Surface style (color, transparency, textures) of this material,
+      @nil if none. Descendants override it for all kinds of
+      IfcRelAssociatesMaterial.RelatingMaterial
+      (material, layer set, profile set, constituent set, their usages...).
+      For sets, we use the first material that has a surface style,
+      as we have only one appearance for the whole product. }
+    function SurfaceStyle: TIfcSurfaceStyle; virtual;
   end;
 
   { General supertype for all material related information items in IFC
@@ -1930,6 +1953,8 @@
     FForProfileSet: TIfcMaterialProfileSet;
     FCardinalPoint: Integer;
     FReferenceExtent: TIfcPositiveLengthMeasure;
+  public
+    function SurfaceStyle: TIfcSurfaceStyle; override;
   published
     { The IfcMaterialProfileSet set to which the usage is applied. }
     property ForProfileSet: TIfcMaterialProfileSet read FForProfileSet write FForProfileSet;
@@ -2019,6 +2044,11 @@
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     function BuildNode(const Mapping: TCastleIfcMapping): TTransformNode; virtual;
+
+    { Surface style from the material associated with this object
+      (by IfcRelAssociatesMaterial). @nil if none.
+      TIfcObject overrides it to also look at the object type. }
+    function SurfaceStyle: TIfcSurfaceStyle; virtual;
   published
     { Reference to the relationship objects, that assign
       (by an association relationship) other subtypes of IfcObject to
@@ -2106,6 +2136,7 @@
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+    function SurfaceStyle: TIfcSurfaceStyle; override;
   published
     { The type denotes a particular type that indicates the object further. }
     property ObjectType: TIfcLabel read FObjectType write FObjectType;
@@ -5968,6 +5999,8 @@
     {$ifdef CASTLE_IFC_INVERSE_PROPS}
     FToMaterialProfileSet: TIfcMaterialProfileSet;
     {$endif CASTLE_IFC_INVERSE_PROPS}
+  public
+    function SurfaceStyle: TIfcSurfaceStyle; override;
   published
     { The name by which the material profile is known. }
     property Name: TIfcLabel read FName write FName;
@@ -6008,6 +6041,7 @@
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+    function SurfaceStyle: TIfcSurfaceStyle; override;
   published
     { The name by which the material profile set is known. }
  	  property Name: TIfcLabel read FName write FName;
@@ -6081,6 +6115,7 @@
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+    function SurfaceStyle: TIfcSurfaceStyle; override;
   published
     { Name of the material. }
     property Name: TIfcLabel read FName write FName;
@@ -6126,6 +6161,8 @@
     FFraction: TIfcNormalisedRatioMeasure;
     FCategory: TIfcLabel;
     FToMaterialConstituentSet: TIfcMaterialConstituentSet;
+  public
+    function SurfaceStyle: TIfcSurfaceStyle; override;
   published
     { The name by which the material constituent is known. }
     property Name: TIfcLabel read FName write FName;
@@ -6161,6 +6198,7 @@
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+    function SurfaceStyle: TIfcSurfaceStyle; override;
   published
     { Name by which the constituent set is known. }
     property Name: TIfcLabel read FName write FName;
@@ -6186,6 +6224,8 @@
     FCategory: TIfcLabel;
     FPriority: Integer;
     FToMaterialLayerSet: TIfcMaterialLayerSet;
+  public
+    function SurfaceStyle: TIfcSurfaceStyle; override;
   published
     { Optional reference to the material from which the layer is constructed. }
     property Material: TIfcMaterial read FMaterial write FMaterial;
@@ -6229,6 +6269,7 @@
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+    function SurfaceStyle: TIfcSurfaceStyle; override;
   published
     { Identification of the IfcMaterialLayer's from which the IfcMaterialLayerSet is composed. }
     property MaterialLayers: TIfcMaterialLayerList read FMaterialLayers;
@@ -6260,6 +6301,8 @@
     FDirectionSense: TIfcDirectionSenseEnum;
     FOffsetFromReferenceLine: TIfcLengthMeasure;
     FReferenceExtent: TIfcPositiveLengthMeasure;
+  public
+    function SurfaceStyle: TIfcSurfaceStyle; override;
   published
     { The IfcMaterialLayerSet set to which the usage is applied. }
     property ForLayerSet: TIfcMaterialLayerSet read FForLayerSet write FForLayerSet;
