@@ -1,0 +1,88 @@
+#X3D V3.2 utf8
+PROFILE Interchange
+
+# Simulation of how TCastleSpotLight would work with shadow maps enabled.
+# TODO: We should never need to write such X3D file, TCastleSpotLight should allow this.
+# TODO: Moveover, box here is just for test.
+
+SpotLight {
+  color 1 1 0.5
+  beamWidth 0.9
+  cutOffAngle 1
+  direction -0 -1 0
+  location -25 10 0
+  defaultShadowMap GeneratedShadowMap {
+    update "ALWAYS"
+    size 1024
+    #scale 4
+  }
+  shadows TRUE
+}
+
+# floor
+Transform {
+  translation -25 -2 0
+  children [
+    Shape {
+      appearance Appearance {
+        material Material { }
+      }
+      geometry Box {
+        size 10 0.01 10
+      }
+    }
+  ]
+}
+
+# sphere above the floor
+
+Transform {
+  translation -25 0 2
+  children [
+    Shape {
+      appearance Appearance {
+        material Material { }
+      }
+      geometry Sphere { }
+    }
+  ]
+}
+
+Transform {
+  translation -25 0 -3
+  children [
+    Shape {
+      appearance Appearance {
+        material PhysicalMaterial { }
+      }
+      geometry Sphere { }
+    }
+  ]
+}
+
+# sphere above the empty space (floor in TCastleViewport, another scene)
+
+Transform {
+  translation -35 0 2
+  children [
+    Shape {
+      appearance Appearance {
+        material Material { }
+      }
+      geometry Sphere { }
+    }
+  ]
+}
+
+Transform {
+  translation -35 0 -3
+  children [
+    Shape {
+      appearance Appearance {
+        material PhysicalMaterial { }
+      }
+      geometry Sphere { }
+    }
+  ]
+}
+

@@ -901,7 +901,7 @@ begin
       FpcOptions.Add('-CpARMV7A');
 
       { Necessary to work fast.
-        See https://castle-engine.io/android-FAQ#notes-about-compiling-with-hard-floats--cfvfpv3 }
+        See https://castle-engine.io/android_faq#_notes_about_compiling_with_hard_floats_cfvfpv3 }
       FpcOptions.Add('-CfVFPV3');
 
       { This allows to "sacrifice precision for performance"

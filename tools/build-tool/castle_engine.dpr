@@ -16,6 +16,9 @@
 { Build and package tool for Castle Game Engine programs.
   Call with --help for detailed usage instructions.
 }
+program castle_engine;
+
+{$apptype CONSOLE}
 
 program castle_engine;
 {$apptype CONSOLE}

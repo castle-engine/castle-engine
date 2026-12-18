@@ -2079,14 +2079,15 @@ begin
         Writeln(R.RelativeFileName + ' (' + SizeToStr(R.Size) + ')');
       end;
 
+      // these are unused when RemoveMask = '', but initialize them to avoid Delphi warnings
+      RemovedSize := 0;
+      RemovedCount := 0;
       if RemoveMask <> '' then
       begin
         Writeln;
         Writeln('Removing:');
         Writeln;
 
-        RemovedSize := 0;
-        RemovedCount := 0;
         for R in DetectUnusedData.UnusedData do
           if IsWild(R.RelativeFileName, RemoveMask, not FileNameCaseSensitive) then
           begin

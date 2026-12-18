@@ -15,7 +15,7 @@
 
 { Key and mouse shortcuts (TInputShortcut) and global management of them.
 
-  See https://castle-engine.io/manual_key_mouse.php for overview.
+  See https://castle-engine.io/view_events about handling keys and mouse in views.
 
   TInputShortcut instance represents a key/mouse shortcut.
   Instances of this class are spread throughout the engine.
