@@ -96,6 +96,23 @@
     function Equals(SecondValue: TObject): boolean; override;
   end;
 
+  { Light casting shadow volumes, see @link(TCastleViewport.ShadowVolumes).
+    @exclude Internal. }
+  TShadowVolumesLight = record
+    LightNode: TAbstractPunctualLightNode;
+    { Light position (with W = 1) or direction (with W = 0) in world space. }
+    GlobalPosition: TVector4;
+  end;
+  PShadowVolumesLight = ^TShadowVolumesLight;
+
+  { Lights casting shadow volumes, see @link(TCastleViewport.ShadowVolumes).
+    @exclude Internal. }
+  TShadowVolumesLightList = class({$ifdef FPC}specialize{$endif} TStructList<TShadowVolumesLight>)
+  public
+    { Find given light node. Return -1 if not found. }
+    function IndexOfLightNode(const Node: TAbstractLightNode): Integer;
+  end;
+
 {$endif read_interface}
 
 {$ifdef read_implementation}
@@ -299,6 +316,14 @@ function TLightInstancesList.IndexOfNode(Node: TAbstractLightNode): integer;
 begin
   for Result := 0 to Count - 1 do
     if L[Result].Node = Node then
+      Exit;
+  Result := -1;
+end;
+
+function TShadowVolumesLightList.IndexOfLightNode(const Node: TAbstractLightNode): Integer;
+begin
+  for Result := 0 to Count - 1 do
+    if L[Result].LightNode = Node then
       Exit;
   Result := -1;
 end;
