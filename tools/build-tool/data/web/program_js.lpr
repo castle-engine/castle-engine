@@ -222,6 +222,15 @@ type
     DataDownload, WasmDownload: TFileDownload;
     { We already showed a fatal error, ignore everything else. }
     Failed: Boolean;
+    { WebAssembly program wrote that it has an unhandled exception,
+      we wait for the line with the exception message. }
+    WasmCrashing: Boolean;
+
+    { Check whether the browser can create WebGL context.
+      Without it, the application cannot render anything. }
+    function WebGLAvailable: Boolean;
+    { Show (as fatal error) that the WebAssembly program stopped with given error. }
+    procedure ShowWasmCrash(const ErrorMessage: String);
 
     function DoBeforeStart(Sender: TObject;
       ADescriptor: TWebAssemblyStartDescriptor): Boolean;
@@ -259,8 +268,77 @@ begin
 end;
 
 procedure TMyApplication.DoWrite(Sender: TObject; aOutput: String);
+var
+  Line: String;
 begin
   Writeln(aOutput);
+
+  { Detect that WebAssembly program stopped because of an error.
+    The program then only writes the error to the output (FPC RTL does it
+    on unhandled exception or runtime error) and stops,
+    so without this, user would see "Starting application..." forever
+    and would need to look at the console to know what happened. }
+  Line := Trim(aOutput);
+  if Pos('An unhandled exception occurred', Line) = 1 then
+    WasmCrashing := true
+  else
+  if WasmCrashing and (Pos('Exception: ', Line) = 1) then
+    ShowWasmCrash(Copy(Line, Length('Exception: ') + 1, MaxInt))
+  else
+  if Pos('Runtime error ', Line) = 1 then
+    ShowWasmCrash(Line);
+end;
+
+const
+  WebGLHint =
+    'This application needs WebGL, which your browser cannot use now.' + HtmlNL +
+    'Make sure that graphics (hardware) acceleration is enabled in the browser settings, ' +
+    'restart the browser completely, and update your graphics card drivers.' + HtmlNL +
+    'You can check whether WebGL works at <a href="https://get.webgl.org/" class="link-light">https://get.webgl.org/</a>.';
+
+function EscapeHtml(const S: String): String;
+begin
+  Result := S;
+  Result := StringReplace(Result, '&', '&amp;', [rfReplaceAll]);
+  Result := StringReplace(Result, '<', '&lt;', [rfReplaceAll]);
+  Result := StringReplace(Result, '>', '&gt;', [rfReplaceAll]);
+end;
+
+procedure TMyApplication.ShowWasmCrash(const ErrorMessage: String);
+var
+  Message: String;
+begin
+  if Failed then
+    Exit;
+  Message := 'The application stopped because of an error:' + HtmlNL +
+    EscapeHtml(ErrorMessage);
+  if Pos('WebGL', ErrorMessage) <> 0 then
+    Message := Message + HtmlNL + HtmlNL + WebGLHint
+  else
+    Message := Message + HtmlNL +
+      'See the Developer Tools (F12) console for more information.';
+  ShowFatalError(Message);
+end;
+
+function TMyApplication.WebGLAvailable: Boolean;
+var
+  Canvas: TJSHTMLCanvasElement;
+  Context, LoseContext: TJSObject;
+begin
+  Canvas := Document.createElement('canvas') as TJSHTMLCanvasElement;
+  Context := Canvas.getContext('webgl2');
+  if Context = nil then
+    Context := Canvas.getContext('webgl');
+  Result := Context <> nil;
+
+  { Release the test context now, browsers limit the number of WebGL contexts. }
+  if Result and isFunction(Context['getExtension']) then
+  begin
+    LoseContext := TJSObject(TJSFunction(Context['getExtension']).call(
+      Context, 'WEBGL_lose_context'));
+    if (LoseContext <> nil) and isFunction(LoseContext['loseContext']) then
+      TJSFunction(LoseContext['loseContext']).call(LoseContext);
+  end;
 end;
 
 destructor TMyApplication.Destroy;
@@ -279,6 +357,19 @@ procedure TMyApplication.DoRun;
   end;
 
 begin
+  { Terminate doesn't really do anything we critically need
+    (Application.Run ends anyway), but makes it clear that we're done by setting
+    Terminated = true. }
+  Terminate;
+
+  { Do not make user wait for the download, if we know the application
+    cannot work. }
+  if not WebGLAvailable then
+  begin
+    ShowFatalError(WebGLHint);
+    Exit;
+  end;
+
   { We download the application data from pas2js,
     and pass it to the WebAssembly program by setting a global
     variable.
@@ -296,11 +387,6 @@ begin
     '${EXECUTABLE_NAME}.wasm${RANDOM_URL_SUFFIX}');
   DataDownload.Start;
   WasmDownload.Start;
-
-  { Terminate doesn't really do anything we critically need
-    (Application.Run ends anyway), but makes it clear that we're done by setting
-    Terminated = true. }
-  Terminate;
 end;
 
 procedure TMyApplication.DownloadProgress(Sender: TObject);
