@@ -47,6 +47,9 @@ type
     { Shapes for which the same light (with Effect) has a different
       light number must not share a shader program. }
     procedure TestLightEffectsDifferentLightNumber;
+    { PLUG_bump_mapping_normal in an appearance's Effect decodes
+      the normal map's texel (here: X in the alpha channel). }
+    procedure TestBumpMappingNormalPlug;
   end;
 
 implementation
@@ -330,6 +333,104 @@ begin
       AssertTrue(PatchColor.X > 0.2);
       AssertTrue(PatchColor.Y < 0.05);
     end;
+
+    Window.Close;
+  finally DestroyWindowForTest(Window) end;
+end;
+
+procedure TTestCastleRendererInternalShader.TestBumpMappingNormalPlug;
+var
+  Window: TCastleWindow;
+
+  { Effect of an appearance reading the normal's X from the alpha channel
+    and calculating Z, like for DXT5 compressed normal maps ("DXT5nm"). }
+  function CreateNormalFromAlphaEffect: TEffectNode;
+  const
+    EffectCode =
+      'void PLUG_bump_mapping_normal(inout vec3 normal_tangent, const in vec4 normal_texel)' + LineEnding +
+      '{' + LineEnding +
+      '  normal_tangent.xy = vec2(normal_texel.a, normal_texel.g) * 2.0 - vec2(1.0);' + LineEnding +
+      '  normal_tangent.z = sqrt(max(0.0, 1.0 - dot(normal_tangent.xy, normal_tangent.xy)));' + LineEnding +
+      '}';
+  var
+    Part: TEffectPartNode;
+  begin
+    Result := TEffectNode.Create;
+    Result.Language := slGLSL;
+    Part := TEffectPartNode.Create;
+    Part.ShaderType := stFragment;
+    Part.Contents := EffectCode;
+    Result.SetParts([Part]);
+  end;
+
+  { A scene with a floor patch at (X, 0, 0) lit by its own point light
+    right above it. Its normal map is flat as RGB (0.5, 0.5, 1), but has 0
+    in the alpha channel: read with the effect above (WithPlug),
+    the normal points sideways, so the light from above doesn't light it. }
+  function CreateBumpyPatch(const X: Single; const WithPlug: Boolean): TCastleScene;
+  var
+    Root: TX3DRootNode;
+    Shape: TShapeNode;
+    Appearance: TAppearanceNode;
+    Material: TMaterialNode;
+    NormalMap: TPixelTextureNode;
+    Image: TRGBAlphaImage;
+    Box: TBoxNode;
+    Transform: TTransformNode;
+    Light: TPointLightNode;
+  begin
+    Root := TX3DRootNode.Create;
+
+    Image := TRGBAlphaImage.Create(4, 4);
+    Image.Clear(Vector4Byte(128, 128, 255, 0));
+    NormalMap := TPixelTextureNode.Create;
+    NormalMap.FdImage.Value := Image;
+
+    Material := TMaterialNode.Create;
+    Material.DiffuseColor := WhiteRGB;
+    Material.NormalTexture := NormalMap;
+    Appearance := TAppearanceNode.Create;
+    Appearance.Material := Material;
+    if WithPlug then
+      Appearance.SetEffects([CreateNormalFromAlphaEffect]);
+    Box := TBoxNode.CreateWithShape(Shape);
+    Box.Size := PatchSize;
+    Shape.Appearance := Appearance;
+    Transform := TTransformNode.Create;
+    Transform.Translation := Vector3(X, -0.1, 0);
+    Transform.AddChildren(Shape);
+    Root.AddChildren(Transform);
+
+    Light := TPointLightNode.Create;
+    Light.Global := false;
+    Light.Location := Vector3(X, 3, 0);
+    Light.Attenuation := Vector3(1, 0, 0);
+    Root.AddChildren(Light);
+
+    Result := TCastleScene.Create(Window);
+    Result.Load(Root, true);
+    Result.RenderOptions.PhongShading := true;
+    Result.RenderOptions.BumpMapping := bmBasic;
+  end;
+
+var
+  Viewport: TCastleViewport;
+begin
+  if not CanCreateWindowForTest then
+  begin
+    AbortTest;
+    Exit;
+  end;
+
+  Window := CreateWindowForTest;
+  try
+    Viewport := OpenWindowWithViewport(Window);
+
+    Viewport.Items.Add(CreateBumpyPatch(-PatchX, true));
+    Viewport.Items.Add(CreateBumpyPatch(PatchX, false));
+
+    AssertTrue(RenderedPatchColor(Window, Viewport, -PatchX).X < 0.05);
+    AssertTrue(RenderedPatchColor(Window, Viewport, PatchX).X > 0.3);
 
     Window.Close;
   finally DestroyWindowForTest(Window) end;
