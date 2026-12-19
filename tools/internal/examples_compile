@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ----------------------------------------------------------------------------
+# Compile Castle Game Engine projects (examples), some of them in parallel.
+# Used by "make examples".
+#
+# Usage, from the top-level CGE directory:
+#   tools/internal/examples_compile PROJECTS-LIST-FILE
+#
+# PROJECTS-LIST-FILE lists CastleEngineManifest.xml paths, one per line.
+#
+# Environment variables:
+#
+# - BUILD_TOOL (required): the build tool (castle-engine) to use.
+#
+# - CASTLE_ENGINE_TOOL_OPTIONS (optional): more options for the build tool,
+#   separated by spaces.
+#
+# - CASTLE_EXAMPLES_JOBS (optional, default 1): how many projects to compile
+#   at once. Only projects compiled by FPC directly are compiled in parallel,
+#   as each has its own castle-engine-output. Projects that use
+#   build_using_lazbuild="true" are compiled after them, one at a time,
+#   as lazbuild compiles the Lazarus packages they share.
+#
+# - CASTLE_CONSERVE_DISK_SPACE (optional): if "true", clean each project
+#   after compiling it. Useful in CI, where disk space is limited.
+# ----------------------------------------------------------------------------
+
+CASTLE_EXAMPLES_JOBS="${CASTLE_EXAMPLES_JOBS:-1}"
+CASTLE_CONSERVE_DISK_SPACE="${CASTLE_CONSERVE_DISK_SPACE:-}"
+read -r -a TOOL_OPTIONS <<< "${CASTLE_ENGINE_TOOL_OPTIONS:-}"
+
+# Run the build tool with TOOL_OPTIONS and the given arguments.
+# The ${A[@]+"${A[@]}"} form expands an empty array also with "set -u" in bash 3.
+build_tool ()
+{
+  "${BUILD_TOOL}" ${TOOL_OPTIONS[@]+"${TOOL_OPTIONS[@]}"} "$@"
+}
+
+# Compile (and clean, if CASTLE_CONSERVE_DISK_SPACE) one project.
+compile_one_unbuffered ()
+{
+  local MANIFEST="$1"
+  build_tool --project "${MANIFEST}" compile
+  if [[ "${CASTLE_CONSERVE_DISK_SPACE}" == 'true' ]]; then
+    build_tool --project "${MANIFEST}" clean
+  fi
+}
+
+# Compile one project, printing its output only once it finishes,
+# so that output of projects compiled at the same time is not mixed.
+# Calls this script with --compile-one-unbuffered, so it runs as a separate
+# process: inside a function whose exit status is tested, "set -e" would
+# not work.
+compile_one ()
+{
+  local MANIFEST="$1"
+  local OUTPUT
+  local STATUS=0
+  OUTPUT="$("$0" --compile-one-unbuffered "${MANIFEST}" 2>&1)" || STATUS=$?
+  echo "Compiling project ${MANIFEST}"
+  printf '%s\n' "${OUTPUT}"
+  if [[ "${STATUS}" -ne 0 ]]; then
+    echo "Failed to compile ${MANIFEST}"
+    # Exit status 255 makes xargs stop, not starting other projects.
+    exit 255
+  fi
+}
+
+# Internal modes, used when this script calls itself (see above).
+case "${1:-}" in
+  --compile-one)
+    compile_one "$2"
+    exit 0
+    ;;
+  --compile-one-unbuffered)
+    compile_one_unbuffered "$2"
+    exit 0
+    ;;
+esac
+
+PROJECTS_LIST="$1"
+PROJECTS_FPC="$(mktemp)"
+PROJECTS_LAZBUILD="$(mktemp)"
+trap 'rm -f "${PROJECTS_FPC}" "${PROJECTS_LAZBUILD}"' EXIT
+
+while read -r MANIFEST; do
+  if [[ "$(build_tool --project "${MANIFEST}" output build-using-lazbuild)" == 'true' ]]; then
+    echo "${MANIFEST}" >> "${PROJECTS_LAZBUILD}"
+  else
+    echo "${MANIFEST}" >> "${PROJECTS_FPC}"
+  fi
+done < "${PROJECTS_LIST}"
+
+# xargs options: short forms, as macOS (BSD) xargs has no long ones.
+# -n 1: one project per command, -P: how many at once,
+# -r: do nothing if the list is empty (GNU; macOS does this by default).
+echo "Compiling $(wc -l < "${PROJECTS_FPC}") projects using FPC, ${CASTLE_EXAMPLES_JOBS} at once"
+xargs -r -n 1 -P "${CASTLE_EXAMPLES_JOBS}" "$0" --compile-one < "${PROJECTS_FPC}"
+
+echo "Compiling $(wc -l < "${PROJECTS_LAZBUILD}") projects using lazbuild, one at a time"
+xargs -r -n 1 "$0" --compile-one < "${PROJECTS_LAZBUILD}"

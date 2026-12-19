@@ -213,6 +213,7 @@ begin
             '    Output some project information (determined by the manifest).' + NL +
             '    Next parameter determines the information:' + NL +
             '      author' + NL +
+            '      build-using-lazbuild' + NL +
             '      caption' + NL +
             '      executable-name' + NL +
             '      name' + NL +
