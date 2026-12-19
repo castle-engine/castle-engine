@@ -20,6 +20,9 @@ program castle_engine;
 
 {$apptype CONSOLE}
 
+program castle_engine;
+{$apptype CONSOLE}
+
 {$I castleconf.inc}
 
 { This adds icons and version info for Windows,
@@ -436,7 +439,7 @@ begin
     S := Format('The combination of operating system "%s" and processor "%s" is not possible (or not supported by FPC)',
       [OSToString(OS), CPUToString(CPU)]);
     if OS in AllWindowsOSes then
-      S += '. Note: in case of Windows 64-bit, remember to specify both OS and CPU like this: "--os=win64 --cpu=x86_64"';
+      S := S + ('. Note: in case of Windows 64-bit, remember to specify both OS and CPU like this: "--os=win64 --cpu=x86_64"');
     raise EInvalidParams.Create(S);
   end;
 

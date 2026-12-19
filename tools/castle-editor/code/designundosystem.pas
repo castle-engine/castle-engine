@@ -165,7 +165,7 @@ var
 begin
   Result := 0;
   for U in UndoHistory do
-    Result += U.Size;
+    Result := Result + (U.Size);
 end;
 
 procedure TUndoSystem.RecordUndo(const UndoData: TUndoData; const SavedSelection: TSavedSelection;
@@ -216,7 +216,7 @@ begin
   NewUndoHistorySize := UndoHistorySize;
   while (NewUndoHistorySize > MaxUndoHistorySize) and (UndoHistory.Count > 1) do
   begin
-    NewUndoHistorySize -= UndoHistory[0].Size;
+    NewUndoHistorySize := NewUndoHistorySize - (UndoHistory[0].Size);
     UndoHistory.Delete(0);
     Dec(CurrentUndo);
   end;

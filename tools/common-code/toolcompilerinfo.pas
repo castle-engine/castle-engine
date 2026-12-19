@@ -72,8 +72,8 @@ type
   This is right now used to make "bundled" FPC version work.
 
   @raises EExecutableNotFound When the exe is not found and ExceptionWhenMissing. }
-function FindExeFpcCompiler(const ExceptionWhenMissing: Boolean; out FpcStandardUnitsPath: String): String; overload;
-function FindExeFpcCompiler(const ExceptionWhenMissing: Boolean = true): String; overload;
+function FindExeFpcCompiler(const ExceptionWhenMissing: Boolean; out FpcStandardUnitsPath: String): String; {$ifndef FPC} overload; {$endif}
+function FindExeFpcCompiler(const ExceptionWhenMissing: Boolean = true): String; {$ifndef FPC} overload; {$endif}
 
 { Find the main executable of Lazarus IDE.
   This uses FindExeLazarus for common executable names like 'lazarus' or 'lazarus-ide'.
@@ -150,9 +150,9 @@ function FindDelphiPath(const ExceptionWhenMissing: Boolean;
 
 implementation
 
-uses CastleFilesUtils, CastleStringUtils, CastleLog,
+uses Classes, CastleFilesUtils, CastleStringUtils, CastleLog,
   CastleInternalArchitectures,
-  {$ifdef MSWINDOWS} Registry, {$endif}
+  {$ifdef MSWINDOWS} Windows, Registry, {$endif} // Windows: HKEY, HKEY_* (needed by Delphi)
   ToolCommonUtils;
 
 function FindExeFpc(const ExeNameList: array of String): String;
@@ -208,7 +208,7 @@ function PathExtendForFpcLazarus(const PathList: String): String;
     else
       { Add NewPart at the beginning, this way FPC explicitly specified
         in CGE editor "Preferences" should override FPC on PATH. }
-      Result := NewPart + PathSeparator + P;
+      Result := NewPart + {$ifdef FPC} PathSeparator {$else} PathSep {$endif} + P;
   end;
 
 var
@@ -235,16 +235,14 @@ procedure DoOutputEnvironment(const OutputKey: String);
 var
   StandardUnitsPath: String;
 begin
-  case OutputKey of
-    'fpc-exe':
-      Writeln(FindExeFpcCompiler(false));
-    'fpc-standard-units-path':
+  if OutputKey = 'fpc-exe' then
+      Writeln(FindExeFpcCompiler(false))
+  else if OutputKey = 'fpc-standard-units-path' then
     begin
       FindExeFpcCompiler(false, StandardUnitsPath);
       Writeln(StandardUnitsPath);
     end
     else raise Exception.CreateFmt('Unsupported output key: "%s"', [OutputKey]);
-  end;
 end;
 
 function FindExeFpcCompiler(const ExceptionWhenMissing: Boolean; out FpcStandardUnitsPath: String): String;
@@ -395,27 +393,34 @@ var
       Updates LargestKeyAsVersion, LargestKeyDelphiRootDir, LargestKeyDelphiApp. }
     procedure ScanRegistryForLargest(const RootKey: HKEY; const BasePath: UnicodeString);
     var
-      KeyName: UnicodeString;
-      KeyNames: TUnicodeStringArray;
+      KeyName: String;
+      { TStrings variant of GetKeyNames exists in both FPC and Delphi
+        (FPC-only: function GetKeyNames: TUnicodeStringArray). }
+      KeyNames: TStringList;
       KeyAsVersion: TDelphiVersion;
     begin
       R.RootKey := RootKey;
 
-      R.OpenKeyReadOnly(BasePath);
-      KeyNames := R.GetKeyNames;
-      R.CloseKey;
-
-      for KeyName in KeyNames do
-        if TDelphiVersion.TryFromString(UTF8Encode(KeyName), KeyAsVersion) and
-           (KeyAsVersion.LargerThanOrEqual(LargestKeyAsVersion)) then
+      KeyNames := TStringList.Create;
+      try
+        if R.OpenKeyReadOnly(BasePath) then
         begin
-          if RegistryReadDelphiVersion(BasePath + KeyName,
-            LargestKeyDelphiRootDir, LargestKeyDelphiApp) then
-          begin
-            LargestKeyAsVersion := KeyAsVersion;
-            //WritelnLog('Delphi %s found in %s', [LargestKeyAsVersion.ToString, LargestKeyDelphiRootDir]);
-          end;
+          R.GetKeyNames(KeyNames);
+          R.CloseKey;
         end;
+
+        for KeyName in KeyNames do
+          if TDelphiVersion.TryFromString(KeyName, KeyAsVersion) and
+             (KeyAsVersion.LargerThanOrEqual(LargestKeyAsVersion)) then
+          begin
+            if RegistryReadDelphiVersion(BasePath + KeyName,
+              LargestKeyDelphiRootDir, LargestKeyDelphiApp) then
+            begin
+              LargestKeyAsVersion := KeyAsVersion;
+              //WritelnLog('Delphi %s found in %s', [LargestKeyAsVersion.ToString, LargestKeyDelphiRootDir]);
+            end;
+          end;
+      finally FreeAndNil(KeyNames) end;
     end;
 
   begin { FindLargestDelphiVersion }

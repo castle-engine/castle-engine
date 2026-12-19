@@ -202,7 +202,7 @@ begin
   begin
     if Node.IsFunctionality then
     begin
-      OutputInterface +=
+      OutputInterface = OutputInterface + 
         Field.BeforePublicInterface +
         Field.ConditionsBegin +
         '    { ' + DocToPascal(Field.Documentation) + ' }' + NL +
@@ -211,7 +211,7 @@ begin
         Field.AfterPublicInterface;
     end else
     begin
-      OutputInterface +=
+      OutputInterface = OutputInterface +
         NL +
         Field.BeforePublicInterface +
         Field.ConditionsBegin +
@@ -221,7 +221,7 @@ begin
         Field.ConditionsEnd +
         Field.AfterPublicInterface;
 
-      OutputImplementation +=
+      OutputImplementation = OutputImplementation +
         NL +
         Field.ConditionsBegin +
         '  F' + Field.PascalNamePrefixed + ' := ' + Field.PascalClass + '.Create(Self, ''' + Field.X3DName + ''', ' + LowerCase(BoolToStr(Field.AccessType = atInputOnly, true)) + ');' + NL +
@@ -232,7 +232,7 @@ begin
   begin
     if Node.IsFunctionality then
     begin
-      OutputInterface +=
+      OutputInterface = OutputInterface +
         Field.BeforePublicInterface +
         Field.ConditionsBegin +
         '    { ' + DocToPascal(Field.Documentation) + ' }' + NL +
@@ -241,7 +241,7 @@ begin
         Field.AfterPublicInterface;
     end else
     begin
-      OutputInterface +=
+      OutputInterface = OutputInterface +
         NL +
         Field.ConditionsBegin +
         '    strict private F' + Field.PascalNamePrefixed + ': ' + Field.PascalClass + ';' + NL +
@@ -249,18 +249,18 @@ begin
         '    public property ' + Field.PascalNamePrefixed + ': ' + Field.PascalClass + ' read F' + Field.PascalNamePrefixed + ';' + NL +
         Field.ConditionsEnd;
 
-      FieldConfigure += '   ' + Field.PascalNamePrefixed + '.ChangeAlways := ' + Field.ChangeAlways + ';' + NL;
+      FieldConfigure := FieldConfigure + ('   ' + Field.PascalNamePrefixed + '.ChangeAlways := ' + Field.ChangeAlways + ';' + NL);
       if Field.Angle then
-        FieldConfigure += '   ' + Field.PascalNamePrefixed + '.Angle := true;' + NL;
+        FieldConfigure := FieldConfigure + ('   ' + Field.PascalNamePrefixed + '.Angle := true;' + NL);
       if Field.MustBeNonnegative then
-        FieldConfigure += '   ' + Field.PascalNamePrefixed + '.MustBeNonnegative := true;' + NL;
+        FieldConfigure := FieldConfigure + ('   ' + Field.PascalNamePrefixed + '.MustBeNonnegative := true;' + NL);
       if Field.WeakLink then
-        FieldConfigure += '   ' + Field.PascalNamePrefixed + '.WeakLink := true;' + NL;
+        FieldConfigure := FieldConfigure + ('   ' + Field.PascalNamePrefixed + '.WeakLink := true;' + NL);
       if Field.SetterBefore <> '' then
-        FieldConfigure += '   ' + Field.PascalNamePrefixed + '.OnBeforeValueChange := {$ifdef FPC}@{$endif}' + Field.SetterBefore + ';' + NL;
+        FieldConfigure := FieldConfigure + ('   ' + Field.PascalNamePrefixed + '.OnBeforeValueChange := {$ifdef FPC}@{$endif}' + Field.SetterBefore + ';' + NL);
       for VersionForAlternativeName := 0 to 4 do
         if Field.AlternativeNames[VersionForAlternativeName] <> '' then
-          FieldConfigure += '   ' + Field.PascalNamePrefixed + '.AddAlternativeName(''' + Field.AlternativeNames[VersionForAlternativeName] + ''', ' + IntToStr(VersionForAlternativeName) + ');' + NL;
+          FieldConfigure := FieldConfigure + ('   ' + Field.PascalNamePrefixed + '.AddAlternativeName(''' + Field.AlternativeNames[VersionForAlternativeName] + ''', ' + IntToStr(VersionForAlternativeName) + ');' + NL);
 
       FieldExposed := BoolToStr(Field.AccessType = atInputOutput, true);
 
@@ -279,7 +279,7 @@ begin
           AllowedChildrenNodesStr := Field.AllowedChildrenNodes.PascalTypesList
         else
           AllowedChildrenNodesStr := '[' + Field.AllowedChildrenNodes.PascalTypesList + ']';
-        OutputImplementation +=
+        OutputImplementation = OutputImplementation +
           NL +
           Field.ConditionsBegin +
           '  F' + Field.PascalNamePrefixed + ' := ' + Field.PascalClass + '.Create(Self, ' + FieldExposed + ', ''' + Field.X3DName + ''', ' + AllowedChildrenNodesStr + ');' + NL +
@@ -301,7 +301,7 @@ begin
         else
           FieldDefaultValue := Field.DefaultValue;
 
-        OutputImplementation +=
+        OutputImplementation = OutputImplementation +
           NL +
           Field.ConditionsBegin +
           '  F' + Field.PascalNamePrefixed + ' := ' + Field.PascalClass + '.Create(Self, ' + FieldExposed + ', ''' + Field.X3DName + ''', ' + FieldDefaultValue + ');' + NL +
@@ -411,8 +411,8 @@ begin
   if Count <> 0 then
   begin
     for I := 0 to Count - 2 do
-      Result += Items[I].PascalType + ', ';
-    Result += Items[Count - 1].PascalType;
+      Result := Result + (Items[I].PascalType + ', ');
+    Result := Result + (Items[Count - 1].PascalType);
   end;
 end;
 
@@ -795,10 +795,10 @@ var
       Inc(SeekPos);
       while (SeekPos <= Length(Line)) and (Line[SeekPos] <> ']') do
       begin
-        Field.DefaultValue += Line[SeekPos];
+        Field.DefaultValue := Field.DefaultValue + (Line[SeekPos]);
         Inc(SeekPos);
       end;
-      Field.DefaultValue += ']';
+      Field.DefaultValue := Field.DefaultValue + (']');
       Inc(SeekPos);
     end else
     { parse from " to matching " }
@@ -808,23 +808,23 @@ var
       Inc(SeekPos);
       while (SeekPos <= Length(Line)) and (Line[SeekPos] <> '"') do
       begin
-        Field.DefaultValue += Line[SeekPos];
+        Field.DefaultValue := Field.DefaultValue + (Line[SeekPos]);
         Inc(SeekPos);
       end;
-      Field.DefaultValue += '"';
+      Field.DefaultValue := Field.DefaultValue + ('"');
       Inc(SeekPos);
     end else
     if (Field.X3DType = 'SFVec2f') or
        (Field.X3DType = 'MFVec2f') then
     begin
       Field.DefaultValue := 'Vector2(' + NextToken(Line, SeekPos, WhiteSpaces);
-      Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces) + ')';
+      Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces) + ')');
     end else
     if (Field.X3DType = 'SFVec2d') or
        (Field.X3DType = 'MFVec2d') then
     begin
       Field.DefaultValue := 'Vector2Double(' + NextToken(Line, SeekPos, WhiteSpaces);
-      Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces) + ')';
+      Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces) + ')');
     end else
     if (Field.X3DType = 'SFColor') or
        (Field.X3DType = 'SFVec3f') or
@@ -832,15 +832,15 @@ var
        (Field.X3DType = 'MFVec3f') then
     begin
       Field.DefaultValue := 'Vector3(' + NextToken(Line, SeekPos, WhiteSpaces);
-      Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces);
-      Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces) + ')';
+      Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces));
+      Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces) + ')');
     end else
     if (Field.X3DType = 'SFVec3d') or
        (Field.X3DType = 'MFVec3d') then
     begin
       Field.DefaultValue := 'Vector3Double(' + NextToken(Line, SeekPos, WhiteSpaces);
-      Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces);
-      Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces) + ')';
+      Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces));
+      Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces) + ')');
     end else
     if (Field.X3DType = 'SFColorRGBA') or
        (Field.X3DType = 'SFVec4f') or
@@ -848,17 +848,17 @@ var
        (Field.X3DType = 'MFVec4f') then
     begin
       Field.DefaultValue := 'Vector4(' + NextToken(Line, SeekPos, WhiteSpaces);
-      Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces);
-      Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces);
-      Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces) + ')';
+      Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces));
+      Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces));
+      Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces) + ')');
     end else
     if (Field.X3DType = 'SFVec4d') or
        (Field.X3DType = 'MFVec4d') then
     begin
       Field.DefaultValue := 'Vector4Double(' + NextToken(Line, SeekPos, WhiteSpaces);
-      Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces);
-      Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces);
-      Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces) + ')';
+      Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces));
+      Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces));
+      Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces) + ')');
     end else
     if (Field.X3DType = 'SFMatrix3f') or
        (Field.X3DType = 'SFMatrix3d') or
@@ -880,14 +880,14 @@ var
       begin
         for I := 1 to 2 do
         begin
-          Field.DefaultValue += '    Vector3(' + NextToken(Line, SeekPos, WhiteSpaces);
-          Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces);
-          Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces) + '),' + NL;
+          Field.DefaultValue := Field.DefaultValue + ('    Vector3(' + NextToken(Line, SeekPos, WhiteSpaces));
+          Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces));
+          Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces) + '),' + NL);
         end;
 
-        Field.DefaultValue += '    Vector3(' + NextToken(Line, SeekPos, WhiteSpaces);
-        Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces);
-        Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces) + '));';
+        Field.DefaultValue := Field.DefaultValue + ('    Vector3(' + NextToken(Line, SeekPos, WhiteSpaces));
+        Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces));
+        Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces) + '));');
       end;
     end else
     if (Field.X3DType = 'SFMatrix4f') or
@@ -912,25 +912,25 @@ var
       begin
         for I := 1 to 3 do
         begin
-          Field.DefaultValue += '    Vector4(' + NextToken(Line, SeekPos, WhiteSpaces);
-          Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces);
-          Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces);
-          Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces) + '),' + NL;
+          Field.DefaultValue := Field.DefaultValue + ('    Vector4(' + NextToken(Line, SeekPos, WhiteSpaces));
+          Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces));
+          Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces));
+          Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces) + '),' + NL);
         end;
 
-        Field.DefaultValue += '    Vector4(' + NextToken(Line, SeekPos, WhiteSpaces);
-        Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces);
-        Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces);
-        Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces) + '));';
+        Field.DefaultValue := Field.DefaultValue + ('    Vector4(' + NextToken(Line, SeekPos, WhiteSpaces));
+        Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces));
+        Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces));
+        Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces) + '));');
       end;
     end else
     if (Field.X3DType = 'SFRotation') or
        (Field.X3DType = 'MFRotation') then
     begin
       Field.DefaultValue := 'Vector3(' + NextToken(Line, SeekPos, WhiteSpaces);
-      Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces);
-      Field.DefaultValue += ', ' + NextToken(Line, SeekPos, WhiteSpaces);
-      Field.DefaultValue += '), ' + NextToken(Line, SeekPos, WhiteSpaces);
+      Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces));
+      Field.DefaultValue := Field.DefaultValue + (', ' + NextToken(Line, SeekPos, WhiteSpaces));
+      Field.DefaultValue := Field.DefaultValue + ('), ' + NextToken(Line, SeekPos, WhiteSpaces));
     end else
     begin
       Field.DefaultValue := NextToken(Line, SeekPos, WhiteSpaces);
@@ -1241,7 +1241,7 @@ end;
 
 procedure THelperProcessor.NodeBegin(const Node: TX3DNodeInformation);
 begin
-  OutputPublicInterface +=
+  OutputPublicInterface = OutputPublicInterface +
     { CreateNode needs some doc, to avoid using template
       "Automatically generated node properties."
       as accidental documentation comment. }
@@ -1251,9 +1251,8 @@ begin
 
   if Node.Vrml1 then
   begin
-    OutputPublicInterface +=
-      '    class function ForVRMLVersion(const Version: TX3DVersion): Boolean; override;' + NL;
-    OutputCreateImplementation +=
+    OutputPublicInterface := OutputPublicInterface + ('    class function ForVRMLVersion(const Version: TX3DVersion): Boolean; override;' + NL);
+    OutputCreateImplementation =  OutputCreateImplementation +
       'class function ' + Node.PascalType + '.ForVRMLVersion(const Version: TX3DVersion): Boolean;' + NL +
       'begin' + NL +
       '  Result := Version.Major <= 1; // parse this node only in VRML 1.0 and Inventor files' + NL +
@@ -1261,14 +1260,14 @@ begin
       NL;
   end;
 
-  OutputCreateImplementation +=
+  OutputCreateImplementation = OutputCreateImplementation +
     'class function ' + Node.PascalType + '.ClassX3DType: String;' + NL +
     'begin' + NL +
     '  Result := ''' + Node.X3DType + ''';' + NL +
     'end;' + NL +
     NL;
 
-  OutputCreateImplementation +=
+  OutputCreateImplementation = OutputCreateImplementation +
     'procedure ' + Node.PascalType + '.CreateNode;' + NL +
     'begin' + NL +
     '  inherited;' + NL;
@@ -1287,7 +1286,7 @@ procedure THelperProcessor.NodeField(const Node: TX3DNodeInformation;
     begin
       if Field.AccessType in [atInputOnly, atOutputOnly] then
         { Extension event is "used" when some ROUTE is connected to it. }
-        OutputGetExtensions +=
+        OutputGetExtensions = OutputGetExtensions +
           Field.ConditionsBegin +
           '  if ' + Field.PascalNamePrefixed + '.InternalRouteCount > 0 then' + NL +
           '    ExtensionNames.Add(X3DType + ''.'' + ' + Field.PascalNamePrefixed + '.X3DName);' + NL +
@@ -1296,7 +1295,7 @@ procedure THelperProcessor.NodeField(const Node: TX3DNodeInformation;
         { Extension field is "used" when it has a non-default value
           (the same logic that decides whether to save the field
           to file, see TX3DField.FieldSaveToStream). }
-        OutputGetExtensions +=
+        OutputGetExtensions = OutputGetExtensions +
           Field.ConditionsBegin +
           '  if not ' + Field.PascalNamePrefixed + '.EqualsDefaultValue then' + NL +
           '    ExtensionNames.Add(X3DType + ''.'' + ' + Field.PascalNamePrefixed + '.X3DName);' + NL +
@@ -1369,19 +1368,19 @@ begin
         AllowedPascalClass := 'TX3DNode';
       if Field.X3DType = 'SFNode' then
       begin
-        OutputPrivateInterface +=
+        OutputPrivateInterface = OutputPrivateInterface +
           Field.ConditionsBegin +
           '    function Get' + Field.PascalName + ': ' + AllowedPascalClass + ';' + NL +
           '    procedure Set' + Field.PascalName + '(const Value: ' + AllowedPascalClass + ');' + NL +
           Field.ConditionsEnd;
-        OutputPublicInterface +=
+        OutputPublicInterface = OutputPublicInterface +
           Field.BeforePublicInterface +
           Field.ConditionsBegin +
           '    { ' + DocToPascal(Field.Documentation) + ' }' + NL +
           '    property ' + PascalIdentifier(Field.PascalName) + ': ' + AllowedPascalClass + ' read Get' + Field.PascalName + ' write Set' + Field.PascalName + ';' + NL +
           Field.ConditionsEnd +
           Field.AfterPublicInterface;
-        OutputImplementation +=
+        OutputImplementation = OutputImplementation +
           Field.ConditionsBegin +
           'function ' + Node.PascalType + '.Get' + Field.PascalName + ': ' + AllowedPascalClass + ';' + NL +
           'begin' + NL +
@@ -1400,14 +1399,14 @@ begin
       end else
       if Field.X3DType = 'MFNode' then
       begin
-        OutputPublicInterface +=
+        OutputPublicInterface = OutputPublicInterface +
           Field.BeforePublicInterface +
           Field.ConditionsBegin +
           '    { ' + DocToPascal(Field.Documentation) + ' }' + NL +
           '    procedure Set' + Field.PascalName + '(const Value: array of ' + AllowedPascalClass + ');' + NL +
           Field.ConditionsEnd +
           Field.AfterPublicInterface;
-        OutputImplementation +=
+        OutputImplementation = OutputImplementation +
           Field.ConditionsBegin +
           'procedure ' + Node.PascalType + '.Set' + Field.PascalName + '(const Value: array of ' + AllowedPascalClass + ');' + NL +
           'var' + NL +
@@ -1429,19 +1428,19 @@ begin
   if Field.X3DName = 'bboxCenter' then
   begin
     { Define BBox property that gets/sets both bboxCenter and bboxSize at the same time }
-    OutputPrivateInterface +=
+    OutputPrivateInterface = OutputPrivateInterface +
       Field.ConditionsBegin +
       '    function GetBBox: TBox3D;' + NL +
       '    procedure SetBBox(const Value: TBox3D);' + NL +
       Field.ConditionsEnd;
-    OutputPublicInterface +=
+    OutputPublicInterface = OutputPublicInterface +
       Field.BeforePublicInterface +
       Field.ConditionsBegin +
       '    { ' + DocToPascal(Field.Documentation) + ' }' + NL +
       '    property BBox: TBox3D read GetBBox write SetBBox;' + NL +
       Field.ConditionsEnd +
       Field.AfterPublicInterface;
-    OutputImplementation +=
+    OutputImplementation = OutputImplementation +
       Field.ConditionsBegin +
       'function ' + Node.PascalType + '.GetBBox: TBox3D;' + NL +
       'begin' + NL +
@@ -1463,19 +1462,19 @@ begin
   begin
     if Field.PascalHelperType <> '' then
     begin
-      OutputPrivateInterface +=
+      OutputPrivateInterface = OutputPrivateInterface +
         Field.ConditionsBegin +
         '    function Get' + Field.PascalName + ': ' + Field.PascalHelperType + ';' + NL +
         '    procedure Set' + Field.PascalName + '(const Value: ' + Field.PascalHelperType + ');' + NL +
         Field.ConditionsEnd;
-      OutputPublicInterface +=
+      OutputPublicInterface = OutputPublicInterface +
         Field.BeforePublicInterface +
         Field.ConditionsBegin +
         '    { ' + DocToPascal(Field.Documentation) + ' }' + NL +
         '    property ' + PascalIdentifier(Field.PascalName) + ': ' + Field.PascalHelperType + ' read Get' + Field.PascalName + ' write Set' + Field.PascalName + ';' + NL +
         Field.ConditionsEnd +
         Field.AfterPublicInterface;
-      OutputImplementation +=
+      OutputImplementation = OutputImplementation +
         Field.ConditionsBegin +
         'function ' + Node.PascalType + '.Get' + Field.PascalName + ': ' + Field.PascalHelperType + ';' + NL +
         'begin' + NL +
@@ -1500,7 +1499,7 @@ begin
       Field.PascalSetterTypes(SetterTypes);
       for SetterType in SetterTypes do
       begin
-        OutputPublicInterface +=
+        OutputPublicInterface = OutputPublicInterface +
           Field.BeforePublicInterface +
           Field.ConditionsBegin +
           '    { ' + DocToPascal(Field.Documentation) + ' }' + NL +
@@ -1508,7 +1507,7 @@ begin
           Iff(SetterTypes.Count > 1,' overload;', '')  + NL + // Delphi need overload when we have more than one setter wit hte same name
           Field.ConditionsEnd +
           Field.AfterPublicInterface;
-        OutputImplementation +=
+        OutputImplementation = OutputImplementation +
           Field.ConditionsBegin +
           'procedure ' + Node.PascalType + '.Set' + Field.PascalName + '(const Value: ' + SetterType + ');' + NL +
           'begin' + NL +
@@ -1594,13 +1593,13 @@ procedure THelperProcessor.NodeEnd(const Node: TX3DNodeInformation);
 
 begin
   if Node.DefaultContainerField <> '' then
-    OutputCreateImplementation +=
+    OutputCreateImplementation = OutputCreateImplementation +
       NL +
       '  DefaultContainerField := ''' + Node.DefaultContainerField + ''';' + NL;
-  OutputCreateImplementation +=
+  OutputCreateImplementation = OutputCreateImplementation +
     'end;' + NL +
     NL;
-  OutputImplementation += OutputCreateImplementation;
+  OutputImplementation := OutputImplementation + (OutputCreateImplementation);
 
   { Generate GetExtensions override, if this node is an extension
     or has any extension fields / events. }
@@ -1610,9 +1609,8 @@ begin
       OutputGetExtensions;
   if OutputGetExtensions <> '' then
   begin
-    OutputPublicInterface +=
-      '    procedure GetExtensions(const ExtensionNames: TStrings); override;' + NL;
-    OutputImplementation +=
+    OutputPublicInterface := OutputPublicInterface + ('    procedure GetExtensions(const ExtensionNames: TStrings); override;' + NL);
+    OutputImplementation = OutputImplementation +
       'procedure ' + Node.PascalType + '.GetExtensions(const ExtensionNames: TStrings);' + NL +
       'begin' + NL +
       '  inherited;' + NL +
@@ -1672,14 +1670,13 @@ procedure THelperProcessor.ComponentEnd(const ComponentName: String;
     begin
       NodeInclude := '{$I auto_generated_node_helpers/' + Node.IncludeFileName + '}';
       // to enable references from any node, define forward declarations for all classes
-      SectionForwards += '  ' + Node.PascalType + ' = class;' + NL;
-      SectionInterface += '  { ' + DocToPascal(Node.Documentation) + ' }' + NL +
+      SectionForwards := SectionForwards + ('  ' + Node.PascalType + ' = class;' + NL);
+      SectionInterface = SectionInterface + '  { ' + DocToPascal(Node.Documentation) + ' }' + NL +
         '  ' + Node.PascalType + ' = class(' + Node.Ancestors[0].PascalType + ')' + NL +
         '  ' + NodeInclude + NL +
         '  end;' + NL +
         NL;
-      SectionImplementation +=
-        NodeInclude + NL;
+      SectionImplementation := SectionImplementation + (NodeInclude + NL);
       if not Node.IsAbstract then
         SectionRegistration := SAppendPart(SectionRegistration,
           ',' + NL,

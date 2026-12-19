@@ -90,10 +90,10 @@ type
     procedure GeneratedSourceFile(
       const TemplateRelativeUrl, TargetRelativePath, ErrorMessageMissingGameUnits: string;
       const CreateIfNecessary: boolean;
-      out RelativeResult, AbsoluteResult: string); overload;
+      out RelativeResult, AbsoluteResult: string); {$ifndef FPC} overload; {$endif}
     procedure GeneratedSourceFile(
       const TemplateRelativeUrl, TargetRelativePath, ErrorMessageMissingGameUnits: string;
-      const CreateIfNecessary: boolean); overload;
+      const CreateIfNecessary: boolean); {$ifndef FPC} overload; {$endif}
 
     { Determine the final compiler: use OverrideCompiler (specified on
       command-line), then compiler specified in CastleEngineManifest.xml,
@@ -152,8 +152,8 @@ type
     procedure AddMacrosAndroid(const Macros: TStringStringMap);
     procedure AddMacrosIOS(const Macros: TStringStringMap);
   public
-    constructor Create; overload;
-    constructor Create(const APath: string); overload;
+    constructor Create; {$ifndef FPC} overload; {$endif}
+    constructor Create(const APath: string); {$ifndef FPC} overload; {$endif}
     constructor CreateNewProject(const ParentDir,
       ProjectName, TemplateName, ProjectCaption, MainView: String);
     destructor Destroy; override;
@@ -504,8 +504,8 @@ constructor TCastleProject.Create(const APath: string);
     Result := '';
     for D in S do
     begin
-      if Result <> '' then Result += ', ';
-      Result += DependencyToString(D);
+      if Result <> '' then Result := Result + ', ';
+      Result := Result + (DependencyToString(D));
     end;
     Result := '[' + Result + ']';
   end;
@@ -1336,19 +1336,19 @@ begin
 
   // add version
   if PackageNameIncludeVersion and (Version.DisplayValue <> '') then
-    Result += '-' + Version.DisplayValue;
+    Result := Result + ('-' + Version.DisplayValue);
 
   // add target, OS, CPU
   if Target <> targetCustom then
-    Result += '-' + TargetToString(Target)
+    Result := Result + '-' + TargetToString(Target)
   else
-    Result += '-' + OSToString(OS) + '-' + CPUToString(CPU);
+    Result := Result + ('-' + OSToString(OS) + '-' + CPUToString(CPU));
 
   // add extension
   case PackageFormat of
-    pfZip, pfMacAppBundleZip, pfWebZipDist: Result += '.zip';
-    pfTarGz: Result += '.tar.gz';
-    pfDeb: Result += '.deb';
+    pfZip, pfMacAppBundleZip, pfWebZipDist: Result := Result + '.zip';
+    pfTarGz: Result := Result + '.tar.gz';
+    pfDeb: Result := Result + '.deb';
     else ; // leave without extension for pfDirectory
   end;
 end;
@@ -1358,8 +1358,8 @@ function TCastleProject.SourcePackageName(const PackageNameIncludeVersion: Boole
 begin
   Result := Name;
   if PackageNameIncludeVersion and (Version.DisplayValue <> '') then
-    Result += '-' + Version.DisplayValue;
-  Result += '-src';
+    Result := Result + ('-' + Version.DisplayValue);
+  Result := Result + ('-src');
 
   case PackageFormatFinal of
     pfZip  : Result := Result + '.zip';
@@ -1694,8 +1694,8 @@ begin
   if Manifest.IOSSource <> '' then
     TryDeleteAbsoluteFile(IOSLibraryFile);
 
-  for OS in TOS do
-    for CPU in TCPU do
+  for OS := Low(TOS) to High(TOS) do
+    for CPU := LOW(TCPU) to High(TCPU) do
       if OSCPUSupported[OS, CPU] then
       begin
         { packages created by DoPackage? Or not, it's safer to not remove them. }
@@ -2013,25 +2013,23 @@ procedure TCastleProject.DoOutput(const OutputKey: String;
 var
   PackageFormatFinal: TPackageFormatNoDefault;
 begin
-  case OutputKey of
     // keep this alphabetical (because there's no other obvious ordering)
-    'author': Writeln(Author);
-    'caption': Writeln(Caption);
-    'executable-name': Writeln(ExecutableName);
-    'name': Writeln(Name);
-    'package-name':
+  if OutputKey = 'author' then Writeln(Author)
+  else if OutputKey = 'caption' then Writeln(Caption)
+  else if OutputKey = 'executable-name' then Writeln(ExecutableName)
+  else if OutputKey = 'name' then Writeln(Name)
+  else if OutputKey = 'package-name' then
       begin
         PackageFormatFinal := PackageFormatFinalize(Target, OS, CPU, PackageFormat);
         Writeln(PackageName(Target, OS, CPU, PackageFormatFinal, PackageNameIncludeVersion));
-      end;
-    'pascal-name': Writeln(NamePascal);
-    'qualified-name': Writeln(QualifiedName);
-    'qualified-name-ios': Writeln(IOSQualifiedName);
-    'search-paths': Writeln(Manifest.SearchPaths.Text);
-    'version-code': Writeln(Manifest.Version.Code);
-    'version': Writeln(Manifest.Version.DisplayValue);
+      end
+ else if OutputKey = 'pascal-name' then  Writeln(NamePascal)
+ else if OutputKey = 'qualified-name' then Writeln(QualifiedName)
+ else if OutputKey = 'qualified-name-ios' then Writeln(IOSQualifiedName)
+ else if OutputKey = 'search-paths' then Writeln(Manifest.SearchPaths.Text)
+ else if OutputKey = 'version-code' then Writeln(Manifest.Version.Code)
+ else if OutputKey = 'version' then Writeln(Manifest.Version.DisplayValue)
     else raise Exception.CreateFmt('Unsupported output key: "%s"', [OutputKey]);
-  end;
 end;
 
 procedure TCastleProject.DoUnusedData(const RemoveMask: String);
@@ -2062,6 +2060,8 @@ begin
 
       UnusedSize := 0;
       UnusedCount := 0;
+      RemovedSize := 0;
+      RemovedCount := 0;
       for R in DetectUnusedData.UnusedData do
       begin
         Writeln(R.RelativeFileName);
@@ -2137,18 +2137,18 @@ const
       TODO: This should be moved to CastleEngineService.xml, not hardcoded here. }
     Result := '';
     if depSound in Dependencies then
-      Result += 'safeLoadLibrary("openal");' + NL;
+      Result := Result + ('safeLoadLibrary("openal");' + NL);
     if depOggVorbis in Dependencies then
-      Result += 'safeLoadLibrary("tremolo");' + NL;
+      Result := Result + ('safeLoadLibrary("tremolo");' + NL);
     if depFreetype in Dependencies then
-      Result += 'safeLoadLibrary("freetype");' + NL;
+      Result := Result + ('safeLoadLibrary("freetype");' + NL);
     if depPng in Dependencies then
-      Result += 'safeLoadLibrary("png");' + NL;
+      Result := Result + ('safeLoadLibrary("png");' + NL);
     { Necessary, otherwise FMOD is not initialized correctly, and reports
         [ERR] FMOD_JNI_GetEnv                          : JNI_OnLoad has not run, should have occurred during System.LoadLibrary.
       and reports internal error even from FMOD_System_Create. }
     if AndroidServices.HasService('fmod') then
-      Result += 'safeLoadLibrary("fmod");' + NL;
+      Result := Result + ('safeLoadLibrary("fmod");' + NL);
   end;
 
   { Android ABI list like '"armeabi-v7a","arm64-v8a"' }
@@ -2464,7 +2464,7 @@ function TCastleProject.ReplaceMacros(const Source: string): string;
         begin
           if LowerCase(ExtractFileExt(PascalFile)) = '.inc' then
           begin
-            PascalFilesXml += Format(
+            PascalFilesXml := PascalFilesXml + Format(
               '      <Unit%d>' + NL +
               '        <Filename Value="%s"/>' + NL +
               '        <IsPartOfProject Value="True"/>' + NL +
@@ -2475,7 +2475,7 @@ function TCastleProject.ReplaceMacros(const Source: string): string;
             ]);
           end else
           begin
-            PascalFilesXml += Format(
+            PascalFilesXml := PascalFilesXml + Format(
               '      <Unit%d>' + NL +
               '        <Filename Value="%s"/>' + NL +
               '        <IsPartOfProject Value="True"/>' + NL +
@@ -3104,14 +3104,14 @@ var
   HasVersion: Boolean;
   PackName: String;
 begin
-  for Target in TTarget do
+  for Target := LOW(TTarget) to High(TTarget) do
     // TODO: this iterates over all OS and CPU even for Target <> targetCustom,
     // which is unnecessary.
-    for OS in TOS do
-      for CPU in TCPU do
+    for OS := LOW(TOS) to High(TOS) do
+      for CPU := LOW(TCPU) to High(TCPU) do
         // TODO: This will not exclude output of packaging with pfDirectory
-        for PackageFormat in TPackageFormatNoDefault do
-          for HasVersion in Boolean do
+        for PackageFormat := LOW(TPackageFormatNoDefault) to High(TPackageFormatNoDefault) do
+          for HasVersion := LOW(Boolean) to High(Boolean) do
             if OSCPUSupported[OS, CPU] then
             begin
               PackName := PackageName(Target, OS, CPU, PackageFormat, HasVersion);
@@ -3119,7 +3119,7 @@ begin
                 Exit(true);
             end;
 
-  for HasVersion in Boolean do
+  for HasVersion := LOW(Boolean) to High(Boolean) do
     // list all package formats allowed for source packages now
     if SameFileName(FileName, SourcePackageName(HasVersion, pfZip)) or
        SameFileName(FileName, SourcePackageName(HasVersion, pfTarGz)) then

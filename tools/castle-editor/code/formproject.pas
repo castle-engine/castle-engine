@@ -1790,9 +1790,9 @@ begin
 
   MiCaption := 'Default';
   if Target = targetCustom then
-    MiCaption += ' (' + OSToString(OS) + ' / ' + CPUToString(CPU) + ')'
+    MiCaption = MiCaption + ' (' + OSToString(OS) + ' / ' + CPUToString(CPU) + ')'
   else
-    MiCaption += ' (' + TargetToString(Target) + ')';
+    MiCaption := MiCaption + (' (' + TargetToString(Target) + ')');
   MenuItemDefaultPlatform.Caption := MiCaption;
 end;
 
@@ -1872,7 +1872,7 @@ procedure TProjectForm.FormCreate(Sender: TObject);
       Mi := TMenuItem.Create(MenuItemPlatform);
       MiCaption := Name;
       if (not UseDefault) and (Target = targetCustom) then
-        MiCaption += ' (' + OSToString(OS) + ' / ' + CPUToString(CPU) + ')';
+        MiCaption := MiCaption + (' (' + OSToString(OS) + ' / ' + CPUToString(CPU) + ')');
       Mi.Caption := MiCaption;
       Mi.Tag := PlatformsInfo.Count;
       Mi.OnClick := @MenuItemPlatformChangeClick;
@@ -3375,9 +3375,9 @@ begin
 
         if Line <> -1 then
         begin
-          VsCodeFileArgument += ':' + IntToStr(Line);
+          VsCodeFileArgument := VsCodeFileArgument + (':' + IntToStr(Line));
           if Column <> -1 then
-            VsCodeFileArgument += ':' + IntToStr(Column);
+            VsCodeFileArgument := VsCodeFileArgument + (':' + IntToStr(Column));
           ExecuteCommandNoWait(ProjectPath, Exe, ['.', '--goto', VsCodeFileArgument],
             [ecNoConsole]);
         end else

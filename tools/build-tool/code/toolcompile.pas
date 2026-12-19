@@ -116,8 +116,8 @@ procedure CompileLazbuild(
 { Run lazbuild with specified command-line options.
   Warning: This @italic(may) modify LazbuildOptions contents,
   consider them undefined after this call. }
-procedure RunLazbuild(const WorkingDirectory: String; const LazbuildOptions: TCastleStringList); overload;
-procedure RunLazbuild(const WorkingDirectory: String; const LazbuildOptions: array of String); overload;
+procedure RunLazbuild(const WorkingDirectory: String; const LazbuildOptions: TCastleStringList); {$ifndef FPC} overload; {$endif}
+procedure RunLazbuild(const WorkingDirectory: String; const LazbuildOptions: array of String);  {$ifndef FPC} overload; {$endif}
 
 { Output path, where temporary things like units (and iOS stuff)
   are placed. }
@@ -1411,7 +1411,7 @@ begin
     CompileDelphiMSBuild(WorkingDirectory, CompileFile, Options);
 end;
 
-procedure RunLazbuild(const WorkingDirectory: String; const LazbuildOptions: TCastleStringList); overload;
+procedure RunLazbuild(const WorkingDirectory: String; const LazbuildOptions: TCastleStringList);  {$ifndef FPC} overload; {$endif}
 var
   LazbuildExe: String;
   LazbuildOutput: String;
@@ -1462,7 +1462,7 @@ begin
   end;
 end;
 
-procedure RunLazbuild(const WorkingDirectory: String; const LazbuildOptions: array of String); overload;
+procedure RunLazbuild(const WorkingDirectory: String; const LazbuildOptions: array of String);  {$ifndef FPC} overload; {$endif}
 var
   L: TCastleStringList;
 begin
@@ -1548,8 +1548,8 @@ function CompilationOutputPath(const Compiler: TCompiler;
 begin
   Result := TempOutputPath(WorkingDirectory) + 'compilation' + PathDelim;
   if Compiler = coDelphi then
-    Result += 'delphi' + PathDelim;
-  Result += CPUToString(CPU) + '-' + OSToString(OS) + PathDelim;
+    Result := Result + ('delphi' + PathDelim);
+  Result := Result + (CPUToString(CPU) + '-' + OSToString(OS) + PathDelim);
   CheckForceDirectories(Result);
 end;
 
@@ -1563,10 +1563,12 @@ begin
 end;
 
 function StringToMode(const S: String): TCompilationMode;
+var
+  M: TCompilationMode;
 begin
-  for Result in TCompilationMode do
-    if AnsiSameText(CompilationModeNames[Result], S) then
-      Exit;
+  for M := Low(TCompilationMode) to High(TCompilationMode) do
+    if AnsiSameText(CompilationModeNames[M], S) then
+      Exit(M);
   raise Exception.CreateFmt('Invalid compilation mode name "%s"', [S]);
 end;
 

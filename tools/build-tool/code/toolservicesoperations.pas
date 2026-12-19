@@ -40,7 +40,7 @@ type
           Read from if_parameter attribute of <copy>. }
         IfParameter: String;
       end;
-      TServiceCopyList = {$ifdef FPC}specialize{$endif} TObjectList<TServiceCopy>;
+      TServiceCopyList = {$ifdef FPC} specialize {$endif} TObjectList<TServiceCopy>;
     var
       PackageOperations: TServiceCopyList;
 
@@ -60,7 +60,7 @@ type
     property Service: TService read FService;
   end;
 
-  TServiceManifestList = {$ifdef FPC}specialize{$endif} TObjectList<TServiceManifest>;
+  TServiceManifestList =  {$ifdef FPC} specialize {$endif} TObjectList<TServiceManifest>;
 
 { Load CastleEngineService.xml of all services.
   The result must be freed by the caller.

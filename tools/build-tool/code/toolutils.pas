@@ -187,7 +187,7 @@ begin
       FOutputPath := InclPathDelim(WorkingDirectory)
     else
       FOutputPath := InclPathDelim(OutputPathBase);
-    FOutputPath += 'castle-engine-output' + PathDelim;
+    FOutputPath := FOutputPath + ('castle-engine-output' + PathDelim);
 
     if CreateIfNecessary then
     begin
@@ -207,10 +207,13 @@ end;
 procedure ParametersAddMacros(const Macros, Parameters: TStringStringMap;
   const ParameterMacroPrefix: String);
 var
-  Pair: TStringStringMap.TDictionaryPair;
+//  Pair: TStringStringMap.TDictionaryPair;
+   Key: String;
 begin
-  for Pair in Parameters do
-    Macros.Add(UpperCase(ParameterMacroPrefix + Pair.Key), Pair.Value);
+//  for Pair in Parameters do
+  for Key in Parameters.keys do
+//    Macros.Add(UpperCase(ParameterMacroPrefix + Pair.Key), Pair.Value);
+    Macros.Add(UpperCase(ParameterMacroPrefix + Key), Parameters[Key]);
 end;
 
 type

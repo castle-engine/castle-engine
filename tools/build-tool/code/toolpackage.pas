@@ -100,7 +100,7 @@ begin
 
   FPath := InclPathDelim(TemporaryDir) + TopDirectoryName;
   CheckForceDirectories(FPath);
-  FPath += PathDelim;
+  FPath := FPath + (PathDelim);
 end;
 
 destructor TPackageDirectory.Destroy;
