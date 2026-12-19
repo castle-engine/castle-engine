@@ -273,8 +273,22 @@ type
   { Manage (build, use) a program in GLSL (OpenGL Shading Language). }
   TGLSLProgram = class
   private
+    type
+      { Shader attached with DeferChecks, whose compilation was not checked yet.
+        Keeps the source code, to report it if Link finds a compilation error. }
+      TDeferredShader = record
+        ShaderId: TGLShader;
+        ShaderType: TShaderType;
+        Source: String;
+      end;
+  private
     ProgramId: TGLprogram;
     ShaderIds: TGLShaderList;
+    FDeferChecks: Boolean;
+    { LinkStart was called, Link did not finish it yet. }
+    FLinkStarted: Boolean;
+    { Shaders attached with DeferChecks, until Link checks them. }
+    FDeferredShaders: array of TDeferredShader;
 
     FUniformMissing: TUniformMissing;
     FUniformLocations: TUniformLocationCache;
@@ -330,6 +344,19 @@ type
       when fragment shader is missing. }
     FragmentShaderRequired: Boolean;
 
+    { Don't wait for the driver to compile each shader in @link(AttachShader):
+      check the compilation only when @link(Link) finishes linking.
+
+      Use this with @link(LinkStart) and @link(LinkReady) to let the driver
+      compile and link many programs at once on its own threads
+      (GL_ARB_parallel_shader_compile, see TGLFeatures.ParallelShaderCompile),
+      without stalling the application:
+      set DeferChecks to @true, attach the shaders, call @link(LinkStart),
+      and later, when @link(LinkReady) says so, call @link(Link) to finish.
+      @link(Link) then raises EGLSLShaderCompileError or EGLSLProgramLinkError,
+      like without DeferChecks. }
+    property DeferChecks: Boolean read FDeferChecks write FDeferChecks;
+
     constructor Create;
     destructor Destroy; override;
 
@@ -382,6 +409,19 @@ type
         the error is.) }
     procedure Link; overload; virtual;
     procedure Link(Ignored: boolean); overload; deprecated 'use parameterless Link method';
+
+    { Start linking the program, after attaching all shaders,
+      without waiting for the result.
+      Call @link(Link) later to finish (it waits for the driver if needed,
+      @link(LinkReady) tells whether it would).
+      Calling @link(Link) without LinkStart does both. }
+    procedure LinkStart;
+
+    { Has the driver finished compiling and linking the program started
+      by @link(LinkStart), so that @link(Link) will not wait.
+      Always @true when the driver cannot tell
+      (without TGLFeatures.ParallelShaderCompile) or when linking was not started. }
+    function LinkReady: Boolean;
 
     { Enable (use) this program. Shortcut for @code(RenderContext.CurrentProgram := Self). }
     procedure Enable;
@@ -713,6 +753,42 @@ begin
   end else
     Result := '';
 {$endif}
+end;
+
+{ Has the shader compiled successfully.
+  Waits for the driver, if it still compiles the shader. }
+function ShaderCompiled(const ShaderId: TGLShader): Boolean;
+{$ifdef CASTLE_WEBGL}
+begin
+  Result := glGetShaderParameter(ShaderId, GL_COMPILE_STATUS);
+{$else}
+var
+  CompiledInt: TGLint;
+begin
+  glGetShaderiv(ShaderId, GL_COMPILE_STATUS, @CompiledInt);
+  Result := CompiledInt = Ord(GL_TRUE);
+{$endif}
+end;
+
+{ Message for EGLSLShaderCompileError, with the compilation log and the source.
+
+  Although we generally avoid creating multiline exception messages,
+  the compilation log naturally comes out multiline (it contains a
+  couple of error messages) and it's best presented with line breaks.
+  So a line break right before the log contents looks good. }
+function ShaderNotCompiledMessage(const ShaderType: TShaderType;
+  const CompileLog, Source: String): String;
+begin
+  Result := Format('%s shader not compiled:' + NL +
+    '%s',
+    [ShaderTypeName[ShaderType], CompileLog]);
+
+  Result := Result + NL +
+    NL +
+    'The shader source code is below:' + NL +
+    '-------------------------------------------------------' + NL +
+    Source + NL +
+    '-------------------------------------------------------';
 end;
 
 function GetCurrentProgram: TGLSLProgram;
@@ -1586,16 +1662,7 @@ var
   var
     Message: String;
   begin
-    Message := Format('%s shader not compiled:' + NL +
-      '%s',
-      [ShaderTypeName[ShaderType], CompileErrorMessage]);
-
-    Message := Message + NL +
-      NL +
-      'The shader source code is below:' + NL +
-      '-------------------------------------------------------' + NL +
-      S + NL +
-      '-------------------------------------------------------';
+    Message := ShaderNotCompiledMessage(ShaderType, CompileErrorMessage, S);
 
     {$ifdef CASTLE_CANNOT_CATCH_EXCEPTIONS}
     WritelnWarning('GLSL', Message);
@@ -1616,9 +1683,7 @@ var
     SrcPtr: PGLChar;
     SrcLength: Cardinal;
     Source8: Utf8String;
-    CompiledInt: TGLint;
     {$endif not CASTLE_WEBGL}
-    Compiled: Boolean;
   begin
     Result := glCreateShader(AType);
 
@@ -1642,18 +1707,12 @@ var
       on E: EAccessViolation do ReportCompileAccessViolation;
     end;
 
-    {$ifdef CASTLE_WEBGL}
-    Compiled := glGetShaderParameter(Result, GL_COMPILE_STATUS);
-    {$else}
-    glGetShaderiv(Result, GL_COMPILE_STATUS, @CompiledInt);
-    Compiled := CompiledInt = Ord(GL_TRUE);
-    {$endif}
+    { Asking for the compilation status would wait for the driver.
+      With DeferChecks, Link asks later. }
+    if DeferChecks then
+      Exit;
 
-    { Although we generally avoid creating multiline exception messages,
-      ShaderGetInfoLog naturally comes out multiline (it contains a
-      couple of error messages) and it's best presented with line breaks.
-      So a line break right before ShaderGetInfoLog contents looks good. }
-    if not Compiled then
+    if not ShaderCompiled(Result) then
       ReportCompileError(GetShaderInfoLog(Result));
   end;
 
@@ -1788,6 +1847,7 @@ const
   GL_GEOMETRY_SHADER = $8DD9;
 var
   ShaderId: TGLShader;
+  DeferredShader: TDeferredShader;
 begin
   { When shaders not supported, TGLSLProgram does nothing, silently. }
   if not GLFeatures.Shaders then
@@ -1842,6 +1902,15 @@ begin
 
   glAttachShader(ProgramId, ShaderId);
   ShaderIds.Add(ShaderId);
+
+  if DeferChecks then
+  begin
+    DeferredShader.ShaderId := ShaderId;
+    DeferredShader.ShaderType := ShaderType;
+    DeferredShader.Source := S;
+    SetLength(FDeferredShaders, Length(FDeferredShaders) + 1);
+    FDeferredShaders[High(FDeferredShaders)] := DeferredShader;
+  end;
 
   {$ifdef CASTLE_COLLECT_SHADER_SOURCE}
   FSource[ShaderType].Add(S);
@@ -1943,6 +2012,8 @@ begin
   end;
 
   ShaderIds.Count := 0;
+  FDeferredShaders := nil;
+  FLinkStarted := false;
 
   for ShaderType := Low(TShaderType) to High(TShaderType) do
   begin
@@ -1996,6 +2067,32 @@ procedure TGLSLProgram.Link;
     {$endif}
   end;
 
+  { Report the first shader that failed to compile, if any.
+    With DeferChecks, AttachShader didn't check the compilation,
+    and the compilation error is clearer than the link error. }
+  procedure ReportDeferredCompileError;
+  var
+    I: Integer;
+    Message: String;
+  begin
+    for I := 0 to High(FDeferredShaders) do
+      if not ShaderCompiled(FDeferredShaders[I].ShaderId) then
+      begin
+        Message := ShaderNotCompiledMessage(
+          FDeferredShaders[I].ShaderType,
+          GetShaderInfoLog(FDeferredShaders[I].ShaderId),
+          FDeferredShaders[I].Source);
+        FDeferredShaders := nil;
+        {$ifdef CASTLE_CANNOT_CATCH_EXCEPTIONS}
+        WritelnWarning('GLSL', Message);
+        ErrorOnCompileLink := true;
+        Exit;
+        {$else}
+        raise EGLSLShaderCompileError.Create(Message);
+        {$endif}
+      end;
+  end;
+
 var
   {$ifndef CASTLE_WEBGL}
   LinkedInt: TGLuint;
@@ -2004,15 +2101,11 @@ var
 begin
   if GLFeatures.Shaders then
   begin
-    { Produce clear error messages, without waiting for OpenGL errors,
-      if required shaders are not attached. }
-    if not HasStage[stVertex] then
-      raise EGLSLProgramLinkError.Create('Vertex shader not attached');
-    if FragmentShaderRequired and (not HasStage[stFragment]) then
-      raise EGLSLProgramLinkError.Create('Fragment shader not attached');
+    if not FLinkStarted then
+      LinkStart;
+    FLinkStarted := false;
 
-    glLinkProgram(ProgramId);
-
+    { This waits for the driver, if it still compiles or links. }
     {$ifdef CASTLE_WEBGL}
     Linked := glGetProgramParameter(ProgramId, GL_LINK_STATUS);
     {$else}
@@ -2021,8 +2114,16 @@ begin
     {$endif}
 
     if not Linked then
+    begin
+      // raises exception, if some shader attached with DeferChecks didn't compile
+      ReportDeferredCompileError;
+      {$ifdef CASTLE_CANNOT_CATCH_EXCEPTIONS}
+      if ErrorOnCompileLink then Exit; // don't report the link error too
+      {$endif}
       // raises exception
       ReportLinkError(GetProgramInfoLog(ProgramId));
+    end;
+    FDeferredShaders := nil;
 
     {$ifdef CASTLE_CANNOT_CATCH_EXCEPTIONS}
     if ErrorOnCompileLink then Exit;
@@ -2035,6 +2136,39 @@ begin
         DebugInfo +
         LogShaderCode);
   end;
+end;
+
+procedure TGLSLProgram.LinkStart;
+begin
+  if GLFeatures.Shaders then
+  begin
+    { Produce clear error messages, without waiting for OpenGL errors,
+      if required shaders are not attached. }
+    if not HasStage[stVertex] then
+      raise EGLSLProgramLinkError.Create('Vertex shader not attached');
+    if FragmentShaderRequired and (not HasStage[stFragment]) then
+      raise EGLSLProgramLinkError.Create('Fragment shader not attached');
+
+    glLinkProgram(ProgramId);
+    FLinkStarted := true;
+  end;
+end;
+
+function TGLSLProgram.LinkReady: Boolean;
+{$if not (defined(CASTLE_WEBGL) or defined(OpenGLES))}
+var
+  Completed: TGLint;
+{$endif}
+begin
+  Result := true;
+  {$if not (defined(CASTLE_WEBGL) or defined(OpenGLES))}
+  if FLinkStarted and GLFeatures.ParallelShaderCompile then
+  begin
+    Completed := 0;
+    glGetProgramiv(ProgramId, GL_COMPLETION_STATUS_ARB, @Completed);
+    Result := Completed <> 0;
+  end;
+  {$endif}
 end;
 
 procedure TGLSLProgram.Link(Ignored: boolean);
