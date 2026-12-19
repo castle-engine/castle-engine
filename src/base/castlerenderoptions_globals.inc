@@ -511,6 +511,14 @@ const
   ShaderTypeName: array [TShaderType] of string =
   ( 'Vertex', 'Geometry', 'Fragment' );
 
+  { Name of the shader plug that scales only a light's specular term
+    (declare @code(void PLUG_light_specular_scale(inout float specular_scale,
+    const in vec3 normal_eye, const in vec3 light_dir)) in an Effect on
+    a light: 0.0 makes a light without highlights). Code that must also
+    build with an engine without this plug can check
+    @code($if declared(LightSpecularScalePlug)). }
+  LightSpecularScalePlug = 'light_specular_scale';
+
   BumpMappingNames: array [TBumpMapping] of string = (
     'None',
     'Basic',

@@ -155,7 +155,12 @@
 '' + LineEnding +
 '    // Calculation of analytical lighting contribution' + LineEnding +
 '    vec3 diffuseContrib = (1.0 - F) * diffuse(material_info);' + LineEnding +
-'    vec3 specContrib = F * Vis * D;' + LineEnding +
+'    /* Scales only the light''s specular term: 0.0 makes a light that' + LineEnding +
+'       adds no highlights. */' + LineEnding +
+'    float specular_scale = 1.0;' + LineEnding +
+'    /* PLUG: light_specular_scale (specular_scale, normal_eye, light_dir) */' + LineEnding +
+'' + LineEnding +
+'    vec3 specContrib = F * Vis * D * specular_scale;' + LineEnding +
 '' + LineEnding +
 '#ifdef LIGHT<Light>_TYPE_ENVIRONMENT' + LineEnding +
 '  diffuseContrib *= textureCube(diffuseTexture, light_dir).rgb;' + LineEnding +
