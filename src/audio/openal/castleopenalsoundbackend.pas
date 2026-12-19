@@ -168,6 +168,9 @@ type
     { Obscure inherited SoundEngine, returns the same thing but typecasted
       to TOpenALSoundEngineBackend. }
     function SoundEngine: TOpenALSoundEngineBackend;
+
+    { Send the source to the reverb (when spatial) or not. }
+    procedure UpdateReverbSend;
   public
     constructor Create(const ASoundEngine: TSoundEngineBackend);
     procedure ContextOpen; override;
@@ -198,10 +201,20 @@ type
     ALDevice: PALCdevice;
     ALContext: PALCcontext;
     FEFXSupported: boolean;
+    { Reverb: an auxiliary effect slot with a reverb effect (EAX reverb when
+      FReverbEAX, otherwise standard reverb), created by ContextOpen
+      when EFX is supported. 0 when not available. }
+    FReverbSlot, FReverbEffect: TALuint;
+    FReverbEAX: Boolean;
     { ContextOpen was already called once with result @true. }
     WasAlreadyOpen: Boolean;
     WasAlreadyOpenDevice: String;
     TimeContextOpen: TTimerResult;
+
+    { Create the reverb effect and slot, when the OpenAL implementation
+      can do it. Otherwise leave FReverbSlot and FReverbEffect 0. }
+    procedure CreateReverb;
+    procedure FreeReverb;
 
     { Check ALC errors. Requires valid ALDevice. }
     procedure CheckALC(const Situation: string);
@@ -231,6 +244,11 @@ type
     procedure SetDistanceModel(const Value: TSoundDistanceModel); override;
     procedure SetDopplerFactor(const Value: Single); override;
     procedure SetListener(const Position, Direction, Up: TVector3); override;
+    function ReverbSupported: Boolean; override;
+    procedure SetReverb(const Value: TSoundReverbParameters); override;
+
+    { The auxiliary effect slot with the reverb, 0 if none. }
+    property ReverbSlot: TALuint read FReverbSlot;
 
     { Is the OpenAL version at least @code(AMajor.AMinor).
       Available only when OpenAL is initialized, that is:
@@ -544,6 +562,25 @@ begin
   if ErrorCode <> AL_NO_ERROR then
     raise EALError.Create(ErrorCode,
       'OpenAL error AL_xxx at creation of sound : ' + alGetString(ErrorCode));
+
+  UpdateReverbSend;
+end;
+
+procedure TOpenALSoundSourceBackend.UpdateReverbSend;
+var
+  SendSlot: TALuint;
+begin
+  if SoundEngine.ReverbSlot = 0 then
+    Exit;
+
+  { Spatial sounds go also to the auxiliary effect slot with the reverb.
+    When the reverb is disabled, the slot has no effect, so nothing is added. }
+  if FSpatial then
+    SendSlot := SoundEngine.ReverbSlot
+  else
+    SendSlot := AL_EFFECTSLOT_NULL;
+  alSource3i(ALSource, AL_AUXILIARY_SEND_FILTER, SendSlot, 0, AL_FILTER_NULL);
+  {$ifdef CASTLE_OPENAL_DEBUG} CheckAL('alSource3i(.., AL_AUXILIARY_SEND_FILTER, ..) ' + {$include %FILE%} + ':' + {$include %LINE%}, true); {$endif}
 end;
 
 procedure TOpenALSoundSourceBackend.ContextClose;
@@ -695,6 +732,7 @@ end;
 procedure TOpenALSoundSourceBackend.SetSpatial(const Value: boolean);
 begin
   FSpatial := Value;
+  UpdateReverbSend;
 
   alSourcei(ALSource, AL_SOURCE_RELATIVE, BoolToAL[not Value]);
   {$ifdef CASTLE_OPENAL_DEBUG} CheckAL('alSourcei(.., AL_SOURCE_RELATIVE, ..) ' + {$include %FILE%} + ':' + {$include %LINE%}, true); {$endif}
@@ -1015,6 +1053,159 @@ begin
   end;
 end;
 
+procedure TOpenALSoundEngineBackend.CreateReverb;
+
+  { Make FReverbEffect of the given type, @false if the type is not supported. }
+  function TrySetEffectType(const EffectType: TALint): Boolean;
+  begin
+    alEffecti(FReverbEffect, AL_EFFECT_TYPE, EffectType);
+    Result := alGetError() = AL_NO_ERROR;
+  end;
+
+  procedure DeleteEffect;
+  begin
+    alDeleteEffects(1, @FReverbEffect);
+    FReverbEffect := 0;
+  end;
+
+begin
+  FReverbSlot := 0;
+  FReverbEffect := 0;
+  FReverbEAX := false;
+  { Auxiliary sends (alSource3i) need OpenAL 1.1, EFX implementations have it. }
+  if not (FEFXSupported and Assigned(alSource3i)) then
+    Exit;
+
+  alGetError(); // clear previous errors
+  alGenEffects(1, @FReverbEffect);
+  if alGetError() <> AL_NO_ERROR then
+  begin
+    FReverbEffect := 0;
+    Exit;
+  end;
+
+  { The EAX reverb has more parameters, use it when possible. }
+  FReverbEAX := TrySetEffectType(AL_EFFECT_EAXREVERB);
+  if not (FReverbEAX or TrySetEffectType(AL_EFFECT_REVERB)) then
+  begin
+    DeleteEffect;
+    Exit;
+  end;
+
+  alGenAuxiliaryEffectSlots(1, @FReverbSlot);
+  if alGetError() <> AL_NO_ERROR then
+  begin
+    FReverbSlot := 0;
+    DeleteEffect;
+    Exit;
+  end;
+  { No effect in the slot until the reverb is enabled. }
+  alAuxiliaryEffectSloti(FReverbSlot, AL_EFFECTSLOT_EFFECT, AL_EFFECT_NULL);
+  CheckAL('creating reverb (alAuxiliaryEffectSloti)', true);
+end;
+
+procedure TOpenALSoundEngineBackend.FreeReverb;
+begin
+  if FReverbSlot <> 0 then
+  begin
+    alDeleteAuxiliaryEffectSlots(1, @FReverbSlot);
+    FReverbSlot := 0;
+  end;
+  if FReverbEffect <> 0 then
+  begin
+    alDeleteEffects(1, @FReverbEffect);
+    FReverbEffect := 0;
+  end;
+  CheckAL('freeing reverb', true);
+end;
+
+function TOpenALSoundEngineBackend.ReverbSupported: Boolean;
+begin
+  Result := FReverbSlot <> 0;
+end;
+
+procedure TOpenALSoundEngineBackend.SetReverb(const Value: TSoundReverbParameters);
+
+  { Set a float parameter of FReverbEffect, clamped to the range
+    the EFX specification allows (OpenAL reports an error outside of it). }
+  procedure SetClamped(const Param: TALenum; const ParamValue, MinValue, MaxValue: Single);
+  begin
+    alEffectf(FReverbEffect, Param, Clamped(ParamValue, MinValue, MaxValue));
+  end;
+
+  procedure SetEaxReverbParameters;
+  var
+    ReflectionsPan, LateReverbPan: TVector3;
+  begin
+    SetClamped(AL_EAXREVERB_DENSITY, Value.Density, 0.0, 1.0);
+    SetClamped(AL_EAXREVERB_DIFFUSION, Value.Diffusion, 0.0, 1.0);
+    SetClamped(AL_EAXREVERB_GAIN, Value.Gain, 0.0, 1.0);
+    SetClamped(AL_EAXREVERB_GAINHF, Value.GainHF, 0.0, 1.0);
+    SetClamped(AL_EAXREVERB_GAINLF, Value.GainLF, 0.0, 1.0);
+    SetClamped(AL_EAXREVERB_DECAY_TIME, Value.DecayTime, 0.1, 20.0);
+    SetClamped(AL_EAXREVERB_DECAY_HFRATIO, Value.DecayHFRatio, 0.1, 2.0);
+    SetClamped(AL_EAXREVERB_DECAY_LFRATIO, Value.DecayLFRatio, 0.1, 2.0);
+    SetClamped(AL_EAXREVERB_REFLECTIONS_GAIN, Value.ReflectionsGain, 0.0, 3.16);
+    SetClamped(AL_EAXREVERB_REFLECTIONS_DELAY, Value.ReflectionsDelay, 0.0, 0.3);
+    SetClamped(AL_EAXREVERB_LATE_REVERB_GAIN, Value.LateReverbGain, 0.0, 10.0);
+    SetClamped(AL_EAXREVERB_LATE_REVERB_DELAY, Value.LateReverbDelay, 0.0, 0.1);
+    SetClamped(AL_EAXREVERB_ECHO_TIME, Value.EchoTime, 0.075, 0.25);
+    SetClamped(AL_EAXREVERB_ECHO_DEPTH, Value.EchoDepth, 0.0, 1.0);
+    SetClamped(AL_EAXREVERB_MODULATION_TIME, Value.ModulationTime, 0.04, 4.0);
+    SetClamped(AL_EAXREVERB_MODULATION_DEPTH, Value.ModulationDepth, 0.0, 1.0);
+    SetClamped(AL_EAXREVERB_AIR_ABSORPTION_GAINHF, Value.AirAbsorptionGainHF, 0.892, 1.0);
+    SetClamped(AL_EAXREVERB_HFREFERENCE, Value.HFReference, 1000.0, 20000.0);
+    SetClamped(AL_EAXREVERB_LFREFERENCE, Value.LFReference, 20.0, 1000.0);
+    SetClamped(AL_EAXREVERB_ROOM_ROLLOFF_FACTOR, Value.RoomRolloffFactor, 0.0, 10.0);
+    alEffecti(FReverbEffect, AL_EAXREVERB_DECAY_HFLIMIT, BoolToAL[Value.DecayHFLimit]);
+    { Copy the vectors, as alEffectfv takes a pointer to non-const data. }
+    ReflectionsPan := Value.ReflectionsPan;
+    LateReverbPan := Value.LateReverbPan;
+    alEffectfv(FReverbEffect, AL_EAXREVERB_REFLECTIONS_PAN, @ReflectionsPan);
+    alEffectfv(FReverbEffect, AL_EAXREVERB_LATE_REVERB_PAN, @LateReverbPan);
+  end;
+
+  { Set the parameters of the standard reverb, a subset of the EAX reverb ones. }
+  procedure SetStandardReverbParameters;
+  begin
+    SetClamped(AL_REVERB_DENSITY, Value.Density, 0.0, 1.0);
+    SetClamped(AL_REVERB_DIFFUSION, Value.Diffusion, 0.0, 1.0);
+    SetClamped(AL_REVERB_GAIN, Value.Gain, 0.0, 1.0);
+    SetClamped(AL_REVERB_GAINHF, Value.GainHF, 0.0, 1.0);
+    SetClamped(AL_REVERB_DECAY_TIME, Value.DecayTime, 0.1, 20.0);
+    SetClamped(AL_REVERB_DECAY_HFRATIO, Value.DecayHFRatio, 0.1, 2.0);
+    SetClamped(AL_REVERB_REFLECTIONS_GAIN, Value.ReflectionsGain, 0.0, 3.16);
+    SetClamped(AL_REVERB_REFLECTIONS_DELAY, Value.ReflectionsDelay, 0.0, 0.3);
+    SetClamped(AL_REVERB_LATE_REVERB_GAIN, Value.LateReverbGain, 0.0, 10.0);
+    SetClamped(AL_REVERB_LATE_REVERB_DELAY, Value.LateReverbDelay, 0.0, 0.1);
+    SetClamped(AL_REVERB_AIR_ABSORPTION_GAINHF, Value.AirAbsorptionGainHF, 0.892, 1.0);
+    SetClamped(AL_REVERB_ROOM_ROLLOFF_FACTOR, Value.RoomRolloffFactor, 0.0, 10.0);
+    alEffecti(FReverbEffect, AL_REVERB_DECAY_HFLIMIT, BoolToAL[Value.DecayHFLimit]);
+  end;
+
+begin
+  if FReverbSlot = 0 then
+    Exit;
+
+  if not Value.Enabled then
+  begin
+    alAuxiliaryEffectSloti(FReverbSlot, AL_EFFECTSLOT_EFFECT, AL_EFFECT_NULL);
+    CheckAL('disabling reverb', true);
+    Exit;
+  end;
+
+  if FReverbEAX then
+    SetEaxReverbParameters
+  else
+    SetStandardReverbParameters;
+  CheckAL('setting reverb parameters (alEffectf)', true);
+
+  { The slot copies the effect parameters when the effect is attached,
+    so attach it again after changing them. }
+  alAuxiliaryEffectSloti(FReverbSlot, AL_EFFECTSLOT_EFFECT, FReverbEffect);
+  CheckAL('enabling reverb (alAuxiliaryEffectSloti)', true);
+end;
+
 function TOpenALSoundEngineBackend.ALVersionAtLeast(const AMajor, AMinor: Integer): boolean;
 begin
   Result :=
@@ -1091,18 +1282,31 @@ function TOpenALSoundEngineBackend.ContextOpen(const ADevice: String;
     end;
   end;
 
+  function ReverbInformation: String;
+  begin
+    if FReverbSlot = 0 then
+      Result := 'not available'
+    else
+    if FReverbEAX then
+      Result := 'EAX reverb'
+    else
+      Result := 'standard reverb';
+  end;
+
   function ALSuccessInformation: string;
   begin
     Result := Format(
       'OpenAL version: %s (major: %d, minor: %d)' +NL+
       'Renderer: %s' +NL+
       'Vendor: %s' +NL+
-      'Extensions: %s', [
+      'Extensions: %s' +NL+
+      'Reverb (EFX): %s', [
         alGetString(AL_VERSION),
         FALMajorVersion, FALMinorVersion,
         alGetString(AL_RENDERER),
         alGetString(AL_VENDOR),
-        alGetString(AL_EXTENSIONS)
+        alGetString(AL_EXTENSIONS),
+        ReverbInformation
       ]);
     {$ifdef CASTLE_OPENAL_DEBUG} CheckAL('alGetString ' + {$include %FILE%} + ':' + {$include %LINE%}, true); {$endif}
   end;
@@ -1163,6 +1367,7 @@ begin
     CheckALC('initializing OpenAL (alcMakeContextCurrent)');
 
     FEFXSupported := Load_EFX(ALDevice);
+    CreateReverb;
 
     ParseVersion(alGetString(AL_VERSION), FALMajorVersion, FALMinorVersion);
     ALVersion11 := ALVersionAtLeast(1, 1);
@@ -1183,6 +1388,7 @@ end;
 
 procedure TOpenALSoundEngineBackend.ContextClose;
 begin
+  FreeReverb;
   FEFXSupported := false;
 
   { CheckALC first, in case some error is "hanging" not caught yet. }
