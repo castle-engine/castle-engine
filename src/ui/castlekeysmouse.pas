@@ -976,11 +976,19 @@ type
 
     { Textual description of this event. }
     function ToString: string;
+
     { Character corresponding to EventType = itKey.
       Returns #0 if the event was not a keyboard event or it cannot be
       represented as a simple 8-bit character (e.g. it is a Cyrillic or Arabic
       character, or it is a special key like "up arrow"). }
     function KeyCharacter: char;
+
+    { Design note: We considered deprecating KeyCharacter,
+      since it's just an alternative and less informative version of KeyString.
+      But it remains useful: for using Pascal case, or for testing whether
+      character is part of the set, the "Char" representation is convenient.
+    deprecated 'use KeyString'; }
+
     { @deprecated Deprecated name for ToString. }
     function Description: string; deprecated;
   end;
