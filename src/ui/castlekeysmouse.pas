@@ -810,39 +810,53 @@ type
   public
     EventType: TInputPressReleaseType;
 
-    { When EventType is itKey, this is the key pressed or released.
-      Either Key <> keyNone or KeyString <> '' in this case.
-      When EventType <> itKey, then Key = keyNone and KeyString = ''.
+    { Key that is pressed or released (when EventType = itKey).
 
-      Both Key and KeyString represent the same action. Sometimes one,
+      See @link(KeyString) for another representation of the key.
+      They both represent the same action. Sometimes one,
       sometimes the other is useful.
 
-      @bold(Not all key presses can be represented as TKey value.)
+      We guarantee that either Key or KeyString will represent the key pressed
+      (when EventType = itKey) so either Key <> keyNone or KeyString <> ''.
+
+      When EventType <> itKey, then always Key = keyNone and KeyString = ''.
+
+      Not all key presses can be represented as TKey value.
       For example, pressing '(' (opening parenthesis), which is done on most
       keyboards by pressing shift + zero, does not have any TKey value.
       So it will generate event with Key = keyNone, but KeyString = '('.
 
-      @bold(Likewise, not all key presses can be represented as UTF8 char or
-      simple char.) For example "up arrow" (Key = keyUp) doesn't have a char code
-      (it will have KeyString = '' and KeyCharacter = #0).
-
-      KeyString is a string (encoded using UTF-8, like all strings
-      in Castle Game Engine) and is influenced by some other keys state,
-      like Shift or Ctrl or CapsLock or some key to input localized characters
-      (all dependent on your system settings, we don't deal with it in our engine,
-      we merely take what system gives us). For example, you can get "a" or "A"
-      depending of Shift and CapsLock state, or CtrlA if you hold Ctrl.
-
-      When the user holds the key pressed, we will get consecutive
-      key down events. Under some OSes, you will also get consecutive
-      key up events, but it's not guaranteed (on some OSes, you may
-      simply get only consecutive key down). So the more precise
-      definition when key down occurs is: it's a notification that
-      the key is (still) pressed down.
-      @groupBegin }
+      Likewise, not all key presses can be represented as a (Unicode) char.
+      For example "up arrow" (Key = keyUp) will have KeyString = ''. }
     Key: TKey;
+
+    { String (Unicode character) that user wants to type by this key press
+      or release (when EventType = itKey).
+
+      This value is influenced by @link(Key), but not only.
+      Some character values don't have a @link(Key) at all (see @link(Key)
+      for example of ')'). For some cases, modifier state matters,
+      e.g. Shift+A results in 'A', not 'a'.
+
+      Some special characters are generated for specific keys:
+
+      @unorderedList(
+        @item(CharTab)
+        @item(CharEscape)
+        @item(CharBackspace)
+        @item(CharEnter)
+        @item(CharDelete)
+        @item(constants CtrlA to CtrlZ representing Ctrl+A to Ctrl+Z combinations.
+
+          Note that they duplicate some special keys above:
+          CtrlH is just equal to CharBackspace etc.
+        )
+      )
+
+      This value is not a "nice name" to display for the key.
+      Control characters, like F1..F12 will have empty KeyString.
+    }
     KeyString: String;
-    { @groupEnd }
 
     { ModifiersDown contains a set of modifier keys (i.e. Ctrl, Shift and Alt)
       which were pressed at the moment of this Event. }
@@ -850,11 +864,16 @@ type
 
     { Was this key already pressed before this event.
       May be @true only for key events, and only on press (not on release).
-      Alllows to recognize "key repeat" that occurs when you press a key
-      for some time. The keyboard generates "key down" events then
-      (with delay and frequency depending on keyboard settings).
-      Sometimes they are useful, sometimes not -- so you can recognize
-      them using this field. }
+
+      This field allows to recognize "key repeat" events that occur when you
+      keep holding the key down for some time.
+      Most systems generate then "key down" events
+      (with delay and frequency depending on user-specific keyboard settings),
+      and we report such events with EventType = itKey.
+
+      Sometimes such "repeated" events are useful (e.g. when adding characters
+      to a text box), sometimes not (e.g. when you really need to know when
+      the key "started to be held down"). Recognize them using this field. }
     KeyRepeated: boolean;
 
     { When EventType is itMouseButton, this is the mouse button pressed or released.
