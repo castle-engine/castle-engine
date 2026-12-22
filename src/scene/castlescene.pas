@@ -858,7 +858,7 @@ procedure TCastleScene.GLContextClose;
     if GeneratedTextures <> nil then
       for I := 0 to GeneratedTextures.Count - 1 do
       begin
-        GenTex := GeneratedTextures.Ptr(I);
+        GenTex := PGeneratedTexture(GeneratedTextures.Ptr(I));
         { When the OpenGL(ES) context is lost, generated textures contents are lost.
           Make sure to regenerate them when entering context again.
           Testcase: Silhouette on Android, switch from application and back. }
