@@ -21,9 +21,14 @@ unit ToolProcessRun;
 
 interface
 
-uses Classes,
+uses Classes,  
   CastleStringUtils, CastleInternalProcess;
 
+{$ifndef FPC} 
+{$define read_interface}                          
+{$I delphi_process_tools.inc}    
+{$undef read_interface}   
+{$endif}                        
 var
   ForcePipesPassthrough: Boolean = false;
 
@@ -79,10 +84,16 @@ procedure ExecuteCommandNoWait(
 
 implementation
 
-uses SysUtils,
+uses {$if defined(MSWINDOWS) and not defined(FPC)} Windows, {$endif} SysUtils,
   CastleFilesUtils, CastleUtils, CastleUriUtils, CastleLog,
   CastleInternalArchitectures,
   ToolCommonUtils;
+
+{$ifndef FPC} 
+{$define read_implementation}                          
+{$I delphi_process_tools.inc}    
+{$undef read_implementation}   
+{$endif}                        
 
 procedure ExecuteCommandSimple(
   const ExeName: String; const Options: array of string);
@@ -131,7 +142,13 @@ procedure ExecuteCommandSimple(
 
       P.Execute;
 
+      {$if defined(FPC)}
       Writeln('Castle Game Engine Internal: ProcessID: ', P.ProcessID);
+      {$elseif defined(MSWINDOWS)}
+      Writeln('Castle Game Engine Internal: ProcessID: ', GetProcessId(THandle(P.ProcessHandle)));
+      {$else}
+      Writeln('Castle Game Engine Internal: ProcessID: ', P.ProcessHandle);
+      {$endif}
       Flush(Output);
 
       P.WaitOnExit;
@@ -233,12 +250,12 @@ begin
 
     ShCommand := '"' + ExeName + '"';
     for I := 0 to High(Options) do
-      ShCommand += ' "' + Options[I] + '"';
+      ShCommand := ShCommand + (' "' + Options[I] + '"');
     ShCommandOutput :=
       {$ifdef DEBUG_UNIX_RUN_NO_WAIT_BY_SHELL} InclPathDelim(CreateTemporaryDir) + 'run-process-no-wait-' + IntToStr(Random(100000)) + '.log'
       {$else} '/dev/null'
       {$endif};
-    ShCommand += ' < /dev/null > ' + ShCommandOutput + ' 2>&1';
+    ShCommand := ShCommand + (' < /dev/null > ' + ShCommandOutput + ' 2>&1');
     P.Parameters.Add(ShCommand);
 
     {$else}
@@ -260,7 +277,7 @@ begin
 
     { Under Windows, these options should make a process execute OK.
       Following http://wiki.lazarus.freepascal.org/Executing_External_Programs . }
-    P.InheritHandles := false;
+    {$ifdef FPC} P.InheritHandles := false; {$endif}
     P.ShowWindow := swoShow;
     if ecNoConsole in Flags then
       P.Options := P.Options + [poNoConsole];

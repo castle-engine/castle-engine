@@ -1548,8 +1548,8 @@ function CompilationOutputPath(const Compiler: TCompiler;
 begin
   Result := TempOutputPath(WorkingDirectory) + 'compilation' + PathDelim;
   if Compiler = coDelphi then
-    Result += 'delphi' + PathDelim;
-  Result += CPUToString(CPU) + '-' + OSToString(OS) + PathDelim;
+    Result := Result + 'delphi' + PathDelim;
+  Result := Result + CPUToString(CPU) + '-' + OSToString(OS) + PathDelim;
   CheckForceDirectories(Result);
 end;
 
@@ -1563,10 +1563,12 @@ begin
 end;
 
 function StringToMode(const S: String): TCompilationMode;
+var
+  M: TCompilationMode;
 begin
-  for Result in TCompilationMode do
-    if AnsiSameText(CompilationModeNames[Result], S) then
-      Exit;
+  for M := low(TCompilationMode) to high(TCompilationMode) do
+    if AnsiSameText(CompilationModeNames[M], S) then
+      Exit(M);
   raise Exception.CreateFmt('Invalid compilation mode name "%s"', [S]);
 end;
 
