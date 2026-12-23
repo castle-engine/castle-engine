@@ -47,11 +47,11 @@ type
     tmNone,
 
     { Uncharted 2 tone map.
-      See http://filmicworlds.com/blog/filmic-tonemapping-operators/ }
+      See https://filmicworlds.com/blog/filmic-tonemapping-operators/ }
     tmUncharted,
 
     { Hejl Richard tone map.
-      See http://filmicworlds.com/blog/filmic-tonemapping-operators/ }
+      See https://filmicworlds.com/blog/filmic-tonemapping-operators/ }
     tmHejlRichard,
 
     { ACES tone map.
@@ -265,7 +265,7 @@ type
     ssPCF4Bilinear,
     ssPCF16,
 
-    { Variance Shadow Maps, see http://www.punkuser.net/vsm/ .
+    { Variance Shadow Maps, see https://web.archive.org/web/20201124200859/https://www.punkuser.net/vsm/ .
       This may generally produce superior
       results, as shadow maps can be then filtered like normal textures
       (bilinear, mipmaps, anisotropic filtering). So shadows look much nicer

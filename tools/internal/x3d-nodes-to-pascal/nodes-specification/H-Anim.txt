@@ -15,6 +15,8 @@ HAnimHumanoid : X3DChildNode, X3DBoundedObject {
   SFVec3f    [in,out] center           0 0 0
     range: (-Inf,Inf)
     change: chTransform
+  MFNode     [in,out] children              []
+    range: HAnimPose
   SFString   [in,out] description      ""
     change: chNone
   MFString   [in,out] info             []

@@ -72,8 +72,8 @@ type
   This is right now used to make "bundled" FPC version work.
 
   @raises EExecutableNotFound When the exe is not found and ExceptionWhenMissing. }
-function FindExeFpcCompiler(const ExceptionWhenMissing: Boolean; out FpcStandardUnitsPath: String): String;
-function FindExeFpcCompiler(const ExceptionWhenMissing: Boolean = true): String;
+function FindExeFpcCompiler(const ExceptionWhenMissing: Boolean; out FpcStandardUnitsPath: String): String; overload;
+function FindExeFpcCompiler(const ExceptionWhenMissing: Boolean = true): String; overload;
 
 { Find the main executable of Lazarus IDE.
   This uses FindExeLazarus for common executable names like 'lazarus' or 'lazarus-ide'.

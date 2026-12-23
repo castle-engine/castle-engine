@@ -91,7 +91,7 @@
       way, e.g. loading other 3D model formats. }
     procedure FixJoints;
 
-    { Calculate some thigns neeeded for animation later,
+    { Calculate some things needed for animation later,
       assuming the @italic(current state) is the rest position.
 
       This is automatically done when parsing X3D content.
@@ -147,7 +147,7 @@
   public
     constructor Create(const AX3DName: String = ''; const ABaseUrl: String = ''); override;
 
-    { Calculate some thigns neeeded for animation later,
+    { Calculate some things needed for animation later,
       assuming the @italic(current state) is the rest position.
 
       This is automatically done when parsing X3D content.

@@ -34,6 +34,7 @@ uses
 {$I castleinternalglutils_helpers.inc}
 {$I castleinternalglutils_create_delete.inc}
 {$I castleinternalglutils_mipmaps.inc}
+{$I castleinternalglutils_fbo.inc}
 
 {$undef read_interface}
 
@@ -50,5 +51,6 @@ uses
 {$I castleinternalglutils_helpers.inc}
 {$I castleinternalglutils_create_delete.inc}
 {$I castleinternalglutils_mipmaps.inc}
+{$I castleinternalglutils_fbo.inc}
 
 end.

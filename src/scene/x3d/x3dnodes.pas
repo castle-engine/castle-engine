@@ -258,7 +258,7 @@ type
 implementation
 
 uses Math, StrUtils, URIParser, TypInfo,
-  CastleTextureFont_Default3d_Sans,
+  CastleTextureFont_Default3d_Sans, CastleTextureFont_Default3D_Sans_Ascii,
   X3DLoad, CastleInternalZStream, X3DCameraUtils,
   CastleFilesUtils, CastleUriUtils, CastleUnicode, CastleCurves,
   CastleLog, CastleScriptParser, CastleInternalDataUri, CastleDownload,

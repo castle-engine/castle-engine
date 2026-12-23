@@ -25,7 +25,7 @@ interface
 uses Contnrs, Generics.Collections, SysUtils, Classes,
   FpJson, JSONParser, JSONScanner,
   CastleUtils, CastleVectors, X3DNodes, CastleUriUtils, CastleLog,
-  CastleStringUtils, CastleBoxes;
+  CastleStringUtils, CastleBoxes, CastleColors;
 
 type
   {$define read_interface_types}
@@ -50,7 +50,7 @@ implementation
 
 uses TypInfo, Math,
   X3DLoad, X3DFields, CastleInternalRttiUtils, CastleClassUtils,
-  CastleDownload, CastleColors, CastleQuaternions,
+  CastleDownload, CastleQuaternions,
   // units below useful only for triangulation in saving
   CastleTriangles, CastleShapes, CastleSceneCore;
 

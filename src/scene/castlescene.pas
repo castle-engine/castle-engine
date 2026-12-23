@@ -2131,9 +2131,18 @@ begin
   TSkinNode.InternalFeatures.TextureFloat := GLFeatures.TextureFloat;
 end;
 
+{ Pass the maximum texture size to X3D nodes,
+  to choose the default font for X3D Text nodes. }
+procedure InitializeTextMaxTextureSize;
+begin
+  TFontStyleNode.InternalMaxTextureSize := GLFeatures.MaxTextureSize;
+end;
+
 initialization
   ApplicationProperties.OnGLContextEarlyOpen.Add(
     {$ifdef FPC}@{$endif} InitializeSkinInShaders);
+  ApplicationProperties.OnGLContextEarlyOpen.Add(
+    {$ifdef FPC}@{$endif} InitializeTextMaxTextureSize);
 
   RegisterSerializableComponent(TCastleScene, 'Scene');
   RegisterSerializableComponent(TCastleBox, 'Box');

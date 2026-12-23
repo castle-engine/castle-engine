@@ -116,8 +116,8 @@ procedure CompileLazbuild(
 { Run lazbuild with specified command-line options.
   Warning: This @italic(may) modify LazbuildOptions contents,
   consider them undefined after this call. }
-procedure RunLazbuild(const WorkingDirectory: String; const LazbuildOptions: TCastleStringList);
-procedure RunLazbuild(const WorkingDirectory: String; const LazbuildOptions: array of String);
+procedure RunLazbuild(const WorkingDirectory: String; const LazbuildOptions: TCastleStringList); overload;
+procedure RunLazbuild(const WorkingDirectory: String; const LazbuildOptions: array of String); overload;
 
 { Output path, where temporary things like units (and iOS stuff)
   are placed. }
@@ -232,7 +232,7 @@ type
   end;
 
 class function TFpcVersionForIPhoneSimulatorChecked.AutoDetect(
-  const FpcVer: TFpcVersion): String; static;
+  const FpcVer: TFpcVersion): String;
 begin
   if (not Odd(FpcVer.Minor)) and
      (not Odd(FpcVer.Release)) then
@@ -252,7 +252,7 @@ begin
 end;
 
 class function TFpcVersionForIPhoneSimulatorChecked.Value(
-  const FpcVer: TFpcVersion): String; static;
+  const FpcVer: TFpcVersion): String;
 var
   FpcOutput, FpcExe: String;
   FpcExitStatus: Integer;
@@ -901,7 +901,7 @@ begin
       FpcOptions.Add('-CpARMV7A');
 
       { Necessary to work fast.
-        See https://castle-engine.io/android-FAQ#notes-about-compiling-with-hard-floats--cfvfpv3 }
+        See https://castle-engine.io/android_faq#_notes_about_compiling_with_hard_floats_cfvfpv3 }
       FpcOptions.Add('-CfVFPV3');
 
       { This allows to "sacrifice precision for performance"
@@ -972,7 +972,7 @@ begin
     end;
 
     RunCommandIndirPassthrough(WorkingDirectory, FpcExe, FpcOptions.ToArray, FpcOutput, FpcExitStatus,
-      Options.OverrideEnvironmentName, Options.OverrideEnvironmentValue, @FilterFpcOutput);
+      Options.OverrideEnvironmentName, Options.OverrideEnvironmentValue, {$ifdef FPC}@{$endif}FilterFpcOutput);
     if FpcExitStatus <> 0 then
     begin
       if (Pos('Fatal: Internal error', FpcOutput) <> 0) or
@@ -980,7 +980,7 @@ begin
       begin
         FpcLazarusCrashRetry(WorkingDirectory, 'FPC', 'FPC');
         RunCommandIndirPassthrough(WorkingDirectory, FpcExe, FpcOptions.ToArray, FpcOutput, FpcExitStatus,
-          Options.OverrideEnvironmentName, Options.OverrideEnvironmentValue, @FilterFpcOutput);
+          Options.OverrideEnvironmentName, Options.OverrideEnvironmentValue, {$ifdef FPC}@{$endif}FilterFpcOutput);
         if FpcExitStatus <> 0 then
           { do not retry compiling in a loop, give up }
           raise Exception.Create('Failed to compile');
@@ -1163,17 +1163,17 @@ begin
   Dcc := 'dcc';
   case Options.OS of
     Win32, Win64: ;
-    Android: Dcc += 'a';
-    iOS    : Dcc += 'ios';
-    Linux  : Dcc += 'linux';
-    MacOSX : Dcc += 'osx';
+    Android: Dcc := Dcc + 'a';
+    iOS    : Dcc := Dcc + 'ios';
+    Linux  : Dcc := Dcc + 'linux';
+    MacOSX : Dcc := Dcc + 'osx';
     else raise Exception.CreateFmt('Operating system "%s" not supported by Delphi', [OSToString(Options.OS)]);
   end;
   case Options.CPU of
-    i386   : Dcc += '32';
-    x86_64 : Dcc += '64';
-    Arm    : Dcc += 'arm';
-    Aarch64: Dcc += 'arm64';
+    i386   : Dcc := Dcc + '32';
+    x86_64 : Dcc := Dcc + '64';
+    Arm    : Dcc := Dcc + 'arm';
+    Aarch64: Dcc := Dcc + 'arm64';
     else raise Exception.CreateFmt('CPU "%s" not supported by Delphi', [CPUToString(Options.CPU)]);
   end;
 
@@ -1411,7 +1411,7 @@ begin
     CompileDelphiMSBuild(WorkingDirectory, CompileFile, Options);
 end;
 
-procedure RunLazbuild(const WorkingDirectory: String; const LazbuildOptions: TCastleStringList);
+procedure RunLazbuild(const WorkingDirectory: String; const LazbuildOptions: TCastleStringList); overload;
 var
   LazbuildExe: String;
   LazbuildOutput: String;
@@ -1422,7 +1422,7 @@ begin
     raise EExecutableNotFound.Create('Cannot find "lazbuild" program. Make sure it is installed, and available on environment variable $PATH. If you use the CGE editor, you can also set Lazarus location in "Preferences".');
 
   RunCommandIndirPassthrough(WorkingDirectory,
-    LazbuildExe, LazbuildOptions.ToArray, LazbuildOutput, LazbuildExitStatus, '', '', @FilterFpcOutput);
+    LazbuildExe, LazbuildOptions.ToArray, LazbuildOutput, LazbuildExitStatus, '', '', {$ifdef FPC}@{$endif}FilterFpcOutput);
   if LazbuildExitStatus <> 0 then
   begin
     { Old lazbuild can fail with exception like this:
@@ -1440,7 +1440,7 @@ begin
     begin
       FpcLazarusCrashRetry(WorkingDirectory, 'Lazarus (lazbuild)', 'Lazarus');
       RunCommandIndirPassthrough(WorkingDirectory,
-        LazbuildExe, LazbuildOptions.ToArray, LazbuildOutput, LazbuildExitStatus, '', '', @FilterFpcOutput);
+        LazbuildExe, LazbuildOptions.ToArray, LazbuildOutput, LazbuildExitStatus, '', '', {$ifdef FPC}@{$endif}FilterFpcOutput);
       if LazbuildExitStatus <> 0 then
         { do not retry compiling in a loop, give up }
         raise Exception.Create('Failed to compile');
@@ -1455,14 +1455,14 @@ begin
     Writeln('lazbuild does not support --add-package-link, retrying without it');
     LazbuildOptions.Delete(LazbuildOptions.IndexOf('--add-package-link'));
     RunCommandIndirPassthrough(WorkingDirectory,
-      LazbuildExe, LazbuildOptions.ToArray, LazbuildOutput, LazbuildExitStatus, '', '', @FilterFpcOutput);
+      LazbuildExe, LazbuildOptions.ToArray, LazbuildOutput, LazbuildExitStatus, '', '', {$ifdef FPC}@{$endif}FilterFpcOutput);
     if LazbuildExitStatus <> 0 then
       { do not retry compiling in a loop, give up }
       raise Exception.Create('Failed to compile');
   end;
 end;
 
-procedure RunLazbuild(const WorkingDirectory: String; const LazbuildOptions: array of String);
+procedure RunLazbuild(const WorkingDirectory: String; const LazbuildOptions: array of String); overload;
 var
   L: TCastleStringList;
 begin

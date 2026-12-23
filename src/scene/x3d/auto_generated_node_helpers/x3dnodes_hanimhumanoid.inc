@@ -63,6 +63,12 @@
     {  }
     property Center: TVector3 read GetCenter write SetCenter;
 
+    strict private FFdChildren: TMFNode;
+    { Internal wrapper for property @code(Children). This wrapper API may change, we advise to access simpler @code(Children) instead, if it is defined (TODO: for now, some field types do not have a simpler counterpart). }
+    public property FdChildren: TMFNode read FFdChildren;
+    {  }
+    procedure SetChildren(const Value: array of THAnimPoseNode);
+
     strict private FFdDescription: TSFString;
     { Internal wrapper for property @code(Description). This wrapper API may change, we advise to access simpler @code(Description) instead, if it is defined (TODO: for now, some field types do not have a simpler counterpart). }
     public property FdDescription: TSFString read FFdDescription;
@@ -245,6 +251,18 @@ end;
 procedure THAnimHumanoidNode.SetCenter(const Value: TVector3);
 begin
   FdCenter.Send(Value);
+end;
+
+procedure THAnimHumanoidNode.SetChildren(const Value: array of THAnimPoseNode);
+var
+  L: Integer;
+  A: array of TX3DNode;
+begin
+  L := High(Value) + 1;
+  SetLength(A, L);
+  if L > 0 then
+    Move(Value[0], A[0], L * SizeOf(THAnimPoseNode));
+  FdChildren.Send(A);
 end;
 
 function THAnimHumanoidNode.GetDescription: String;
@@ -536,6 +554,10 @@ begin
   FFdCenter := TSFVec3f.Create(Self, True, 'center', Vector3(0, 0, 0));
    FdCenter.ChangeAlways := chTransform;
   AddField(FFdCenter);
+
+  FFdChildren := TMFNode.Create(Self, True, 'children', [THAnimPoseNode]);
+   FdChildren.ChangeAlways := chVisibleNonGeometry;
+  AddField(FFdChildren);
 
   FFdDescription := TSFString.Create(Self, True, 'description', '');
    FdDescription.ChangeAlways := chNone;

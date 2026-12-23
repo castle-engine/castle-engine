@@ -37,6 +37,11 @@ jobs:
     uses: ./.github/workflows/test-and-pack-docker.yml
   test_and_pack_runner_native:
     uses: ./.github/workflows/test-and-pack-runner-native.yml
+    # Run only in CGE repository branches or PRs (not in forks),
+    # as this needs secrets (for Apple, Azure) that are only available
+    # in the main repository.
+    # TODO: re-enable this in forks, just without signing.
+    if: ${{ github.repository == 'castle-engine/castle-engine' || vars.CGE_FULL_CI == 'true' }}
     # Pass all secrets, including APPLE_xxx, to the test-and-pack-runner-native.yml .
     secrets:
       APPLE_BUILD_CERTIFICATE_BASE64: ${{ secrets.APPLE_BUILD_CERTIFICATE_BASE64 }}

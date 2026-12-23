@@ -311,8 +311,9 @@ examples: prepare-examples
 # - doesn't deal with template tests
 # - only searches examples/ subdir
 #
-# TODO: We don't automatically build examples/delphi/cpp_builder,
+# We don't build examples/delphi/cpp_builder here,
 # our build tool doesn't support C++ Builder compilation now.
+# Use tools/internal/build_cpp_builder_examples to build them.
 #
 # Some examples in examples/delphi/ require newer Delphi versions
 # (see their README.md for details), so we exclude them when compiling

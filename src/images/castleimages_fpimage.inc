@@ -455,8 +455,13 @@ function TCastleImage.MakeResizedToFpImage(ResizeWidth, ResizeHeight: Cardinal;
   begin
     case I of
       riNearest        : Result := TBoxInterpolation.Create;
-      riBilinear       : Result := TBilineairInterpolation.Create;
-      riMitchel        : Result := TMitchelInterpolation.Create;
+      { FPC 3.3.1 renamed enums, to fix typos:
+        - TBilineairInterpolation -> TBilinearInterpolation
+        - TMitchelInterpolation -> TMitchellInterpolation,
+        The old names are kept, but deprecated and thus make warnings.
+        FPC 3.2.x has only old names. }
+      riBilinear       : Result := {$if declared(TBilinearInterpolation)} TBilinearInterpolation {$else} TBilineairInterpolation {$endif}.Create;
+      riMitchel        : Result := {$if declared(TMitchellInterpolation)} TMitchellInterpolation {$else} TMitchelInterpolation {$endif}.Create;
       riBlackman       : Result := TBlackmanInterpolation.Create;
       riBlackmanSinc   : Result := TBlackmanSincInterpolation.Create;
       riBlackmanBessel : Result := TBlackmanBesselInterpolation.Create;

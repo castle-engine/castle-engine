@@ -867,10 +867,12 @@ constructor TGLFeatures.Create;
 
       fails there with GL_INVALID_ENUM.
 
-    2. NVidia on Linux (reproduced on Michalis hosts: guardia, guardia-pika, rattkin):
+    2. Various GPUs on Linux with Wayland
+      (reproduced on Michalis hosts: guardia, guardia-pika, rattkin):
 
       NVIDIA GeForce RTX 3050 Ti Laptop GPU/PCIe/SSE2
-      and AMD GPU too.
+      and AMD GPU too
+      and Intel GPU (when guardia-pika uses Intel) too.
 
       But only in LCL applications, with GTK 3 and (in Wayland) GTK 2.
 
@@ -879,11 +881,13 @@ constructor TGLFeatures.Create;
       - Lazarus library tester from
         https://github.com/castle-engine/castle-library-model-viewer
 
-      The LCL TOpenGLControl on GTK + Wayland creates some non-typical GL context
-      with OpenGL 3.2? (while in general we have OpenGL 4.6 with TCastleWindow).
+      The LCL TOpenGLControl on GTK + Wayland creates some non-typical GL context.
+      OpenGL 3.2? But also OpenGL 4.6 with guardia-pika on Intel.
 
       Possibly this is caused by GTK allocating the default framebuffer,
       see ScreenFbo comments in castleglimages_rendertotexture.inc?
+      But doing glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0) before
+      glGetFramebufferAttachmentParameteriv *does not* solve the issue.
   }
   function SafeGetFramebufferAttachmentParameter(const Target: TGLenum;
     const Attachment: TGLenum; const Pname: TGLenum; const PnameName: String;
@@ -915,6 +919,11 @@ constructor TGLFeatures.Create;
   end;
   {$endif}
 
+// Failed attempt at solving glGetFramebufferAttachmentParameteriv issues.
+// {$ifndef OpenGLES}
+// var
+//   SavedFbo: TGLFramebuffer;
+// {$endif}
 begin
   inherited;
 
@@ -1072,7 +1081,8 @@ begin
   end else
     FOcclusionQueryCounterBits := 0;
 
-  { calculate Framebuffer }
+  { calculate Framebuffer.
+    Must be early, before usage of Framebuffer field later. }
   FFramebuffer :=
     {$ifdef OpenGLES} true // OpenGLES >= 2 or WebGL >= 1.0 -> include FBO
     {$else} Version_3_0 or GL_ARB_framebuffer_object
@@ -1158,6 +1168,13 @@ begin
     // check for errors now, as we'll check glGetError later
     CheckGLErrors('before glGetFramebufferAttachmentParameteriv');
 
+    // Failed attempt at solving glGetFramebufferAttachmentParameteriv issues.
+    // if Framebuffer then
+    // begin
+    //   SavedFbo := GetCurrentFbo;
+    //   glBindFramebuffer(GL_FRAMEBUFFER, GLObjectNone);
+    // end;
+
     { Read buffer sizes with new OpenGL core
       https://registry.khronos.org/OpenGL-Refpages/gl4/html/glGetFramebufferAttachmentParameter.xhtml
       https://stackoverflow.com/questions/27371067/how-to-query-the-depth-of-the-opengl-stencil-buffer }
@@ -1173,6 +1190,10 @@ begin
       GL_STENCIL, GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE, 'STENCIL_SIZE', 8);
     FDepthBits := SafeGetFramebufferAttachmentParameter(GL_DRAW_FRAMEBUFFER,
       GL_DEPTH, GL_FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE, 'DEPTH_SIZE', 24);
+
+    // Failed attempt at solving glGetFramebufferAttachmentParameteriv issues.
+    // if Framebuffer then
+    //   glBindFramebuffer(GL_FRAMEBUFFER, SavedFbo);
 
     FDoubleBuffer := true; // TODO: any way to query it?
   end else
