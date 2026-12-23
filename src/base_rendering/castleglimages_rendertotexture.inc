@@ -323,10 +323,6 @@ var
 { Use instead of glBindFramebuffer(GL_FRAMEBUFFER, Fbo),
   for non-zero Fbo. This will bind and add this Fbo to stack. }
 procedure BindFramebuffer(const Fbo: TGLFramebuffer);
-{$ifdef CASTLE_WEBGL}
-var
-  ScreenFboVariant: Variant;
-{$endif}
 begin
   Assert(Fbo <> GLObjectNone);
   Assert(Fbo <> ScreenFbo);
@@ -339,21 +335,7 @@ begin
   if (BoundFboStack.Count = 0) and (not ScreenFboQueried) then
   begin
     ScreenFboQueried := true;
-    {$ifdef CASTLE_WEBGL}
-    { Querying for GL_FRAMEBUFFER_BINDING returns
-      WebGLFramebuffer (our TGLFramebuffer) or null according to
-      https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/getParameter ,
-      which is exactly what we want. }
-    ScreenFboVariant := GL.getParameter(GL_FRAMEBUFFER_BINDING);
-    // WebGL getParameter(GL_FRAMEBUFFER_BINDING) returns "null" if no FBO is bound.
-    // See https://wiki.lazarus.freepascal.org/WebAssembly/DOM how check for null and typecast.
-    if VarIsNull(ScreenFboVariant) then
-      ScreenFbo := GLObjectNone
-    else
-      ScreenFbo := TJSWebGLFramebuffer.Cast(ScreenFboVariant);
-    {$else}
-    ScreenFbo := glGetInteger(GL_FRAMEBUFFER_BINDING);
-    {$endif}
+    ScreenFbo := GetCurrentFbo;
     if ScreenFbo <> GLObjectNone then
       WritelnLog('The screen FBO is not 0, it is %d. This known to happen on iOS, iPhone Simulator, GTK 3, Qt6.',
         [ScreenFbo]);
