@@ -9,6 +9,7 @@ object CastleColorPickerForm: TCastleColorPickerForm
   DesignTimePPI = 115
   OnCreate = FormCreate
   OnDestroy = FormDestroy
+  OnShow = FormShow
   Position = poOwnerFormCenter
   LCLVersion = '2.2.2.0'
   object PanelCirclePicker: TPanel

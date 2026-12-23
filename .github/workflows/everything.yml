@@ -144,6 +144,12 @@ jobs:
     #     ssh-keyscan -H 'frs.sourceforge.net'
     - name: Upload to SourceForge
       if: ${{ github.ref == 'refs/heads/master' }}
+      # SourceForge frs.sourceforge.net is down until at least 2026-12-21:
+      # https://sourceforge.net/p/forge/site-support/28535/
+      # https://fosstodon.org/@sourceforgestatus/117802893245702963
+      # For now, ignore errors.
+      # TODO: Remove this line once SourceForge frs is confirmed back online.
+      continue-on-error: true
       run: |
         # creates dir ~/.ssh and file ~/.ssh/id_rsa inside with secure permissions from the start
         install -m 600 -D /dev/null ~/.ssh/id_rsa
