@@ -141,7 +141,7 @@ implementation
 
 uses {$ifdef UNIX} BaseUnix, {$endif}
   {$ifdef MSWINDOWS} Windows, {$endif}
-  Classes, SysUtils,
+  Classes, SysUtils, {$ifndef FPC} System.Generics.Collections, {$endif}
   CastleFilesUtils, CastleUriUtils, CastleLog, CastleXmlUtils, CastleFindFiles,
   CastleZip,
   ToolCommonUtils, ToolProcessRun;
@@ -187,7 +187,7 @@ begin
       FOutputPath := InclPathDelim(WorkingDirectory)
     else
       FOutputPath := InclPathDelim(OutputPathBase);
-    FOutputPath += 'castle-engine-output' + PathDelim;
+    FOutputPath := FOutputPath + 'castle-engine-output' + PathDelim;
 
     if CreateIfNecessary then
     begin
@@ -207,10 +207,14 @@ end;
 procedure ParametersAddMacros(const Macros, Parameters: TStringStringMap;
   const ParameterMacroPrefix: String);
 var
-  Pair: TStringStringMap.TDictionaryPair;
+{$ifdef FPC}
+  Pair: TStringStringMap.TDictionaryPair; 
+{$else} 
+  Key: String;
+ {$endif}
 begin
-  for Pair in Parameters do
-    Macros.Add(UpperCase(ParameterMacroPrefix + Pair.Key), Pair.Value);
+  {$ifdef FPC} for Pair in Parameters do {$else} for Key in Parameters.keys do {$endif}
+    Macros.Add(UpperCase(ParameterMacroPrefix + {$ifdef FPC}Pair.Key{$else}Key{$endif}), {$ifdef FPC}Pair.Value{$else}Parameters[Key]{$endif});
 end;
 
 type

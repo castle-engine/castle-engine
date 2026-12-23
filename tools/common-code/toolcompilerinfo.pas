@@ -150,9 +150,9 @@ function FindDelphiPath(const ExceptionWhenMissing: Boolean;
 
 implementation
 
-uses CastleFilesUtils, CastleStringUtils, CastleLog,
+uses Classes, CastleFilesUtils, CastleStringUtils, CastleLog,
   CastleInternalArchitectures,
-  {$ifdef MSWINDOWS} Registry, {$endif}
+  {$ifdef MSWINDOWS} Windows, Registry, {$endif}
   ToolCommonUtils;
 
 function FindExeFpc(const ExeNameList: array of String): String;
@@ -235,16 +235,14 @@ procedure DoOutputEnvironment(const OutputKey: String);
 var
   StandardUnitsPath: String;
 begin
-  case OutputKey of
-    'fpc-exe':
-      Writeln(FindExeFpcCompiler(false));
-    'fpc-standard-units-path':
+  if OutputKey = 'fpc-exe' then
+      Writeln(FindExeFpcCompiler(false))
+  else if OutputKey = 'fpc-standard-units-path' then
     begin
       FindExeFpcCompiler(false, StandardUnitsPath);
       Writeln(StandardUnitsPath);
     end
     else raise Exception.CreateFmt('Unsupported output key: "%s"', [OutputKey]);
-  end;
 end;
 
 function FindExeFpcCompiler(const ExceptionWhenMissing: Boolean; out FpcStandardUnitsPath: String): String;
@@ -395,27 +393,34 @@ var
       Updates LargestKeyAsVersion, LargestKeyDelphiRootDir, LargestKeyDelphiApp. }
     procedure ScanRegistryForLargest(const RootKey: HKEY; const BasePath: UnicodeString);
     var
-      KeyName: UnicodeString;
-      KeyNames: TUnicodeStringArray;
+      KeyName: String;
+      { TStrings variant of GetKeyNames exists in both FPC and Delphi
+        (FPC-only: function GetKeyNames: TUnicodeStringArray). }
+      KeyNames: TStringList;
       KeyAsVersion: TDelphiVersion;
     begin
       R.RootKey := RootKey;
 
-      R.OpenKeyReadOnly(BasePath);
-      KeyNames := R.GetKeyNames;
-      R.CloseKey;
-
-      for KeyName in KeyNames do
-        if TDelphiVersion.TryFromString(UTF8Encode(KeyName), KeyAsVersion) and
-           (KeyAsVersion.LargerThanOrEqual(LargestKeyAsVersion)) then
+      KeyNames := TStringList.Create;
+      try
+        if R.OpenKeyReadOnly(BasePath) then
         begin
-          if RegistryReadDelphiVersion(BasePath + KeyName,
-            LargestKeyDelphiRootDir, LargestKeyDelphiApp) then
-          begin
-            LargestKeyAsVersion := KeyAsVersion;
-            //WritelnLog('Delphi %s found in %s', [LargestKeyAsVersion.ToString, LargestKeyDelphiRootDir]);
-          end;
+          R.GetKeyNames(KeyNames);
+          R.CloseKey;
         end;
+
+        for KeyName in KeyNames do
+          if TDelphiVersion.TryFromString(KeyName, KeyAsVersion) and
+             (KeyAsVersion.LargerThanOrEqual(LargestKeyAsVersion)) then
+          begin
+            if RegistryReadDelphiVersion(BasePath + {$ifdef FPC}UnicodeString({$endif}KeyName{$ifdef FPC}){$endif},
+              LargestKeyDelphiRootDir, LargestKeyDelphiApp) then
+            begin
+              LargestKeyAsVersion := KeyAsVersion;
+              //WritelnLog('Delphi %s found in %s', [LargestKeyAsVersion.ToString, LargestKeyDelphiRootDir]);
+            end;
+          end;
+      finally FreeAndNil(KeyNames) end;
     end;
 
   begin { FindLargestDelphiVersion }

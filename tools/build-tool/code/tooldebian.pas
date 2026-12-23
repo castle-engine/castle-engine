@@ -169,7 +169,7 @@ begin
     { ApplicationData expects to find data under /usr/share/<project-name>,
       so using here Manifest.Name. }
     CopyDirectory(InclPathDelim(PackagedPath) + 'data', InclPathDelim(ShareDirLocal) + Manifest.Name);
-    BinariesSize += DirectorySize(InclPathDelim(PackagedPath) + 'data');
+    BinariesSize := BinariesSize + DirectorySize(InclPathDelim(PackagedPath) + 'data');
   end;
 
   // Copy or generate XPM icon

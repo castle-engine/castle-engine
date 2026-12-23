@@ -217,13 +217,13 @@ function AndroidPackageFile(const Project: TCastleProject;
 begin
   Result := Project.Name;
   if PackageNameIncludeVersion and (Project.Version.DisplayValue <> '') then
-    Result += '-' + Project.Version.DisplayValue;
-  Result += '-android' + '-' + PackageModeToName[Mode];
+    Result := Result + '-' + Project.Version.DisplayValue;
+  Result := Result + '-android' + '-' + PackageModeToName[Mode];
   case PackageFormat of
     pfAndroidApk:
-      Result += '.apk';
+      Result := Result + '.apk';
     pfAndroidAppBundle:
-      Result += '.aab';
+      Result := Result + '.aab';
     else
       raise Exception.Create('Unexpected PackageFormat in for Android: ' + PackageFormatToString(PackageFormat));
   end;
@@ -370,6 +370,20 @@ var
       cpAndroid);
   end;
 
+{$ifndef FPC}
+  { WriteXMLFile to a filename. Delphi DOM compatibility (XMLWrite)
+    has only the TStream overload. }
+  procedure WriteXmlToFile(const Doc: TXMLDocument; const FileName: String);
+  var
+    F: TFileStream;
+  begin
+    F := TFileStream.Create(FileName, fmCreate);
+    try
+      WriteXMLFile(Doc, F);
+    finally FreeAndNil(F) end;
+  end;
+{$endif}
+
   procedure GenerateLocalization;
   var
     LocalizedAppName: TLocalizedAppName;
@@ -378,7 +392,7 @@ var
     I: TXMLElementIterator;
     Language, StringsPath: String;
   begin
-    if not Assigned(Project.LocalizedAppNames) then Exit;
+    if {$ifdef FPC}not Assigned(Project.LocalizedAppNames){$else}(Project.LocalizedAppNames = NIL){$endif}  then Exit;
 
     //Change default app_name to translatable:
     StringsPath := AndroidProjectPath + 'app' + PathDelim +'src' + PathDelim + 'main' + PathDelim + 'res' + PathDelim + 'values' + PathDelim + 'strings.xml';
@@ -396,7 +410,7 @@ var
         I.Free;
       end;
 
-      WriteXMLFile(Doc, StringsPath);
+      {$ifdef FPC}WriteXMLFile(Doc, StringsPath){$else}WriteXMLToFile(Doc, StringsPath){$endif};
     finally
       Doc.Free;
     end;
@@ -412,7 +426,13 @@ var
 
         StringNode := Doc.CreateElement('string');
         TDOMElement(StringNode).AttributeSet('name', 'app_name');
+        {$ifdef FPC}
         StringNode.AppendChild(Doc.CreateTextNode(UTF8Decode(LocalizedAppName.AppName)));
+        {$else}
+        { Delphi DOM compatibility unit has no CreateTextNode.
+          Setting TextContent of an element sets its text content. }
+        StringNode.TextContent := LocalizedAppName.AppName;
+        {$endif}
         RootNode.AppendChild(StringNode);
 
         if LocalizedAppName.Language = 'default' then
@@ -424,7 +444,7 @@ var
                                             'values' + Language + PathDelim + 'strings.xml';
 
         CheckForceDirectories(ExtractFilePath(StringsPath));
-        WriteXMLFile(Doc, StringsPath);
+        {$ifdef FPC}WriteXMLFile(Doc, StringsPath){$else}WriteXMLToFile(Doc, StringsPath){$endif};
       finally
         Doc.Free;
       end;
