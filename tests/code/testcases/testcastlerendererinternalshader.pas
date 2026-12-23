@@ -47,6 +47,10 @@ type
     { Shapes for which the same light (with Effect) has a different
       light number must not share a shader program. }
     procedure TestLightEffectsDifferentLightNumber;
+    { Effect nodes without uniforms of their own are hashed by their code:
+      equal effects (in different scenes, or created again later) share
+      a shader program. Effects with uniforms are hashed by the node. }
+    procedure TestEffectCodeHash;
   end;
 
 implementation
@@ -333,6 +337,83 @@ begin
 
     Window.Close;
   finally DestroyWindowForTest(Window) end;
+end;
+
+procedure TTestCastleRendererInternalShader.TestEffectCodeHash;
+
+  { Shader code without uniforms: an effect with it is fully described by it. }
+  function LightScaleCode(const Scale: String): String;
+  begin
+    Result :=
+      'void PLUG_light_scale(inout float scale, const in vec3 normal_eye, const in vec3 light_dir)' + LineEnding +
+      '{' + LineEnding +
+      '  scale *= ' + Scale + ';' + LineEnding +
+      '}';
+  end;
+
+  function CreateEffectWithoutUniforms: TEffectNode;
+  var
+    Part: TEffectPartNode;
+  begin
+    Result := TEffectNode.Create;
+    Result.Language := slGLSL;
+    Part := TEffectPartNode.Create;
+    Part.ShaderType := stFragment;
+    Part.Contents := LightScaleCode('0.5');
+    Result.SetParts([Part]);
+  end;
+
+  function FirstPart(const Effect: TEffectNode): TEffectPartNode;
+  begin
+    Result := Effect.FdParts[0] as TEffectPartNode;
+  end;
+
+  function HashOf(const Effect: TEffectNode; const Multiplier: UInt32 = 1): TShaderCodeHash;
+  begin
+    Result.Clear;
+    Result.AddEffect(Effect, Multiplier);
+  end;
+
+var
+  A, B, C, WithUniformA, WithUniformB: TEffectNode;
+  CodeHash: UInt32;
+begin
+  A := CreateEffectWithoutUniforms;
+  B := CreateEffectWithoutUniforms;
+  C := CreateEffectWithoutUniforms;
+  WithUniformA := CreateLightFactorEffect(0.5, false);
+  WithUniformB := CreateLightFactorEffect(0.5, false);
+  try
+    { equal code, no uniforms: one hash, although the nodes differ }
+    AssertTrue(A.InternalCodeHash(CodeHash));
+    AssertTrue(HashOf(A) = HashOf(B));
+    { the slot (light number, texture unit) still matters }
+    AssertFalse(HashOf(A, 1) = HashOf(B, 2));
+
+    { other code, other hash; the same code again, the same hash }
+    FirstPart(C).Contents := LightScaleCode('0.25');
+    AssertFalse(HashOf(A) = HashOf(C));
+    FirstPart(C).Contents := LightScaleCode('0.5');
+    AssertTrue(HashOf(A) = HashOf(C));
+    { other part type, other hash }
+    FirstPart(C).ShaderType := stVertex;
+    AssertFalse(HashOf(A) = HashOf(C));
+    { other shader libraries, other hash }
+    B.SetShaderLibraries(['castle-shader:/EyeWorldSpace.glsl']);
+    AssertFalse(HashOf(A) = HashOf(B));
+
+    { effects with their own uniform values: by the node, as the values
+      may differ (see TestLightEffectsNotShared) }
+    AssertFalse(WithUniformA.InternalCodeHash(CodeHash));
+    AssertFalse(HashOf(WithUniformA) = HashOf(WithUniformB));
+    AssertTrue(HashOf(WithUniformA) = HashOf(WithUniformA));
+  finally
+    FreeAndNil(A);
+    FreeAndNil(B);
+    FreeAndNil(C);
+    FreeAndNil(WithUniformA);
+    FreeAndNil(WithUniformB);
+  end;
 end;
 
 initialization
