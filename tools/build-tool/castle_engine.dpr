@@ -323,7 +323,7 @@ begin
         end;
     1 : begin
           // include ApplicationName in version, good for help2man
-          Writeln(ApplicationName + ' ' + ApplicationProperties.Version);
+          Writeln(ApplicationName + ' ' + ApplicationProperties.Version + {$ifdef FPC}' (FPC)'{$else}' (Delphi)'{$endif});
           Halt;
         end;
     2 : begin
