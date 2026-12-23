@@ -47,6 +47,9 @@ type
     { Shapes for which the same light (with Effect) has a different
       light number must not share a shader program. }
     procedure TestLightEffectsDifferentLightNumber;
+    { PLUG_light_specular_scale on a light scales only its specular term,
+      with Phong and physical materials. }
+    procedure TestLightSpecularScale;
   end;
 
 implementation
@@ -329,6 +332,120 @@ begin
       PatchColor := RenderedPatchColor(Window, Viewport, Iff(I = 0, -PatchX, PatchX));
       AssertTrue(PatchColor.X > 0.2);
       AssertTrue(PatchColor.Y < 0.05);
+    end;
+
+    Window.Close;
+  finally DestroyWindowForTest(Window) end;
+end;
+
+procedure TTestCastleRendererInternalShader.TestLightSpecularScale;
+var
+  Window: TCastleWindow;
+
+  { Effect on a light source, multiplying its specular term by SpecularFactor
+    (passed as a uniform, so the GLSL code is the same for all values). }
+  function CreateSpecularFactorEffect(const SpecularFactor: Single): TEffectNode;
+  const
+    EffectCode =
+      'uniform float test_specular_factor;' + LineEnding +
+      'void PLUG_light_specular_scale(inout float specular_scale, const in vec3 normal_eye, const in vec3 light_dir)' + LineEnding +
+      '{' + LineEnding +
+      '  specular_scale *= test_specular_factor;' + LineEnding +
+      '}';
+  var
+    Part: TEffectPartNode;
+  begin
+    Result := TEffectNode.Create;
+    Result.Language := slGLSL;
+    Result.AddCustomField(TSFFloat.Create(Result, true, 'test_specular_factor', SpecularFactor));
+    Part := TEffectPartNode.Create;
+    Part.ShaderType := stFragment;
+    Part.Contents := EffectCode;
+    Result.SetParts([Part]);
+  end;
+
+  { A scene with a floor patch at (X, 0, 0) that shows only highlights
+    (no diffuse color), lit by its own point light above it,
+    whose Effect multiplies the light's specular term by SpecularFactor. }
+  function CreateShinyPatch(const X, SpecularFactor: Single;
+    const Physical: Boolean): TCastleScene;
+  var
+    Root: TX3DRootNode;
+    Shape: TShapeNode;
+    Appearance: TAppearanceNode;
+    Material: TMaterialNode;
+    PhysicalMaterial: TPhysicalMaterialNode;
+    Box: TBoxNode;
+    Transform: TTransformNode;
+    Light: TPointLightNode;
+  begin
+    Root := TX3DRootNode.Create;
+
+    Appearance := TAppearanceNode.Create;
+    if Physical then
+    begin
+      { metallic: no diffuse term, the specular color is the base color }
+      PhysicalMaterial := TPhysicalMaterialNode.Create;
+      PhysicalMaterial.BaseColor := WhiteRGB;
+      PhysicalMaterial.Metallic := 1;
+      PhysicalMaterial.Roughness := 0.5;
+      Appearance.Material := PhysicalMaterial;
+    end else
+    begin
+      Material := TMaterialNode.Create;
+      Material.DiffuseColor := BlackRGB;
+      Material.SpecularColor := WhiteRGB;
+      Material.Shininess := 0.05;
+      Appearance.Material := Material;
+    end;
+    Box := TBoxNode.CreateWithShape(Shape);
+    Box.Size := PatchSize;
+    Shape.Appearance := Appearance;
+    Transform := TTransformNode.Create;
+    Transform.Translation := Vector3(X, -0.1, 0);
+    Transform.AddChildren(Shape);
+    Root.AddChildren(Transform);
+
+    Light := TPointLightNode.Create;
+    Light.Global := false;
+    Light.Location := Vector3(X, 3, 0);
+    Light.Attenuation := Vector3(1, 0, 0);
+    Light.SetEffects([CreateSpecularFactorEffect(SpecularFactor)]);
+    Root.AddChildren(Light);
+
+    Result := TCastleScene.Create(Window);
+    Result.Load(Root, true);
+    Result.RenderOptions.PhongShading := true;
+  end;
+
+var
+  Viewport: TCastleViewport;
+  Physical: Boolean;
+  Left, Right: TCastleScene;
+begin
+  if not CanCreateWindowForTest then
+  begin
+    AbortTest;
+    Exit;
+  end;
+
+  Window := CreateWindowForTest;
+  try
+    Viewport := OpenWindowWithViewport(Window);
+
+    for Physical := False to True do
+    begin
+      Left := CreateShinyPatch(-PatchX, 0, Physical);
+      Right := CreateShinyPatch(PatchX, 1, Physical);
+      Viewport.Items.Add(Left);
+      Viewport.Items.Add(Right);
+
+      { without highlights, the patch shows nothing (no diffuse color) }
+      AssertTrue(RenderedPatchColor(Window, Viewport, -PatchX).X < 0.05);
+      AssertTrue(RenderedPatchColor(Window, Viewport, PatchX).X > 0.1);
+
+      FreeAndNil(Left);
+      FreeAndNil(Right);
     end;
 
     Window.Close;
