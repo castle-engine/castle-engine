@@ -320,7 +320,17 @@
     property ImageMargin: Single read FImageMargin write SetImageMargin
       {$ifdef FPC}default DefaultImageMargin{$endif};
 
-    { Enabled button can be focused and clicked, is not grayed-out. }
+    { Enabled button can be focused and clicked.
+      This property determines the display style of the button
+      (grayed-out when disabled) and whether the button processes clicks
+      (generating @link(OnClick) events).
+
+      Note that this property doesn't affect the events on the ancestor
+      @link(TCastleUserInterface). In particular,
+      @link(TCastleUserInterface.OnPress) and @link(TCastleUserInterface.OnRelease)
+      are always generated, even when the button is disabled,
+      just like they are generated for all other @link(TCastleUserInterface)
+      instances. }
     property Enabled: boolean read FEnabled write SetEnabled default true;
 
     { Enable to drag a parent control, for example to drag a TCastleScrollView
