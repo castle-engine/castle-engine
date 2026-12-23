@@ -614,11 +614,11 @@ begin
      (Event.KeyString <> '') and
      CharInSet(Event.KeyCharacter, AllowedChars) and
      ((MaxLength = 0) or (Length(Text) < MaxLength)) and
-     { Do not add unprintable special characters, like Enter and Escape.
+     { Do not add unprintable special characters, like Enter, Escape and Delete.
        TCastleEdit doesn't process them,
        but also users don't expect these keys are something added to the edit field.
        Note: The range CtrlA..CtrlZ includes CharEnter. }
-     (not CharInSet(Event.KeyCharacter, [CtrlA..CtrlZ, CharEscape])) then
+     (not CharInSet(Event.KeyCharacter, [CtrlA..CtrlZ, CharEscape, CharDelete])) then
   begin
     Text := Text + Event.KeyString;
     DoChange;

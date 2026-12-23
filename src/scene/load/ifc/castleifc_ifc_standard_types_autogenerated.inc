@@ -652,11 +652,6 @@
   strict private
   end;
 
-  { IFC class @url(https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/lexical/IfcSurfaceStyleShading.htm IfcSurfaceStyleShading). }
-  TIfcSurfaceStyleShading = class(TIfcPresentationItem)
-  strict private
-  end;
-
   { IFC class @url(https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/lexical/IfcSweptDiskSolid.htm IfcSweptDiskSolid). }
   TIfcSweptDiskSolid = class(TIfcSolidModel)
   strict private
@@ -674,11 +669,6 @@
 
   { IFC class @url(https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/lexical/IfcSurfaceFeature.htm IfcSurfaceFeature). }
   TIfcSurfaceFeature = class(TIfcFeatureElement)
-  strict private
-  end;
-
-  { IFC class @url(https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/lexical/IfcSurfaceStyle.htm IfcSurfaceStyle). }
-  TIfcSurfaceStyle = class(TIfcPresentationStyle)
   strict private
   end;
 
@@ -1169,11 +1159,6 @@
 
   { IFC class @url(https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/lexical/IfcBoundaryCondition.htm IfcBoundaryCondition). }
   TIfcBoundaryCondition = class abstract(TIfcPersistent)
-  strict private
-  end;
-
-  { IFC class @url(https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/lexical/IfcColourSpecification.htm IfcColourSpecification). }
-  TIfcColourSpecification = class abstract(TIfcPresentationItem)
   strict private
   end;
 
@@ -1852,11 +1837,6 @@
   strict private
   end;
 
-  { IFC class @url(https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/lexical/IfcColourRgb.htm IfcColourRgb). }
-  TIfcColourRgb = class(TIfcColourSpecification)
-  strict private
-  end;
-
   { IFC class @url(https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/lexical/IfcRightCircularCylinder.htm IfcRightCircularCylinder). }
   TIfcRightCircularCylinder = class(TIfcCsgPrimitive3D)
   strict private
@@ -2244,11 +2224,6 @@
 
   { IFC class @url(https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/lexical/IfcCableCarrierFittingType.htm IfcCableCarrierFittingType). }
   TIfcCableCarrierFittingType = class(TIfcFlowFittingType)
-  strict private
-  end;
-
-  { IFC class @url(https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/lexical/IfcSurfaceStyleRendering.htm IfcSurfaceStyleRendering). }
-  TIfcSurfaceStyleRendering = class(TIfcSurfaceStyleShading)
   strict private
   end;
 
@@ -3374,12 +3349,10 @@
   FIfcClasses.Add(TIfcTextureVertex);
   FIfcClasses.Add(TIfcTendonConduit);
   FIfcClasses.Add(TIfcSurfaceStyleRefraction);
-  FIfcClasses.Add(TIfcSurfaceStyleShading);
   FIfcClasses.Add(TIfcSweptDiskSolid);
   FIfcClasses.Add(TIfcSurfaceStyleLighting);
   FIfcClasses.Add(TIfcSurfaceCurve);
   FIfcClasses.Add(TIfcSurfaceFeature);
-  FIfcClasses.Add(TIfcSurfaceStyle);
   FIfcClasses.Add(TIfcTendon);
   FIfcClasses.Add(TIfcTendonAnchor);
   FIfcClasses.Add(TIfcTendonAnchorType);
@@ -3478,7 +3451,6 @@
   FIfcClasses.Add(TIfcFlowControllerType);
   FIfcClasses.Add(TIfcCommunicationsAppliance);
   FIfcClasses.Add(TIfcBoundaryCondition);
-  FIfcClasses.Add(TIfcColourSpecification);
   FIfcClasses.Add(TIfcColumnType);
   FIfcClasses.Add(TIfcEarthworksCut);
   FIfcClasses.Add(TIfcEarthworksElement);
@@ -3614,7 +3586,6 @@
   FIfcClasses.Add(TIfcSensor);
   FIfcClasses.Add(TIfcSeventhOrderPolynomialSpiral);
   FIfcClasses.Add(TIfcRigidOperation);
-  FIfcClasses.Add(TIfcColourRgb);
   FIfcClasses.Add(TIfcRightCircularCylinder);
   FIfcClasses.Add(TIfcSectionReinforcementProperties);
   FIfcClasses.Add(TIfcRevolvedAreaSolidTapered);
@@ -3693,7 +3664,6 @@
   FIfcClasses.Add(TIfcSurfaceCurveSweptAreaSolid);
   FIfcClasses.Add(TIfcSubedge);
   FIfcClasses.Add(TIfcCableCarrierFittingType);
-  FIfcClasses.Add(TIfcSurfaceStyleRendering);
   FIfcClasses.Add(TIfcSweptSurface);
   FIfcClasses.Add(TIfcSwitchingDevice);
   FIfcClasses.Add(TIfcBridgePart);
