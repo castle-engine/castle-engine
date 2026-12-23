@@ -2016,6 +2016,11 @@ begin
   case OutputKey of
     // keep this alphabetical (because there's no other obvious ordering)
     'author': Writeln(Author);
+    'build-using-lazbuild':
+      if Manifest.BuildUsingLazbuild then
+        Writeln('true')
+      else
+        Writeln('false');
     'caption': Writeln(Caption);
     'executable-name': Writeln(ExecutableName);
     'name': Writeln(Name);

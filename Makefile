@@ -216,6 +216,10 @@ else
 DO_IF_CONSERVE_DISK_SPACE:=true
 endif
 
+# How many projects "make examples" compiles in parallel.
+# Use e.g. "make examples CASTLE_EXAMPLES_JOBS=`nproc`" to use all cores.
+CASTLE_EXAMPLES_JOBS ?= 1
+
 # Note that examples with CastleEngineManifest.xml are not listed here.
 # They will be found and compiled by a Makefile rule that searches using
 # "find ... -iname CastleEngineManifest.xml ..." .
@@ -297,11 +301,12 @@ examples: prepare-examples
 	  '(' -type f -iname CastleEngineManifest.xml -print ')' > \
 	  /tmp/cge-projects.txt
 	echo 'Found projects: '`wc -l < /tmp/cge-projects.txt`
-	set -e && for MANIFEST in `cat /tmp/cge-projects.txt`; do \
-	  echo 'Compiling project '$${MANIFEST}; \
-	  $(BUILD_TOOL) $(CASTLE_ENGINE_TOOL_OPTIONS) --project $${MANIFEST} compile; \
-	  $(DO_IF_CONSERVE_DISK_SPACE) $(BUILD_TOOL) $(CASTLE_ENGINE_TOOL_OPTIONS) --project $${MANIFEST} clean; \
-	done
+# Compile them, CASTLE_EXAMPLES_JOBS at once (see tools/internal/examples_compile).
+	BUILD_TOOL="$(BUILD_TOOL)" \
+	  CASTLE_ENGINE_TOOL_OPTIONS="$(CASTLE_ENGINE_TOOL_OPTIONS)" \
+	  CASTLE_EXAMPLES_JOBS="$(CASTLE_EXAMPLES_JOBS)" \
+	  CASTLE_CONSERVE_DISK_SPACE="$(CASTLE_CONSERVE_DISK_SPACE)" \
+	  ./tools/internal/examples_compile /tmp/cge-projects.txt
 
 # Compile editor templates
 	 $(MAKE) test-editor-templates
