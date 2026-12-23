@@ -2271,7 +2271,7 @@ begin
   if not WarninigDoneCannotEnable then
   begin
     WarninigDoneCannotEnable := true;
-    WritelnWarning('Not supported anymore: GeneratedShadowMap placed directly within Appearance.textures of a shadow receiver. Use instead Appearance.receiveShadows or light.shadows to activate shadow maps.');
+    WritelnWarning('GeneratedShadowMap cannot be used like a regular texture, in Appearance.textures. It can only be placed in MyLight.defaultShadowMap.');
   end;
 end;
 

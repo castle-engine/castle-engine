@@ -24,28 +24,19 @@ uses X3DNodes, CastleShapes;
 
 { Initialize shadow maps for nodes (TX3DNode) with a shape tree (TShapeTree).
 
-  This:
+  What this does:
 
-  - initializes TShape.InternalShadowMaps on all shapes.
+  - For every light that has Shadows = true
+    (TODO: and ShadowsTechnique = stMaps, once we add it to X3D light sources)
 
-  - calls EnumerateShadowMaps for every shadow map used.
+    - we make sure it has non-nil DefaultShadowMap.
 
-  How it works:
+    - we set DefaultShadowMap.Light back to this light node.
 
-  - Every shape that receives shadows (using shadow maps)
-    will have TShape.InternalShadowMaps assigned to a list of
-    TGeneratedShadowMapNode nodes that are used to receive shadows.
+  - We enumerate all shapes to determine optimal shadow maps projection
+    parameters
 
-  - This follows information from
-    TAppearanceNode.FdReceiveShadows and
-    TAbstractPunctualLightNode.Shadows.
-
-  - Also, each TGeneratedShadowMapNode.Light will be correct, regardless
-    of the initial value in X3D file.
-    It will be the light source that casts shadows on this shape using
-    this shadow map.
-
-  - Also, each DefaultShadowMap is set, for lights casting shadows by shadow maps.
+  - Also this calls EnumerateShadowMaps for every shadow map used.
 
   Also, this auto-calculates projection fields on light nodes
   with TAbstractPunctualLightNode.Shadows = true.
@@ -133,20 +124,13 @@ end;
 
 procedure TLightList.ShapeProcess(const Shape: TShape);
 
-  { Add given light to Shape. }
+  { Make sure LightNode is on our list
+    and update it's ShadowReceiversBox. }
   procedure HandleLight(LightNode: TAbstractPunctualLightNode);
   var
     Light: PLight;
   begin
-    // create Shape.InternalShadowMaps if necessary
-    if Shape.InternalShadowMaps = nil then
-      Shape.InternalShadowMaps := TGeneratedShadowMapNodeList.Create(false);
-
-    // add Light^.ShadowMap to Shape.InternalShadowMaps
     Light := FindLight(LightNode);
-    if Shape.InternalShadowMaps.IndexOf(Light^.ShadowMap) = -1 then
-      Shape.InternalShadowMaps.Add(Light^.ShadowMap);
-
     Light^.ShadowReceiversBox.Include(Shape.BoundingBox);
   end;
 
@@ -160,12 +144,6 @@ var
   I: Integer;
   App: TAppearanceNode;
 begin
-  { Clear InternalShadowMaps, it will be refilled if EnableShadowMaps.
-    Do not free it, to avoid wasting time in typical case when HandleLight
-    would need recreate it. }
-  if Shape.InternalShadowMaps <> nil then
-    Shape.InternalShadowMaps.Clear;
-
   if EnableShadowMaps then
   begin
     { Handle VRML 1.0 nodes, without TShapeNode, early.
@@ -180,15 +158,6 @@ begin
     if (App = nil) or App.ShadowCaster then
       HandleShadowCaster;
 
-    // handle Appearance.receiveShadows
-    if App <> nil then
-    begin
-      for I := 0 to App.FdReceiveShadows.Count - 1 do
-        if App.FdReceiveShadows[I] is TAbstractPunctualLightNode then
-          HandleLight(TAbstractPunctualLightNode(App.FdReceiveShadows[I]));
-    end;
-
-    // add receiving shadows implied by shadows=TRUE on light sources
     for I := 0 to LightsCastingOnEverything.Count - 1 do
       HandleLight(TAbstractPunctualLightNode(LightsCastingOnEverything[I]));
   end;
@@ -310,8 +279,14 @@ begin
 end;
 
 procedure TLightList.HandleLightCastingOnEverything(Node: TX3DNode);
+var
+  LightPunctual: TAbstractPunctualLightNode;
 begin
-  if TAbstractPunctualLightNode(Node).Shadows then
+  LightPunctual := TAbstractPunctualLightNode(Node);
+  if LightPunctual.Shadows
+     // TODO
+     // and (LightPunctual.ShadowsTechnique = stMaps)
+     then
     LightsCastingOnEverything.Add(Node);
 end;
 

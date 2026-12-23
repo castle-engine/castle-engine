@@ -135,12 +135,6 @@
     {  }
     property AlphaCutoff: Single read GetAlphaCutoff write SetAlphaCutoff;
 
-    strict private FFdReceiveShadows: TMFNode;
-    { Internal wrapper for property @code(ReceiveShadows). This wrapper API may change, we advise to access simpler @code(ReceiveShadows) instead, if it is defined (TODO: for now, some field types do not have a simpler counterpart). }
-    public property FdReceiveShadows: TMFNode read FFdReceiveShadows;
-    {  }
-    procedure SetReceiveShadows(const Value: array of TAbstractPunctualLightNode);
-
     strict private FFdShadowCaster: TSFBool;
     { Internal wrapper for property @code(ShadowCaster). This wrapper API may change, we advise to access simpler @code(ShadowCaster) instead, if it is defined (TODO: for now, some field types do not have a simpler counterpart). }
     public property FdShadowCaster: TSFBool read FFdShadowCaster;
@@ -332,18 +326,6 @@ begin
   FdAlphaCutoff.Send(Value);
 end;
 
-procedure TAppearanceNode.SetReceiveShadows(const Value: array of TAbstractPunctualLightNode);
-var
-  L: Integer;
-  A: array of TX3DNode;
-begin
-  L := High(Value) + 1;
-  SetLength(A, L);
-  if L > 0 then
-    Move(Value[0], A[0], L * SizeOf(TAbstractPunctualLightNode));
-  FdReceiveShadows.Send(A);
-end;
-
 function TAppearanceNode.GetShadowCaster: Boolean;
 begin
   Result := FdShadowCaster.Value;
@@ -484,10 +466,6 @@ begin
    FdAlphaCutoff.MustBeNonnegative := true;
   AddField(FFdAlphaCutoff);
 
-  FFdReceiveShadows := TMFNode.Create(Self, False, 'receiveShadows', [TAbstractPunctualLightNode]);
-   FdReceiveShadows.ChangeAlways := chShadowMaps;
-  AddField(FFdReceiveShadows);
-
   FFdShadowCaster := TSFBool.Create(Self, True, 'shadowCaster', true);
    FdShadowCaster.ChangeAlways := chShadowCasters;
   AddField(FFdShadowCaster);
@@ -524,8 +502,6 @@ end;
 procedure TAppearanceNode.GetExtensions(const ExtensionNames: TStrings);
 begin
   inherited;
-  if not FdReceiveShadows.EqualsDefaultValue then
-    ExtensionNames.Add(X3DType + '.' + FdReceiveShadows.X3DName);
   if not FdShadowCaster.EqualsDefaultValue then
     ExtensionNames.Add(X3DType + '.' + FdShadowCaster.X3DName);
   if not FdNormalMap.EqualsDefaultValue then

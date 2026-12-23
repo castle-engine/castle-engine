@@ -494,16 +494,6 @@ type
     procedure FastTransformUpdateCore(var VisibleChange: Boolean;
       const ParentTransformation: TTransformation); override;
   public
-    { List of TGeneratedShadowMap instances that should affect this shape.
-
-      May be @nil, equal to an empty list.
-
-      Created on-demand, never owns the children.
-      All children are always non-nil TGeneratedShadowMapNode instances.
-
-      @exclude }
-    InternalShadowMaps: TGeneratedShadowMapNodeList;
-
     { Constructor.
       @param(ParentInfo Recursive information about parents,
         for the geometry node of given shape.
@@ -1433,9 +1423,8 @@ begin
 
       This should be investigated and fixed properly.
       But also, processing of CastleInternalShadowMaps, which is likely
-      the fault of this, is doomed to be removed in favor of different
-      shadow maps application for
-      https://github.com/castle-engine/castle-engine/issues/284 anyway.
+      the fault of this, is now in the process of being simplified anyway.
+      So the reproduction of the problem may disappear soon.
     }
     if not (Node.InternalSceneShape is TShapeTreeList) then
     begin
@@ -1617,7 +1606,6 @@ end;
 
 destructor TShape.Destroy;
 begin
-  FreeAndNil(InternalShadowMaps);
   FreeAndNil(FShadowVolumes);
   FreeProxy;
   FreeAndNil(FNormals);
@@ -3011,13 +2999,6 @@ begin
 
   Result := HandleTextureNode(OriginalGeometry.FontTextureNode);
   if Result <> nil then Exit;
-
-  if InternalShadowMaps <> nil then
-    for I := 0 to InternalShadowMaps.Count - 1 do
-    begin
-      Result := HandleTextureNode(InternalShadowMaps[I]);
-      if Result <> nil then Exit;
-    end;
 
   if (State.Skin <> nil) and
      (State.Skin.InternalJointTexture <> nil) then

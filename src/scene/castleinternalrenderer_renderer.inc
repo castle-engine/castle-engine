@@ -1356,13 +1356,6 @@ procedure TRenderer.RenderShapeTextures(const Shape: TX3DRendererShape;
   const ExposedMeshRenderer: TObject;
   const UsedGLSLTexCoordsNeeded: Cardinal);
 
-  function NodeTextured(Node: TAbstractGeometryNode): boolean;
-  begin
-    Result := not (
-      (Node is TPointSetNode) or
-      (Node is TIndexedLineSetNode));
-  end;
-
   { Enable single TGeneratedShadowMapNode to cast shadows. }
   procedure EnableShadowMap(const ShadowMapNode: TGeneratedShadowMapNode;
     var ABoundTextureUnits: Cardinal; const Shader: TShader);
@@ -1491,8 +1484,7 @@ procedure TRenderer.RenderShapeTextures(const Shape: TX3DRendererShape;
         later when shader actually binds texture uniform values). }
       TexCoordsNeeded := UsedGLSLTexCoordsNeeded;
     end else
-    if RenderOptions.Textures and
-       NodeTextured(Shape.Geometry) then
+    if RenderOptions.Textures then
     begin
       AlphaTest := TGLShape(Shape).AlphaChannel = acTest;
 
@@ -1506,11 +1498,7 @@ procedure TRenderer.RenderShapeTextures(const Shape: TX3DRendererShape;
 
       EnableSkinJointTexture(BoundTextureUnits, Shader);
       if Lighting then
-      begin
-        if Shape.InternalShadowMaps <> nil then
-          EnableShadowMaps(Shape.InternalShadowMaps, BoundTextureUnits, Shader);
         EnableShadowMaps(LightsRenderer.ShadowMaps, BoundTextureUnits, Shader);
-      end;
 
       { If there is special texture like a normalmap, enable it. }
       BumpMappingEnable(Shape, RenderOptions, BoundTextureUnits, TexCoordsNeeded, Shader);

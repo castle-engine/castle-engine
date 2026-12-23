@@ -136,11 +136,6 @@ Appearance : X3DAppearanceNode {
     range: [0,1]
 
   # CASTLE GAME ENGINE EXTENSIONS:
-  MFNode     []            receiveShadows  []
-    range: X3DPunctualLightNode
-    change: chShadowMaps
-    is-extension: true
-
   SFBool     [in,out]      shadowCaster     TRUE
     change: chShadowCasters
     is-extension: true

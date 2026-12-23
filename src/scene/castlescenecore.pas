@@ -4336,16 +4336,11 @@ begin
   TimeStart := Profiler.Start('ChangedAll for ' + Name + ' from ' + UriDisplay(Url));
   try
 
-  { We really need to use InternalDirty here, to forbid rendering during this.
-
-    For example, ProcessShadowMapsReceivers work assumes this:
-    otherwise, RootNode.Traverse may cause some progress Step call
-    (note: this is old comment, progress is not possible now)
-    which may call Render which may prepare GLSL shadow map shader
-    that will be freed by the following ProcessShadowMapsReceivers call.
-    Testcase: castle-model-viewer open simple_shadow_map_teapots.x3dv, turn off
-    shadow maps "receiveShadows" handling, then turn it back on
-    --- will crash without "InternalDirty" variable safety. }
+  { Forbid rendering during this.
+    (This is just a precaution.
+    It would be hard to cause rendering to happen here anyway, right now.
+    We avoid doing callbacks and sending events during this processing.
+    And user code should not directly cause rendering either. ) }
   Inc(InternalDirty);
   try
 

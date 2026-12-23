@@ -356,6 +356,7 @@ var
     I: Integer;
     LightOn: boolean;
     Light: PLightInstance;
+    LightPunctual: TAbstractPunctualLightNode;
     ShadowMap: TGeneratedShadowMapNode;
   begin
     for I := 0 to Lights.Count - 1 do
@@ -371,9 +372,12 @@ var
         { extend FShadowMaps with this light's shadow map, if it exists }
         if Light^.Node is TAbstractPunctualLightNode then
         begin
-          ShadowMap := TAbstractPunctualLightNode(Light^.Node).DefaultShadowMap;
-          if ShadowMap <> nil then
-            FShadowMaps.Add(ShadowMap);
+          LightPunctual := TAbstractPunctualLightNode(Light^.Node);
+          if LightPunctual.Shadows and
+             // TODO: Once we add ShadowsTechnique to X3D light sources
+             //(LightPunctual.ShadowsTechnique = stMaps) and
+             (LightPunctual.DefaultShadowMap <> nil) then
+            FShadowMaps.Add(LightPunctual.DefaultShadowMap);
         end;
 
         if NeedRenderLight(LightsEnabled, Light) then
