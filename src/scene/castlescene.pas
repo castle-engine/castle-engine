@@ -1607,23 +1607,26 @@ procedure TCastleScene.Update(const SecondsPassed: Single; var RemoveMe: TRemove
     var
       TextureRes: TGeneratedShadowMapResource;
     begin
-      if TexNode.GenTexFunctionality.NeedsUpdate then
+      if TexNode.GenTexFunctionality.NeedsUpdate and
+         { Ignore shadow maps without light or with shadows=off.
+           We just don't update them, and they are also unused in this situation. }
+         (TexNode.Light <> nil) and
+         TexNode.Light.Shadows
+         // TODO: Once we add X3D ShadowsTechnique support, we should check it here as well.
+         {and
+         (TexNode.Light.ShadowsTechnique = stMaps)} then
       begin
-        if TexNode.FdLight.Value is TAbstractPunctualLightNode then
+        TextureRes := TGeneratedShadowMapResource(TTextureResources.Get(TexNode));
+        if TextureRes <> nil then
         begin
-          TextureRes := TGeneratedShadowMapResource(TTextureResources.Get(TexNode));
-          if TextureRes <> nil then
-          begin
-            TextureRes.Update(Render, ProjectionNear, ProjectionFar,
-              TAbstractPunctualLightNode(TexNode.FdLight.Value));
+          TextureRes.Update(Render, ProjectionNear, ProjectionFar,
+            TAbstractPunctualLightNode(TexNode.FdLight.Value));
 
-            TexNode.GenTexFunctionality.PostUpdate;
+          TexNode.GenTexFunctionality.PostUpdate;
 
-            if LogRenderer then
-              WritelnLog('GeneratedShadowMap', TexNode.NiceName + ' texture regenerated');
-          end;
-        end else
-          WritelnWarning('VRML/X3D', TexNode.NiceName + ' needs updating, but light = NULL or incorrect');
+          if LogRenderer then
+            WritelnLog('GeneratedShadowMap', TexNode.NiceName + ' texture regenerated');
+        end;
       end;
     end;
 
