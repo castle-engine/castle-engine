@@ -27,8 +27,14 @@
 '{' + LineEnding +
 '  // Read normal from the texture (the core idea of bump mapping).' + LineEnding +
 '  // Unpack normals, they are in texture in [0..1] range and we want in [-1..1].' + LineEnding +
-'  vec3 normal_tangent = texture2D(castle_normal_map,' + LineEnding +
-'    castle_TexCoord<NormalMapTextureCoordinatesId>.st).xyz * 2.0 - vec3(1.0);' + LineEnding +
+'  vec4 normal_texel = texture2D(castle_normal_map,' + LineEnding +
+'    castle_TexCoord<NormalMapTextureCoordinatesId>.st);' + LineEnding +
+'  vec3 normal_tangent = normal_texel.xyz * 2.0 - vec3(1.0);' + LineEnding +
+'' + LineEnding +
+'  /* For normal maps with another channel layout, e.g. compressed ones' + LineEnding +
+'     with X in the alpha channel and Z left out ("DXT5nm", "RXGB"):' + LineEnding +
+'     calculate normal_tangent (-1..1) from the texel. */' + LineEnding +
+'  /* PLUG: bump_mapping_normal (normal_tangent, normal_texel) */' + LineEnding +
 '' + LineEnding +
 '  normal_tangent *= vec3(castle_normalScale, castle_normalScale, 1.0);' + LineEnding +
 '' + LineEnding +

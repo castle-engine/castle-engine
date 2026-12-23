@@ -25,8 +25,14 @@ void PLUG_fragment_eye_space(const vec4 vertex, inout vec3 normal_eye_fragment)
 {
   // Read normal from the texture (the core idea of bump mapping).
   // Unpack normals, they are in texture in [0..1] range and we want in [-1..1].
-  vec3 normal_tangent = texture2D(castle_normal_map,
-    castle_TexCoord<NormalMapTextureCoordinatesId>.st).xyz * 2.0 - vec3(1.0);
+  vec4 normal_texel = texture2D(castle_normal_map,
+    castle_TexCoord<NormalMapTextureCoordinatesId>.st);
+  vec3 normal_tangent = normal_texel.xyz * 2.0 - vec3(1.0);
+
+  /* For normal maps with another channel layout, e.g. compressed ones
+     with X in the alpha channel and Z left out ("DXT5nm", "RXGB"):
+     calculate normal_tangent (-1..1) from the texel. */
+  /* PLUG: bump_mapping_normal (normal_tangent, normal_texel) */
 
   normal_tangent *= vec3(castle_normalScale, castle_normalScale, 1.0);
 
