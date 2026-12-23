@@ -257,6 +257,293 @@ begin
   end;
 end;
 
+{ Surface styles (color, transparency, textures) ---------------------------- }
+
+function TIfcPresentationStyleList.SurfaceStyle: TIfcSurfaceStyle;
+var
+  Style: TIfcPresentationStyle;
+begin
+  for Style in Self do
+    if Style is TIfcSurfaceStyle then
+      Exit(TIfcSurfaceStyle(Style));
+  Result := nil;
+end;
+
+function TIfcRepresentationItem.AssignedSurfaceStyle: TIfcSurfaceStyle;
+begin
+  if StyledByItem <> nil then
+    Result := StyledByItem.SurfaceStyle
+  else
+    Result := nil;
+end;
+
+function TIfcStyledItem.SurfaceStyle: TIfcSurfaceStyle;
+begin
+  Result := Styles.SurfaceStyle;
+end;
+
+function TIfcMaterialSelect.SurfaceStyle: TIfcSurfaceStyle;
+begin
+  Result := nil;
+end;
+
+{ Surface style of the material, defined by
+  IfcMaterialDefinitionRepresentation -> IfcStyledRepresentation ->
+  IfcStyledItem -> IfcSurfaceStyle. }
+function TIfcMaterial.SurfaceStyle: TIfcSurfaceStyle;
+var
+  Representation: TIfcRepresentation;
+  Item: TIfcRepresentationItem;
+begin
+  if HasRepresentation <> nil then
+    for Representation in HasRepresentation.Representations do
+      for Item in Representation.Items do
+        if Item is TIfcStyledItem then
+        begin
+          Result := TIfcStyledItem(Item).SurfaceStyle;
+          if Result <> nil then
+            Exit;
+        end;
+  Result := nil;
+end;
+
+function TIfcMaterialLayer.SurfaceStyle: TIfcSurfaceStyle;
+begin
+  if Material <> nil then
+    Result := Material.SurfaceStyle
+  else
+    Result := nil;
+end;
+
+function TIfcMaterialProfile.SurfaceStyle: TIfcSurfaceStyle;
+begin
+  if Material <> nil then
+    Result := Material.SurfaceStyle
+  else
+    Result := nil;
+end;
+
+function TIfcMaterialConstituent.SurfaceStyle: TIfcSurfaceStyle;
+begin
+  if Material <> nil then
+    Result := Material.SurfaceStyle
+  else
+    Result := nil;
+end;
+
+function TIfcMaterialLayerSet.SurfaceStyle: TIfcSurfaceStyle;
+var
+  Layer: TIfcMaterialLayer;
+begin
+  for Layer in MaterialLayers do
+  begin
+    Result := Layer.SurfaceStyle;
+    if Result <> nil then
+      Exit;
+  end;
+  Result := nil;
+end;
+
+function TIfcMaterialProfileSet.SurfaceStyle: TIfcSurfaceStyle;
+var
+  Profile: TIfcMaterialProfile;
+begin
+  for Profile in MaterialProfiles do
+  begin
+    Result := Profile.SurfaceStyle;
+    if Result <> nil then
+      Exit;
+  end;
+  Result := nil;
+end;
+
+function TIfcMaterialConstituentSet.SurfaceStyle: TIfcSurfaceStyle;
+var
+  Constituent: TIfcMaterialConstituent;
+begin
+  for Constituent in MaterialConstituents do
+  begin
+    Result := Constituent.SurfaceStyle;
+    if Result <> nil then
+      Exit;
+  end;
+  Result := nil;
+end;
+
+function TIfcMaterialLayerSetUsage.SurfaceStyle: TIfcSurfaceStyle;
+begin
+  if ForLayerSet <> nil then
+    Result := ForLayerSet.SurfaceStyle
+  else
+    Result := nil;
+end;
+
+function TIfcMaterialProfileSetUsage.SurfaceStyle: TIfcSurfaceStyle;
+begin
+  if ForProfileSet <> nil then
+    Result := ForProfileSet.SurfaceStyle
+  else
+    Result := nil;
+end;
+
+function TIfcObjectDefinition.SurfaceStyle: TIfcSurfaceStyle;
+var
+  Rel: TIfcRelAssociates;
+  RelatingMaterial: TIfcMaterialSelect;
+begin
+  for Rel in HasAssociations do
+    if Rel is TIfcRelAssociatesMaterial then
+    begin
+      RelatingMaterial := TIfcRelAssociatesMaterial(Rel).RelatingMaterial;
+      if RelatingMaterial <> nil then
+      begin
+        Result := RelatingMaterial.SurfaceStyle;
+        if Result <> nil then
+          Exit;
+      end;
+    end;
+  Result := nil;
+end;
+
+function TIfcObject.SurfaceStyle: TIfcSurfaceStyle;
+var
+  RelType: TIfcRelDefinesByType;
+begin
+  Result := inherited;
+  if Result <> nil then
+    Exit;
+
+  for RelType in IsTypedBy do
+    if RelType.RelatingType <> nil then
+    begin
+      Result := RelType.RelatingType.SurfaceStyle;
+      if Result <> nil then
+        Exit;
+    end;
+  Result := nil;
+end;
+
+{ Color of IfcColourOrFactor, which is TIfcColourRgb (color)
+  or TIfcNormalisedRatioMeasure_Boxed (factor to multiply BaseColor).
+  Returns @false (and undefined Color) if Value is @nil or unknown. }
+function ColorOrFactor(const Value: TIfcPersistent; const BaseColor: TCastleColorRgb;
+  out Color: TCastleColorRgb): Boolean;
+begin
+  if Value is TIfcColourRgb then
+  begin
+    Color := TIfcColourRgb(Value).Color;
+    Result := true;
+  end else
+  if Value is TIfcNormalisedRatioMeasure_Boxed then
+  begin
+    Color := BaseColor * TIfcNormalisedRatioMeasure_Boxed(Value).Value;
+    Result := true;
+  end else
+  begin
+    Color := BlackRgb;
+    Result := false;
+  end;
+end;
+
+{ Create X3D appearance expressing given IFC surface style.
+  Returns @nil if Style is @nil.
+
+  See demo-models/ifc/materials/README.md for how BonsaiBIM and FreeCAD
+  write and read IFC styles.
+
+  Current implementation uses TMaterialNode (Phong material) to represent
+  the surface style:
+
+  @unorderedList(
+    @item(TMaterialNode.DiffuseColor:
+      from TIfcSurfaceStyleShading.SurfaceColour,
+      or TIfcSurfaceStyleRendering.DiffuseColour if specified.)
+
+    @item(TMaterialNode.Transparency:
+      from TIfcSurfaceStyleShading.Transparency.)
+
+    @item(TIfcSurfaceStyleRendering.ReflectanceMethod is ignored
+      for now, we always use Phong lighting.
+
+      Unlike BonsaiBIM, we don't make `FLAT` unlit:
+
+      FreeCAD writes FLAT for everything (with only SurfaceColour),
+      so treating FLAT as "unlit" would make FreeCAD models
+      look unlit.)
+
+    @item(The first IfcImageTexture with Mode DIFFUSE (or empty)
+      is used as diffuse texture. The texture URL is relative to the IFC file.
+      The texture then provides the color, like in BonsaiBIM
+      (the diffuse color is white then, so the texture is not darkened by it).
+    )
+  ) }
+function SurfaceStyleToAppearance(const Style: TIfcSurfaceStyle;
+  const BaseUrl: String): TAppearanceNode;
+
+  function CreateDiffuseTexture: TImageTextureNode;
+  var
+    StyleItem: TIfcPresentationItem;
+    Texture: TIfcSurfaceTexture;
+  begin
+    for StyleItem in Style.Styles do
+      if StyleItem is TIfcSurfaceStyleWithTextures then
+        for Texture in TIfcSurfaceStyleWithTextures(StyleItem).Textures do
+          if (Texture is TIfcImageTexture) and
+             (TIfcImageTexture(Texture).URLReference <> '') and
+             ( (Texture.Mode = '') or SameText(Texture.Mode, 'DIFFUSE') ) then
+          begin
+            Result := TImageTextureNode.Create('', BaseUrl);
+            Result.SetUrl([TIfcImageTexture(Texture).URLReference]);
+            Result.RepeatS := Texture.RepeatS;
+            Result.RepeatT := Texture.RepeatT;
+            Exit;
+          end;
+    Result := nil;
+  end;
+
+var
+  Shading: TIfcSurfaceStyleShading;
+  Rendering: TIfcSurfaceStyleRendering;
+  Material: TMaterialNode;
+  Color, SpecularColor: TCastleColorRgb;
+  DiffuseTexture: TImageTextureNode;
+begin
+  if Style = nil then
+    Exit(nil);
+
+  Result := TAppearanceNode.Create('', BaseUrl);
+  Material := TMaterialNode.Create('', BaseUrl);
+  Result.Material := Material;
+
+  Shading := Style.Shading;
+  if Shading <> nil then
+  begin
+    if Shading.SurfaceColour <> nil then
+      Color := Shading.SurfaceColour.Color
+    else
+      Color := WhiteRgb;
+
+    if Shading is TIfcSurfaceStyleRendering then
+    begin
+      Rendering := TIfcSurfaceStyleRendering(Shading);
+      ColorOrFactor(Rendering.DiffuseColour, Color, Color);
+      if ColorOrFactor(Rendering.SpecularColour, Color, SpecularColor) then
+        Material.SpecularColor := SpecularColor;
+    end;
+
+    Material.DiffuseColor := Color;
+    Material.Transparency := Shading.Transparency;
+  end;
+
+  DiffuseTexture := CreateDiffuseTexture;
+  if DiffuseTexture <> nil then
+  begin
+    Material.DiffuseTexture := DiffuseTexture;
+    { In this case, show texture colors, don't multiply by anything. }
+    Material.DiffuseColor := WhiteRgb;
+  end;
+end;
+
 { TCastleIfcMapping ---------------------------------------------------------- }
 
 constructor TCastleIfcMapping.Create;
@@ -682,6 +969,7 @@ var
   RepresentationItem: TIfcRepresentationItem;
   Group: TGroupNode;
   Child: TAbstractChildNode;
+  ItemAppearance: TAppearanceNode;
 begin
   Group := TGroupNode.Create('', Mapping.BaseUrl);
   SetMetadata(Group, 'IFC_ListOfChildren', ClassOfListChildren(Self).ClassName);
@@ -689,8 +977,19 @@ begin
 
   for RepresentationItem in Self do
   begin
-    Child := RepresentationItem.BuildNode(Mapping, ParentProduct,
-      LitAppearance, UnlitAppearance);
+    { Style assigned directly to the item overrides LitAppearance
+      (which comes from the product material).
+      This is consistent with BonsaiBIM. }
+    ItemAppearance := SurfaceStyleToAppearance(
+      RepresentationItem.AssignedSurfaceStyle, Mapping.BaseUrl);
+    try
+      if ItemAppearance <> nil then
+        Child := RepresentationItem.BuildNode(Mapping, ParentProduct,
+          ItemAppearance, UnlitAppearance)
+      else
+        Child := RepresentationItem.BuildNode(Mapping, ParentProduct,
+          LitAppearance, UnlitAppearance);
+    finally FreeIfUnusedAndNil(ItemAppearance) end;
     if Child <> nil then
       Group.AddChildren(Child);
   end;
@@ -2032,27 +2331,20 @@ end;
 
 function TIfcProduct.BuildNode(const Mapping: TCastleIfcMapping): TTransformNode;
 
-  { Derive X3D TAppearanceNode from IFC TIfcObjectDefinition.HasAssociations. }
-  function AppearanceFromAssociations(const Associations: TIfcRelAssociatesList): TAppearanceNode;
+  { Derive X3D TAppearanceNode from the surface style of the material
+    associated with this product (or its type).
+    Surface styles assigned directly to representation items
+    override this, see TIfcRepresentationItemList.BuildNode. }
+  function AppearanceFromAssociations: TAppearanceNode;
   begin
-    (*
-    for Rel in Associations do
+    Result := SurfaceStyleToAppearance(SurfaceStyle, Mapping.BaseUrl);
+    if Result = nil then
     begin
-      if Rel is TIfcRelAssociatesMaterial then
-      begin
-        RelMat := TIfcRelAssociatesMaterial(Rel);
-        Result := TAppearanceNode.Create('', Mapping.BaseUrl);
-        Result.Material := TPhysicalMaterialNode.Create('', Mapping.BaseUrl);
-        // we would like to set Result.Material.BaseColor based on IFC information,
-        // but it seems IFC materials don't specify simple color
-        Exit;
-      end;
-    *)
-
-    Result := TAppearanceNode.Create('', Mapping.BaseUrl);
-    //Result.Material := TPhysicalMaterialNode.Create('', Mapping.BaseUrl);
-    // Phong material looks better alone, with default color and lighting
-    Result.Material := TMaterialNode.Create('', Mapping.BaseUrl);
+      Result := TAppearanceNode.Create('', Mapping.BaseUrl);
+      //Result.Material := TPhysicalMaterialNode.Create('', Mapping.BaseUrl);
+      // Phong material looks better alone, with default color and lighting
+      Result.Material := TMaterialNode.Create('', Mapping.BaseUrl);
+    end;
   end;
 
   { Unlit appearance, good for unlit thigns -- lines, bboxes etc. }
@@ -2085,7 +2377,7 @@ begin
   if Representation <> nil then
   begin
     // Things inside are affected by given appearances
-    LitAppearance := AppearanceFromAssociations(HasAssociations);
+    LitAppearance := AppearanceFromAssociations;
     try
       UnlitAppearance := CreateDefaultUnlitAppearance;
       try

@@ -8,8 +8,10 @@ uses
   Classes, SysUtils, Forms, Controls, Graphics, Math, Dialogs, ExtCtrls,
   ComCtrls, StdCtrls, Spin, HSLRingPicker, SLColorPicker, HSColorPicker,
   HRingPicker, HSCirclePicker, LVColorPicker, RColorPicker, GColorPicker,
-  BColorPicker, HColorPicker, SColorPicker, CastlePropEdits, CastleColors,
-  LCLIntf, Buttons, ButtonPanel, CastleEditorPropEdits;
+  BColorPicker, HColorPicker, SColorPicker,
+  LCLIntf, Buttons, ButtonPanel,
+  // CGE units
+  CastlePropEdits, CastleColors, CastleEditorPropEdits, CastleTimeUtils;
 
 type
   TCastleColorPickerForm = class(TForm)
@@ -58,6 +60,7 @@ type
     procedure ButtonRevertClick(Sender: TObject);
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
+    procedure FormShow(Sender: TObject);
     procedure GSpinEditRgbChange(Sender: TObject);
     procedure GTabColorPickerRgbChange(Sender: TObject);
     procedure HSPanelCirclePickerChange(Sender: TObject);
@@ -80,6 +83,8 @@ type
     { A flag to not close window when mouse is outside of form but never
       was inside }
     MouseWasInForm: Boolean;
+    { When was FormShow called. }
+    TimeShow: TTimerResult;
     procedure SetColorInCirclePickerPanel(NewColor: TCastleColor); overload;
     procedure SetColorInCirclePickerPanel(NewColor: TColor); overload;
     { Sets Hue the value should be in range from 0 to 6 }
@@ -185,6 +190,12 @@ begin
   TimerMousePos.Enabled := false;
 end;
 
+procedure TCastleColorPickerForm.FormShow(Sender: TObject);
+begin
+  MouseWasInForm := false;
+  TimeShow := Timer;
+end;
+
 procedure TCastleColorPickerForm.BSpinEditRgbChange(Sender: TObject);
 begin
   SetBValueInRgbTab(BSpinEditRgb.Value);
@@ -244,6 +255,8 @@ begin
 end;
 
 procedure TCastleColorPickerForm.TimerMousePosTimer(Sender: TObject);
+const
+  MinTimeToAutoClose = 0.5;
 var
   TestRect: TRect;
   Margin: Integer;
@@ -255,11 +268,25 @@ begin
   TestRect.Width := ClientRect.Width + Margin * 2;
   TestRect.Height := ClientRect.Height + Margin * 2;
 
-  if TestRect.Contains(ScreenToClient(Mouse.CursorPos)) then
-    MouseWasInForm := true
-  else
-  if MouseWasInForm then
-    Close;
+
+  { Once the mouse is over our form, and then leaves our form -> close.
+    This is a convenient way to quickly close this form.
+
+    Do not track this too early (before MinTimeToAutoClose), as it causes issues
+    on Niri (and possibly other window managers that would reposition
+    the client area automatically).
+    With Niri, the initial client area seen may include the mouse,
+    and then Niri repositions the client area (places dialog in the middle
+    of the editor) and then mouse is outside.
+  }
+  if TimeShow.ElapsedTime >= MinTimeToAutoClose then
+  begin
+    if TestRect.Contains(ScreenToClient(Mouse.CursorPos)) then
+      MouseWasInForm := true
+    else
+    if MouseWasInForm then
+      Close;
+  end;
 end;
 
 procedure TCastleColorPickerForm.VPanelColorPickerChange(Sender: TObject);
