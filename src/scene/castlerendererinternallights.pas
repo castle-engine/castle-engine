@@ -357,7 +357,6 @@ var
     LightOn: boolean;
     Light: PLightInstance;
     LightPunctual: TAbstractPunctualLightNode;
-    ShadowMap: TGeneratedShadowMapNode;
   begin
     for I := 0 to Lights.Count - 1 do
     begin
