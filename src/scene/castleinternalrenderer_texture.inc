@@ -439,10 +439,6 @@
       const Render: TRenderFromViewFunction;
       const ProjectionNear, ProjectionFar: Single;
       const Light: TAbstractPunctualLightNode);
-
-    { Check would we use Variance Shadow Maps with current ARenderer
-      attributes and OpenGL version/extensions. }
-    class function ClassVarianceShadowMaps(RenderOptions: TCastleRenderOptions): boolean;
   end;
 
   { Renderer resource for TShaderTextureNode. }
@@ -2155,15 +2151,6 @@ begin
   Result := TGeneratedShadowMapNode(inherited TextureNode);
 end;
 
-class function TGeneratedShadowMapResource.ClassVarianceShadowMaps(
-  RenderOptions: TCastleRenderOptions): boolean;
-begin
-  Result :=
-    (RenderOptions.ShadowSampling = ssVarianceShadowMaps) and
-    GLFeatures.Shaders and
-    GLFeatures.TextureFloat;
-end;
-
 procedure TGeneratedShadowMapResource.PrepareCore(
   const RenderOptions: TCastleRenderOptions);
 var
@@ -2173,17 +2160,11 @@ begin
   // in fixed-function, do not create shadow maps, do not render to shadow maps
   if GLFeatures.EnableFixedFunction then Exit;
 
-  { Float texture extensions: there is also NV_float_buffer,
-    which is the only way for a float texture on old nvidia GPUs.
-    But it's only for NV_texture_rectangle, without bilinear filtering
-    or mipmapping, so it's not useful for VSM at all. }
+  VarianceShadowMaps := EffectiveShadowSampling(TextureNode) = ssVarianceShadowMaps;
 
-  VarianceShadowMaps := ClassVarianceShadowMaps(RenderOptions);
-
-  WritelnLog('Shadows', Format('Variance Shadow Maps used: %s (Reasons: RenderOptions.Shadow sampling = %s, GLSL support = %s, texture_float support = %s)', [
+  WritelnLog('Shadows', Format('Variance Shadow Maps used: %s (Reasons: GeneratedShadowMap.sampling = %s, texture_float support = %s)', [
     BoolToStr(VarianceShadowMaps, true),
-    ShadowSamplingNames[RenderOptions.ShadowSampling],
-    BoolToStr(GLFeatures.Shaders, true),
+    ShadowSamplingNames[TextureNode.Sampling],
     BoolToStr(GLFeatures.TextureFloat, true)
   ]));
 
@@ -2207,9 +2188,6 @@ begin
     NeedsMipmaps := false;
     Filter.Minification := minLinear;
   end;
-
-  if TextureNode.CompareMode <> smCompareRLEqual then
-    WritelnWarning('VRML/X3D', 'Only the standard GeneratedShadowMap.compareMode value, "COMPARE_R_LEQUAL" (in Pascal: smCompareRLEqual), is supported now. This is the only value sensible for shadow maps.');
 
   if VarianceShadowMaps then
   begin

@@ -858,6 +858,9 @@ begin
     WritelnLog('++', 'Float texture %s: %d', [TextureFullUrl, 1]);
 {$else}
 begin
+  { TODO: once this is implemented for gles, remove
+    VarianceShadowMapsImplemented ,
+    as it will no longer be needed. }
   raise Exception.Create('Float textures not available on OpenGL ES 2.0');
   Result := GLObjectNone; // silence warning
 {$endif}

@@ -1,6 +1,6 @@
 {%MainUnit castlerenderoptions.pas}
 {
-  Copyright 2002-2023 Michalis Kamburelis.
+  Copyright 2002-2026 Michalis Kamburelis.
 
   This file is part of "Castle Game Engine".
 
@@ -251,7 +251,7 @@ type
     weSilhouette
   );
 
-  { Values for @link(TCastleRenderOptions.ShadowSampling). }
+  { Values for @link(TCastleShadowMap.Sampling). }
   TShadowSampling = (
     { One sample to shadow map. }
     ssSimple,
@@ -506,7 +506,9 @@ type
 
 const
   ShadowSamplingNames: array [TShadowSampling] of string =
-  ( 'Simple', 'PCF 4', 'PCF 4 Bilinear', 'PCF 16', 'Variance Shadow Maps (Experimental)' );
+  ( 'Simple', 'PCF 4', 'PCF 4 Bilinear', 'PCF 16', 'Variance Shadow Maps' );
+
+  DefaultShadowSampling = ssPCF16;
 
   ShaderTypeName: array [TShaderType] of string =
   ( 'Vertex', 'Geometry', 'Fragment' );

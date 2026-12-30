@@ -1,6 +1,6 @@
 {%MainUnit castlerendererinternalshader.pas}
 {
-  Copyright 2010-2024 Michalis Kamburelis.
+  Copyright 2010-2026 Michalis Kamburelis.
 
   This file is part of "Castle Game Engine".
 
@@ -60,12 +60,29 @@
 
 {$ifdef read_implementation}
 
+const
+  DeclareShadowMapsFunctions = {$I shadow_map_common_declare.fs.inc};
+
+function EffectiveShadowSampling(const ShadowMap: TGeneratedShadowMapNode): TShadowSampling;
+const
+  { TRendererCache.TextureFloat_IncReference is not implemented on OpenGLES. }
+  VarianceShadowMapsImplemented = {$ifdef OpenGLES} false {$else} true {$endif};
+begin
+  Result := ShadowMap.Sampling;
+  if (Result = ssVarianceShadowMaps) and
+     not (VarianceShadowMapsImplemented and GLFeatures.TextureFloat) then
+    Result := DefaultShadowSampling;
+end;
+
 { TShadowMapShader ----------------------------------------------------------- }
 
 procedure TShadowMapShader.PrepareHash(var Hash: TShaderCodeHash);
 begin
   Hash.AddInteger(6353 * TextureUnit);
   Hash.AddPointer(ShadowMap);
+  // GenerateCode output depends on these ShadowMap properties
+  Hash.AddInteger(1009 * (Ord(EffectiveShadowSampling(ShadowMap)) + 1));
+  Hash.AddInteger(6359 * ShadowMap.Size);
 end;
 
 function TShadowMapShader.ShadowMapName: String;
@@ -79,7 +96,16 @@ begin
 end;
 
 procedure TShadowMapShader.GenerateCode(const Shader: TShader);
+const
+  ShadowFunctionSuffix: array[TShadowSampling] of String = (
+    'Simple',
+    'PCF4',
+    'PCF4Bilinear',
+    'PCF16',
+    'VarianceShadowMaps'
+  );
 var
+  Sampling: TShadowSampling;
   ProjectedTexCoordName: String;
   SamplerType: String;
   ShadowLightShader: TLightShader;
@@ -90,8 +116,10 @@ begin
   if not Shader.LightShaders.Find(ShadowMap.Light, ShadowLightShader) then
     Exit;
 
+  Sampling := EffectiveShadowSampling(ShadowMap);
+
   { For variance shadow maps, use normal sampler2D, not sampler2DShadow }
-  if Shader.ShadowSampling = ssVarianceShadowMaps then
+  if Sampling = ssVarianceShadowMaps then
     SamplerType := 'sampler2D'
   else
     SamplerType := 'sampler2DShadow';
@@ -114,15 +142,16 @@ begin
     Format('uniform %s %s;', [SamplerType, ShadowMapName]) + NL +
     Format('varying shadowsPrecision vec4 %s;', [ProjectedTexCoordName]) + NL +
 
-    // Do not redeclare shadow() and friends on OpenGLES
+    // Do not redeclare shadow_Xxx functions on OpenGLES
     {$ifndef OpenGLES}
-    Shader.DeclareShadowFunctions + NL +
+    DeclareShadowMapsFunctions + NL +
     {$endif}
 
     'void PLUG_light_scale(inout float scale, const in vec3 normal_eye, const in vec3 light_dir)' + NL +
     '{' +NL+
     Format(
-      '  scale *= shadow(%s, %s, %d.0);', [
+      '  scale *= shadow_%s(%s, %s, %d.0);', [
+        ShadowFunctionSuffix[Sampling],
         ShadowMapName,
         ProjectedTexCoordName,
         ShadowMap.Size

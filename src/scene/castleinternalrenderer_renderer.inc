@@ -660,7 +660,6 @@ procedure TRenderer.RenderShape(const Shape: TX3DRendererShape;
     Result.SceneTransform := SceneTransform;
     Result.SceneTransformDynamic := SceneTransformDynamic;
     Result.SceneModelView := RenderingCamera.CurrentMatrix * SceneTransform;
-    Result.ShadowSampling := RenderOptions.ShadowSampling;
   end;
 
   procedure FixedFunctionBegin(const SceneModelView: TMatrix4);

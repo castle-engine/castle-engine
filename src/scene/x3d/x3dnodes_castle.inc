@@ -56,8 +56,6 @@
   {$I auto_generated_node_helpers/x3dnodes_kambinavigationinfo.inc}
   end;
 
-  TShadowMapCompareMode = (smCompareRLEqual, smCompareRGEqual, smNone);
-
   { Generate texture by rendering a depth (shadow) map.
     See https://castle-engine.io/x3d_extensions_shadow_maps.php }
   TGeneratedShadowMapNode = class(TAbstractSingleTextureNode)
@@ -426,10 +424,12 @@ end;
    to override it's transform with transformation of a GeneratedShadowMap. }
 
 const
-  CompareModeNames: array [TShadowMapCompareMode] of string = (
-    'COMPARE_R_LEQUAL',
-    'COMPARE_R_GEQUAL',
-    'NONE'
+  ShadowSamplingX3DNames: array [TShadowSampling] of String = (
+    'SIMPLE',
+    'PCF4',
+    'PCF4-BILINEAR',
+    'PCF16',
+    'VARIANCE-SHADOW-MAPS'
   );
 
 constructor TGeneratedShadowMapNode.Create(const AX3DName, ABaseUrl: String);

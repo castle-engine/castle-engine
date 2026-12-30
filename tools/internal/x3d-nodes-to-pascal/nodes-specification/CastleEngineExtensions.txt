@@ -50,11 +50,10 @@ GeneratedShadowMap : X3DSingleTextureNode {
   SFFloat    [in,out]      bias             DefaultBias
     range: [0,Inf)
     change: chGeneratedTextureUpdateNeeded
-  SFString   []            compareMode      "COMPARE_R_LEQUAL"
-    range: ["COMPARE_R_LEQUAL"|"COMPARE_R_GEQUAL"|"NONE"]
-    enumerated-type: TShadowMapCompareMode CompareModeNames smCompareRLEqual
+  SFString   []            sampling         "PCF16"
+    range: ["SIMPLE"|"PCF4"|"PCF4-BILINEAR"|"PCF16"|"VARIANCE-SHADOW-MAPS"]
+    enumerated-type: TShadowSampling ShadowSamplingX3DNames DefaultShadowSampling
     change: chTextureRendererProperties
-    doc: @deprecated This is ignored now. It was unportable and complicated to maintain.
 }
 
 # See https://castle-engine.io/x3d_extensions#_deprecated_3d_text_node_text3d

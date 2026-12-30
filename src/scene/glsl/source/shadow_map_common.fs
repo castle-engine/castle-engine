@@ -1,11 +1,5 @@
-/* Shadow map functions. */
-
-/* Define exactly one of PCF* symbols, or none (to not use any PCF).
-   This is defined (or not) when including this shader in Pascal code,
-   automatically. */
-//#define PCF4
-//#define PCF4_BILINEAR
-//#define PCF16
+/* Shadow map functions.
+   Declaration of the (public) functions of it are in shadow_map_common_declare.fs . */
 
 float castleShadow2D(sampler2DShadow shadowMap, const shadowsPrecision vec3 shadowMapCoord)
 {
@@ -32,23 +26,60 @@ float castleShadow2DProj(sampler2DShadow shadowMap, const shadowsPrecision vec4 
   #endif
 }
 
-float shadow(sampler2DShadow shadowMap, const shadowsPrecision vec4 shadowMapCoord,
-  const in float size)
+/* Common early code for the rest of shadow_xxx functions.
+   Returns value < 0 if the result is not yet fully calculated. */
+float shadow_Common(const shadowsPrecision vec4 shadowMapCoord,
+  out vec2 coord2)
 {
+  /* Always calculate, as shaders may have undefined behavior if some
+     variable is left undefined. */
+  coord2 = shadowMapCoord.st / shadowMapCoord.q;
+
   /* Avoid back-projecting shadows. */
-  if (shadowMapCoord.z < 0.0) return 0.0;
+  if (shadowMapCoord.z < 0.0) {
+    return 0.0;
+  } else
 
   /* When coord2 is outside (0, 0) - (1, 1) square, it's never in the shadow.
      This makes sense, see
      https://github.com/castle-engine/castle-engine/issues/308
      and demo-models/shadow_maps/explicit_projection_parameters/
   */
-  vec2 coord2 = shadowMapCoord.st / shadowMapCoord.q;
   if (coord2.s < 0.0 || coord2.s > 1.0 ||
-      coord2.t < 0.0 || coord2.t > 1.0)
+      coord2.t < 0.0 || coord2.t > 1.0) {
     return 1.0;
+  } else
 
-#ifdef PCF4_BILINEAR
+  {
+    return -1.0; /* Not fully calculated here */
+  }
+}
+
+/* How much we are lit, according to the shadow map.
+   We define shadow_Xxx for each of Pascal's TShadowSampling values.
+   This, shadow_Simple, is when
+   TCastleShadowMap.Sampling = ssSimple or
+   TGeneratedShadowMapNode.Sampling = ssSimple. */
+float shadow_Simple(
+  sampler2DShadow shadowMap,
+  const shadowsPrecision vec4 shadowMapCoord,
+  const in float size)
+{
+  vec2 coord2;
+  float result = shadow_Common(shadowMapCoord, coord2);
+  if (result >= 0.0) return result;
+
+  return castleShadow2DProj(shadowMap, shadowMapCoord);
+}
+
+float shadow_PCF4Bilinear(
+  sampler2DShadow shadowMap,
+  const shadowsPrecision vec4 shadowMapCoord,
+  const in float size)
+{
+  vec2 coord2;
+  float result = shadow_Common(shadowMapCoord, coord2);
+  if (result >= 0.0) return result;
 
   /* We have to scale up/down by texture size to make the floor/fract
      perform real bilinear filtering.
@@ -65,8 +96,16 @@ float shadow(sampler2DShadow shadowMap, const shadowsPrecision vec4 shadowMapCoo
     castleShadow2D(shadowMap, vec3( tc.x        / size, (tc.y + 1.0) / size, z)) * f1.x *  f.y +
     castleShadow2D(shadowMap, vec3((tc.x + 1.0) / size,  tc.y        / size, z)) *  f.x * f1.y +
     castleShadow2D(shadowMap, vec3((tc.x + 1.0) / size, (tc.y + 1.0) / size, z)) *  f.x *  f.y;
+}
 
-#elif defined(PCF4)
+float shadow_PCF4(
+  sampler2DShadow shadowMap,
+  const shadowsPrecision vec4 shadowMapCoord,
+  const in float size)
+{
+  vec2 coord2;
+  float result = shadow_Common(shadowMapCoord, coord2);
+  if (result >= 0.0) return result;
 
   /* PCF with 2x2 kernel */
   float offset = shadowMapCoord.w / size;
@@ -76,8 +115,16 @@ float shadow(sampler2DShadow shadowMap, const shadowsPrecision vec4 shadowMapCoo
     castleShadow2DProj(shadowMap, shadowMapCoord + vec4( offset,  offset, 0.0, 0.0)) +
     castleShadow2DProj(shadowMap, shadowMapCoord + vec4( offset, -offset, 0.0, 0.0))
     ) / 4.0;
+}
 
-#elif defined(PCF16)
+float shadow_PCF16(
+  sampler2DShadow shadowMap,
+  const shadowsPrecision vec4 shadowMapCoord,
+  const in float size)
+{
+  vec2 coord2;
+  float result = shadow_Common(shadowMapCoord, coord2);
+  if (result >= 0.0) return result;
 
   float offset = shadowMapCoord.w / size;
   return
@@ -103,9 +150,26 @@ float shadow(sampler2DShadow shadowMap, const shadowsPrecision vec4 shadowMapCoo
       castleShadow2DProj(shadowMap, shadowMapCoord + vec4( offset * 0.5, -offset * 1.5, 0.0, 0.0))
     )
     / 16.0;
-#else
-  /* No PCF */
-  return castleShadow2DProj(shadowMap, shadowMapCoord);
-#endif
+}
 
+/* Extract shadow (how much light reaches the point) from variance shadow map.
+   This closely follows VSM presentation, slide 16. */
+float shadow_VarianceShadowMaps(sampler2D shadowMap, const shadowsPrecision vec4 shadowMapCoord, const in float size)
+{
+  vec2 coord2;
+  float result = shadow_Common(shadowMapCoord, coord2);
+  if (result >= 0.0) return result;
+
+  vec4 moments = texture2D(shadowMap, coord2);
+  float distance_to_light = shadowMapCoord.z / shadowMapCoord.q;
+
+  if (distance_to_light <= moments[0])
+    return 1.0; else
+  {
+    float E_x2 = moments[1];
+    float Ex_2 = moments[0] * moments[0];
+    float variance = E_x2 - Ex_2;
+    float m_d = moments[0] - distance_to_light;
+    return variance / (variance + m_d * m_d);
+  }
 }

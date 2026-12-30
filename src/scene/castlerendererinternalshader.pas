@@ -290,7 +290,6 @@ type
     UniformsNodes: TX3DNodeList;
     TextureCoordGen, FragmentEnd: String;
     ClipPlanesCount: Cardinal;
-    FShadowSampling: TShadowSampling;
     Source: TShaderSource;
     PlugIdentifiers: Cardinal;
     LightShaders: TLightShaders;
@@ -385,8 +384,6 @@ type
       Source[ShaderType]. }
     procedure Define(const DefineName: String; const ShaderType: TShaderType;
       const PlugEarly: Boolean = false);
-
-    function DeclareShadowFunctions: String;
 
     {$define read_interface_in_shader_class}
     {$I castlerendererinternalshader_geometry_shaders.inc}
@@ -585,8 +582,6 @@ type
     procedure EnableShadowMap(const TextureUnit: Cardinal;
       const ShadowMap: TGeneratedShadowMapNode);
 
-    property ShadowSampling: TShadowSampling
-      read FShadowSampling write FShadowSampling;
     property ShapeRequiresShaders: boolean read FShapeRequiresShaders
       write FShapeRequiresShaders;
     property LightingModel: TLightingModel
@@ -651,6 +646,13 @@ function UniformMissingFromNode(const Node: TX3DNode): TUniformMissing;
   This is public in this unit for the sake of testing. }
 function FindPlugName(const PlugValue: String;
   out DeclaredParameters: String): String;
+
+{ Sampling that should be actually used to render and sample given shadow map.
+  Usually just ShadowMap.Sampling, but falls back on DefaultShadowSampling
+  if variance shadow maps are requested but not supported.
+
+  Both shadow map texture and shader code must be consistent with this. }
+function EffectiveShadowSampling(const ShadowMap: TGeneratedShadowMapNode): TShadowSampling;
 
 {$undef read_interface}
 
@@ -1305,7 +1307,6 @@ begin
   TextureCoordGen := '';
   ClipPlanesCount := 0;
   FragmentEnd := '';
-  FShadowSampling := Low(TShadowSampling);
   PlugIdentifiers := 0;
   LightShaders.Count := 0;
   TextureShaders.Count := 0;
@@ -1861,12 +1862,7 @@ const
     This also finalizes applying textures. }
   procedure EnableInternalEffects;
   const
-    ShadowMapsFunctions: array [TShadowSampling] of string =
-    (                               {$I shadow_map_common.fs.inc},
-     '#define PCF4'          + NL + {$I shadow_map_common.fs.inc},
-     '#define PCF4_BILINEAR' + NL + {$I shadow_map_common.fs.inc},
-     '#define PCF16'         + NL + {$I shadow_map_common.fs.inc},
-     {$I variance_shadow_map_common.fs.inc});
+    ShadowMapsFunctions = {$I shadow_map_common.fs.inc};
     ToneMappingFunctions = {$I tone_mapping.fs.inc};
   var
     UniformsDeclare, TextureApplyPoint: String;
@@ -1891,7 +1887,7 @@ const
       PlugDirectly(Source[stFragment], 0, '/* PLUG-DECLARATIONS */',
         TextureVaryingDeclareFragment + NL +
         TextureUniformsDeclare + NL +
-        Iff(UsesShadowMaps, DeclareShadowFunctions, ''),
+        Iff(UsesShadowMaps, DeclareShadowMapsFunctions, ''),
         false) and
       PlugDirectly(Source[stVertex], 0, '/* PLUG-DECLARATIONS */',
         UniformsDeclare +
@@ -1919,7 +1915,7 @@ const
        (SelectedNode = nil) then
     begin
       if UsesShadowMaps then
-        Source[stFragment].Add(ShadowMapsFunctions[ShadowSampling]);
+        Source[stFragment].Add(ShadowMapsFunctions);
       Source[stFragment].Add(ToneMappingFunctions);
     end;
   end;
@@ -2247,7 +2243,6 @@ function TShader.CodeHash: TShaderCodeHash;
     lifetime. }
   procedure CodeHashFinalize;
   begin
-    FCodeHash.AddInteger(Ord(ShadowSampling) * 1009);
     FCodeHash.AddInteger(Ord(LightingModel) * 503);
     FCodeHash.AddInteger(Ord(ColorSpaceLinear) * 347);
     FCodeHash.AddInteger(Ord(ToneMapping) * 331);
@@ -2818,15 +2813,6 @@ begin
     (Ord(AMode) + 1) * 29 +
     (Ord(AColorType) + 1) * 601
   );
-end;
-
-function TShader.DeclareShadowFunctions: String;
-const
-  ShadowDeclare: array [boolean { vsm? }] of string =
-  ('float shadow(sampler2DShadow shadowMap, const shadowsPrecision vec4 shadowMapCoord, const in float size);',
-   'float shadow(sampler2D       shadowMap, const shadowsPrecision vec4 shadowMapCoord, const in float size);');
-begin
-  Result := ShadowDeclare[ShadowSampling = ssVarianceShadowMaps];
 end;
 
 procedure TShader.SetDynamicUniforms(AProgram: TX3DShaderProgram);

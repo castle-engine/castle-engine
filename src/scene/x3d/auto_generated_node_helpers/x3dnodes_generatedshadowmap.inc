@@ -34,8 +34,8 @@
     procedure SetScale(const Value: Single);
     function GetBias: Single;
     procedure SetBias(const Value: Single);
-    function GetCompareMode: TShadowMapCompareMode;
-    procedure SetCompareMode(const Value: TShadowMapCompareMode);
+    function GetSampling: TShadowSampling;
+    procedure SetSampling(const Value: TShadowSampling);
   public
     { Create node fields and events. }
     procedure CreateNode; override;
@@ -71,11 +71,11 @@
     {  }
     property Bias: Single read GetBias write SetBias;
 
-    strict private FFdCompareMode: TSFStringEnum;
-    { Internal wrapper for property @code(CompareMode). This wrapper API may change, we advise to access simpler @code(CompareMode) instead, if it is defined (TODO: for now, some field types do not have a simpler counterpart). }
-    public property FdCompareMode: TSFStringEnum read FFdCompareMode;
-    { @deprecated This is ignored now. It was unportable and complicated to maintain. }
-    property CompareMode: TShadowMapCompareMode read GetCompareMode write SetCompareMode;
+    strict private FFdSampling: TSFStringEnum;
+    { Internal wrapper for property @code(Sampling). This wrapper API may change, we advise to access simpler @code(Sampling) instead, if it is defined (TODO: for now, some field types do not have a simpler counterpart). }
+    public property FdSampling: TSFStringEnum read FFdSampling;
+    {  }
+    property Sampling: TShadowSampling read GetSampling write SetSampling;
     procedure GetExtensions(const ExtensionNames: TStrings); override;
 
 {$endif read_interface}
@@ -137,14 +137,14 @@ begin
   FdBias.Send(Value);
 end;
 
-function TGeneratedShadowMapNode.GetCompareMode: TShadowMapCompareMode;
+function TGeneratedShadowMapNode.GetSampling: TShadowSampling;
 begin
-  Result := TShadowMapCompareMode(FdCompareMode.EnumValue);
+  Result := TShadowSampling(FdSampling.EnumValue);
 end;
 
-procedure TGeneratedShadowMapNode.SetCompareMode(const Value: TShadowMapCompareMode);
+procedure TGeneratedShadowMapNode.SetSampling(const Value: TShadowSampling);
 begin
-  FdCompareMode.SendEnumValue(Ord(Value));
+  FdSampling.SendEnumValue(Ord(Value));
 end;
 
 class function TGeneratedShadowMapNode.ClassX3DType: String;
@@ -180,9 +180,9 @@ begin
    FdBias.MustBeNonnegative := true;
   AddField(FFdBias);
 
-  FFdCompareMode := TSFStringEnum.Create(Self, False, 'compareMode', @CompareModeNames, Ord(High(CompareModeNames)) + 1, Ord(smCompareRLEqual));
-   FdCompareMode.ChangeAlways := chTextureRendererProperties;
-  AddField(FFdCompareMode);
+  FFdSampling := TSFStringEnum.Create(Self, False, 'sampling', @ShadowSamplingX3DNames, Ord(High(ShadowSamplingX3DNames)) + 1, Ord(DefaultShadowSampling));
+   FdSampling.ChangeAlways := chTextureRendererProperties;
+  AddField(FFdSampling);
 end;
 
 procedure TGeneratedShadowMapNode.GetExtensions(const ExtensionNames: TStrings);

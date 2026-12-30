@@ -38,7 +38,6 @@ type
       FBumpMapping: TBumpMapping;
       FBumpMappingParallaxHeight: Single;
       FMode: TRenderingMode;
-      FShadowSampling: TShadowSampling;
       FDepthTest: Boolean;
       FPhongShading: Boolean;
       FSolidColor: TCastleColorRGB;
@@ -69,7 +68,6 @@ type
     procedure SetMagnificationFilter(const Value: TAutoMagnificationFilter);
     procedure SetBumpMapping(const Value: TBumpMapping);
     procedure SetMode(const Value: TRenderingMode);
-    procedure SetShadowSampling(const Value: TShadowSampling);
     procedure SetBlending(const Value: Boolean);
     procedure SetBlendingSourceFactor(const Value: TBlendingSourceFactor);
     procedure SetBlendingDestinationFactor(const Value: TBlendingDestinationFactor);
@@ -140,8 +138,6 @@ type
       DefaultSolidWireframeBias = 1;
       DefaultSilhouetteScale = 5;
       DefaultSilhouetteBias = 5;
-
-      DefaultShadowSampling = ssPCF16;
 
     class var
       { Value used when @link(MinificationFilter) is minDefault.
@@ -314,11 +310,6 @@ type
       ) }
     property PhongShading: boolean read FPhongShading write SetPhongShading
       default DefaultPhongShading;
-
-    { Shadow maps sampling. Various approaches result in various quality and speed. }
-    property ShadowSampling: TShadowSampling
-      read FShadowSampling write SetShadowSampling
-      default DefaultShadowSampling;
 
     { For efficiency reasons, we only allow a finite number of lights that can affect
       the given shape.
@@ -609,7 +600,6 @@ begin
   FLineWidth := DefaultLineWidth;
   FBumpMapping := DefaultBumpMapping;
   FBumpMappingParallaxHeight := DefaultBumpMappingParallaxHeight;
-  FShadowSampling := DefaultShadowSampling;
   FDepthTest := true;
   FPhongShading := DefaultPhongShading;
   FMaxLightsPerShape := DefaultMaxLightsPerShape;
@@ -656,7 +646,6 @@ begin
     BumpMapping := TCastleRenderOptions(Source).BumpMapping;
     BumpMappingParallaxHeight := TCastleRenderOptions(Source).BumpMappingParallaxHeight;
     Mode := TCastleRenderOptions(Source).Mode;
-    ShadowSampling := TCastleRenderOptions(Source).ShadowSampling;
     DepthTest := TCastleRenderOptions(Source).DepthTest;
     PhongShading := TCastleRenderOptions(Source).PhongShading;
     SolidColor := TCastleRenderOptions(Source).SolidColor;
@@ -744,7 +733,6 @@ begin
     23 * Ord(FBumpMapping) +
     29 * SingleOrd(FBumpMappingParallaxHeight) +
     41 * Ord(FMode) +
-    43 * Ord(FShadowSampling) +
     47 * Ord(FDepthTest) +
     53 * Ord(FPhongShading) +
     59 * ColorOrd(FSolidColor) +
@@ -814,7 +802,7 @@ begin
   if ArrayContainsString(PropertyName, [
         'Lighting', 'ReceiveSceneLights', 'ReceiveGlobalLights', 'Textures',
         'MinificationFilter', 'MagnificationFilter', 'PointSize', 'LineWidth',
-        'BumpMapping', 'BumpMappingParallaxHeight', 'PhongShading', 'ShadowSampling',
+        'BumpMapping', 'BumpMappingParallaxHeight', 'PhongShading',
         'MaxLightsPerShape', 'Blending', 'BlendingSourceFactor', 'BlendingDestinationFactor',
         'WireframeEffect', 'WireframeColorPersistent',
         'SolidWireframeScale', 'SolidWireframeBias', 'SilhouetteScale',
@@ -873,21 +861,6 @@ begin
   if FMode <> Value then
   begin
     FMode := Value;
-    UpdateHash;
-  end;
-end;
-
-procedure TCastleRenderOptions.SetShadowSampling(const Value: TShadowSampling);
-begin
-  if FShadowSampling <> Value then
-  begin
-    { When swithing between VSM and non-VSM sampling methods,
-      we need to ReleaseCachedResources, since shadow maps must be regenerated. }
-    if (FShadowSampling = ssVarianceShadowMaps) <>
-       (Value           = ssVarianceShadowMaps) then
-      ReleaseCachedResources;
-
-    FShadowSampling := Value;
     UpdateHash;
   end;
 end;

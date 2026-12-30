@@ -1864,7 +1864,7 @@ See https://castle-engine.io/license for details.
         <Type Value="Include"/>
       </Item446>
       <Item447>
-        <Filename Value="../../src/scene/glsl/generated-pascal/variance_shadow_map_common.fs.inc"/>
+        <Filename Value="../../src/scene/glsl/generated-pascal/shadow_map_common_declare.fs.inc"/>
         <Type Value="Include"/>
       </Item447>
       <Item448>
