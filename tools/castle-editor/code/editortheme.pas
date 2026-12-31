@@ -69,6 +69,7 @@ implementation
 
 uses SysUtils,
   {$ifdef LCLWin32} uDarkStyleParams, uMetaDarkStyle, uDarkStyleSchemes, {$endif}
+  {$ifdef LCLGTK2} Gtk2, {$endif}
   CastleConfig, CastleLog;
 
 const
@@ -105,6 +106,16 @@ begin
     else Exit; // etLight: do not hook anything, keep standard LCL look
   end;
   uMetaDarkStyle.ApplyMetaDarkStyle(DefaultDark);
+  {$endif}
+
+  {$ifdef LCLGTK2}
+  { Show combo box drop-downs (e.g. in object inspector) as lists, not menus.
+    When the window manager makes the menu even a bit smaller than GTK requested,
+    GTK adds scroll arrows to the menu and cuts off the last item.
+    Testcase: Niri (using xwayland-satellite) with fractional output scale, like 1.1. }
+  gtk_rc_parse_string(
+    'style "castle-combo-list" { GtkComboBox::appears-as-list = 1 }' + LineEnding +
+    'class "GtkComboBox" style "castle-combo-list"');
   {$endif}
 end;
 
