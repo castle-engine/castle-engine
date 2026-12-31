@@ -244,7 +244,13 @@
 
     { Result of traversing @italic(only visible) shapes tree changed, because
       @link(TBoundedNodeFunctionality.Visible) changed. }
-    chShapeTreeVisible
+    chShapeTreeVisible,
+
+    { Change of TGeneratedShadowMapNode property that requires recreating
+      texture renderer resource.
+      Note: Used for any Sampling change, although strictly speaking only
+      necessary when changing between non-VarianceShadowMaps and VarianceShadowMaps. }
+    chShadowMapRecreateResource
   );
   TX3DChanges = set of TX3DChange;
 

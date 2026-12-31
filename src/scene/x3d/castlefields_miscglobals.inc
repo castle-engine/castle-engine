@@ -74,7 +74,8 @@ const
     'Children',
     'Children added',
     'BBox',
-    'Shapes Tree Visible'
+    'Shapes Tree Visible',
+    'Shadow map recreate resource'
   );
 
 function X3DChangesToStr(const Changes: TX3DChanges): string;

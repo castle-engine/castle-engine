@@ -38,7 +38,7 @@ GeneratedShadowMap : X3DSingleTextureNode {
     change: chRedisplay
   SFInt32    []            size             DefaultSize
     range: (0,Inf)
-    change: chTextureRendererProperties
+    change: chShadowMapRecreateResource
   SFNode     []            light            NULL
     range: X3DPunctualLightNode
     change: chGeneratedTextureUpdateNeeded
@@ -53,7 +53,7 @@ GeneratedShadowMap : X3DSingleTextureNode {
   SFString   []            sampling         "PCF16"
     range: ["SIMPLE"|"PCF4"|"PCF4-BILINEAR"|"PCF16"|"VARIANCE-SHADOW-MAPS"]
     enumerated-type: TShadowSampling ShadowSamplingX3DNames DefaultShadowSampling
-    change: chTextureRendererProperties
+    change: chShadowMapRecreateResource
 }
 
 # See https://castle-engine.io/x3d_extensions#_deprecated_3d_text_node_text3d

@@ -161,7 +161,7 @@ begin
   AddField(FFdUpdate);
 
   FFdSize := TSFInt32.Create(Self, False, 'size', DefaultSize);
-   FdSize.ChangeAlways := chTextureRendererProperties;
+   FdSize.ChangeAlways := chShadowMapRecreateResource;
    FdSize.MustBeNonnegative := true;
   AddField(FFdSize);
 
@@ -181,7 +181,7 @@ begin
   AddField(FFdBias);
 
   FFdSampling := TSFStringEnum.Create(Self, False, 'sampling', @ShadowSamplingX3DNames, Ord(High(ShadowSamplingX3DNames)) + 1, Ord(DefaultShadowSampling));
-   FdSampling.ChangeAlways := chTextureRendererProperties;
+   FdSampling.ChangeAlways := chShadowMapRecreateResource;
   AddField(FFdSampling);
 end;
 

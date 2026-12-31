@@ -346,6 +346,9 @@ type
     { @exclude }
     procedure InternalInvalidateBackgroundRenderer; override;
 
+    { @exclude }
+    procedure InternalRecreateTextureResource(const TextureNode: TAbstractTextureNode); override;
+
     procedure LocalRender(const Params: TRenderParams); override;
 
     { Render shadow volume (sides and caps) of this scene, for shadow volume
@@ -1022,6 +1025,12 @@ procedure TCastleScene.PrepareGeneratedTexture(
   const GeneratedTextureNode: TAbstractTextureNode);
 begin
   TTextureResources.Prepare(RenderOptions, GeneratedTextureNode);
+end;
+
+procedure TCastleScene.InternalRecreateTextureResource(const TextureNode: TAbstractTextureNode);
+begin
+  TTextureResources.Unprepare(TextureNode);
+  TTextureResources.Prepare(RenderOptions, TextureNode);
 end;
 
 procedure TCastleScene.PrepareResources(

@@ -909,6 +909,10 @@ type
     { Background node changed. @exclude }
     procedure InternalInvalidateBackgroundRenderer; virtual;
 
+    { Recreate renderer resource of the given texture node.
+      In this class, does nothing. @exclude }
+    procedure InternalRecreateTextureResource(const TextureNode: TAbstractTextureNode); virtual;
+
     property VisibilitySensors: TVisibilitySensors read FVisibilitySensors;
 
     procedure ChangedTransform; override;
@@ -4976,6 +4980,23 @@ var
     end;
   end;
 
+  procedure HandleChangeShadowMapRecreateResource;
+  var
+    ShadowMapNode: TGeneratedShadowMapNode;
+  begin
+    ShadowMapNode := ANode as TGeneratedShadowMapNode;
+    if ShadowMapNode.InternalRendererResource <> nil then
+    begin
+      InternalRecreateTextureResource(ShadowMapNode);
+      { New texture has undefined contents, so make sure to render to it,
+        even when automatic updates are off. }
+      ShadowMapNode.GenTexFunctionality.InternalUpdateNeeded := true;
+      if ShadowMapNode.Update = upNone then
+        ShadowMapNode.Update := upNextFrameOnly;
+    end;
+    VisibleChangeHere([]);
+  end;
+
   procedure HandleChangeShadowCasters;
   begin
     { When Appearance.shadowCaster field changed, then
@@ -5257,6 +5278,7 @@ begin
       chViewpointVectors: HandleChangeViewpointVectors;
       // TODO:  chViewpointProjection: HandleChangeViewpointProjection
       chTextureImage, chTextureRendererProperties: HandleChangeTextureImageOrRenderer(ANode, Change);
+      chShadowMapRecreateResource: HandleChangeShadowMapRecreateResource;
       chTexturePropertiesNode: HandleChangeTextureProperties;
       chShadowCasters: HandleChangeShadowCasters;
       chGeneratedTextureUpdateNeeded: HandleChangeGeneratedTextureUpdateNeeded;
@@ -7879,6 +7901,10 @@ end;
 {$endif}
 
 procedure TCastleSceneCore.InternalInvalidateBackgroundRenderer;
+begin
+end;
+
+procedure TCastleSceneCore.InternalRecreateTextureResource(const TextureNode: TAbstractTextureNode);
 begin
 end;
 

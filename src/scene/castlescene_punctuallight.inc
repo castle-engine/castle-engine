@@ -84,9 +84,6 @@ type
     procedure SetScale(const Value: Single);
     procedure SetBias(const Value: Single);
     procedure SetSampling(const Value: TShadowSampling);
-    { Update FNode.Size and FNode.Sampling, recreating the shadow map texture
-      (if it was already created), as it depends on them. }
-    procedure UpdateNodeRecreateResource;
   private
     FNode: TGeneratedShadowMapNode;
   public
@@ -249,36 +246,12 @@ begin
     Result := inherited PropertySections(PropertyName);
 end;
 
-procedure TCastleShadowMap.UpdateNodeRecreateResource;
-var
-  RecreateResource: Boolean;
-begin
-  { TODO: Doing the explicit TTextureResources.Unprepare/Prepare should
-    not be necessary. Merely changing FNode properties should be enough. }
-  RecreateResource :=
-    (FNode.InternalRendererResource <> nil) and
-    (FNode.Scene <> nil);
-  if RecreateResource then
-    TTextureResources.Unprepare(FNode);
-
-  FNode.Size := FSize;
-  FNode.Sampling := FSampling;
-
-  if RecreateResource then
-  begin
-    TTextureResources.Prepare((FNode.Scene as TCastleScene).RenderOptions, FNode);
-    // new texture has undefined contents, so make sure to render to it
-    FNode.GenTexFunctionality.InternalUpdateNeeded := true;
-    Update;
-  end;
-end;
-
 procedure TCastleShadowMap.SetSize(const Value: Integer);
 begin
   if FSize <> Value then
   begin
     FSize := Value;
-    UpdateNodeRecreateResource;
+    FNode.Size := FSize;
   end;
 end;
 
@@ -326,9 +299,7 @@ begin
   if FSampling <> Value then
   begin
     FSampling := Value;
-    { Recreate the resource, because variance shadow maps
-      need a different texture format than other sampling methods. }
-    UpdateNodeRecreateResource;
+    FNode.Sampling := FSampling;
   end;
 end;
 
