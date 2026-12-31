@@ -29,7 +29,7 @@
 
     Uniforms are set by SetUniforms (once, after linking)
     and SetDynamicUniforms (each frame). }
-  TShadowMapShader = record
+  TShadowMapReceiveShader = record
   strict private
     function ShadowMapName: String;
     function ProjectorMatrixName: String;
@@ -43,12 +43,12 @@
       const RenderingCamera: TRenderingCamera);
   end;
 
-  { List of TShadowMapShader, containing all shadow maps used
+  { List of TShadowMapReceiveShader, containing all shadow maps used
     when rendering one shape.
-    The methods here just call corresponding TShadowMapShader methods
+    The methods here just call corresponding TShadowMapReceiveShader methods
     on all children.
     Follows castlerendererinternalshader_feature_api.md API conventions. }
-  TShadowMapShaderList = class({$ifdef FPC}specialize{$endif} TStructList<TShadowMapShader>)
+  TShadowMapReceiveShaderList = class({$ifdef FPC}specialize{$endif} TStructList<TShadowMapReceiveShader>)
   public
     procedure GenerateCode(const Shader: TShader);
     procedure SetUniformsOnce(const AProgram: TX3DShaderProgram);
@@ -74,9 +74,9 @@ begin
     Result := DefaultShadowSampling;
 end;
 
-{ TShadowMapShader ----------------------------------------------------------- }
+{ TShadowMapReceiveShader ----------------------------------------------------------- }
 
-procedure TShadowMapShader.PrepareHash(var Hash: TShaderCodeHash);
+procedure TShadowMapReceiveShader.PrepareHash(var Hash: TShaderCodeHash);
 begin
   Hash.AddInteger(6353 * TextureUnit);
   Hash.AddPointer(ShadowMap);
@@ -85,17 +85,17 @@ begin
   Hash.AddInteger(6359 * ShadowMap.Size);
 end;
 
-function TShadowMapShader.ShadowMapName: String;
+function TShadowMapReceiveShader.ShadowMapName: String;
 begin
   Result := 'castle_shadow_map_' + IntToStr(TextureUnit);
 end;
 
-function TShadowMapShader.ProjectorMatrixName: String;
+function TShadowMapReceiveShader.ProjectorMatrixName: String;
 begin
   Result := 'castle_projector_matrix_' + IntToStr(TextureUnit);
 end;
 
-procedure TShadowMapShader.GenerateCode(const Shader: TShader);
+procedure TShadowMapReceiveShader.GenerateCode(const Shader: TShader);
 const
   ShadowFunctionSuffix: array[TShadowSampling] of String = (
     'Simple',
@@ -161,12 +161,12 @@ begin
     ShadowLightShader.Code);
 end;
 
-procedure TShadowMapShader.SetUniformsOnce(const AProgram: TX3DShaderProgram);
+procedure TShadowMapReceiveShader.SetUniformsOnce(const AProgram: TX3DShaderProgram);
 begin
   AProgram.SetUniform(ShadowMapName, TextureUnit);
 end;
 
-procedure TShadowMapShader.SetDynamicUniforms(const AProgram: TX3DShaderProgram;
+procedure TShadowMapReceiveShader.SetDynamicUniforms(const AProgram: TX3DShaderProgram;
   const RenderingCamera: TRenderingCamera);
 const
   ProjectorScalingMatrix: TMatrix4 = (Data:
@@ -184,9 +184,9 @@ begin
   AProgram.SetUniform(ProjectorMatrixName, ProjectorMatrix);
 end;
 
-{ TShadowMapShaderList ----------------------------------------------------------- }
+{ TShadowMapReceiveShaderList ----------------------------------------------------------- }
 
-procedure TShadowMapShaderList.GenerateCode(const Shader: TShader);
+procedure TShadowMapReceiveShaderList.GenerateCode(const Shader: TShader);
 var
   I: Integer;
 begin
@@ -194,7 +194,7 @@ begin
     L[I].GenerateCode(Shader);
 end;
 
-procedure TShadowMapShaderList.SetUniformsOnce(const AProgram: TX3DShaderProgram);
+procedure TShadowMapReceiveShaderList.SetUniformsOnce(const AProgram: TX3DShaderProgram);
 var
   I: Integer;
 begin
@@ -202,7 +202,7 @@ begin
     L[I].SetUniformsOnce(AProgram);
 end;
 
-procedure TShadowMapShaderList.SetDynamicUniforms(const AProgram: TX3DShaderProgram;
+procedure TShadowMapReceiveShaderList.SetDynamicUniforms(const AProgram: TX3DShaderProgram;
   const RenderingCamera: TRenderingCamera);
 var
   I: Integer;

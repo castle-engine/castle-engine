@@ -27,7 +27,7 @@
     PreparedShader: TShader;
 
     { Shaders used when rendering to shadow maps. }
-    ShadowMapShaders: TShadowMapShaders;
+    ShadowMapCastShaders: TShadowMapCastShaders;
 
     { ------------------------------------------------------------
       Things usable only during Render. }
@@ -268,14 +268,14 @@ begin
   inherited;
   TextureTransformUnitsUsedMore := TInt32List.Create;
   PreparedShader := TShader.Create;
-  ShadowMapShaders := TShadowMapShaders.Create;
+  ShadowMapCastShaders := TShadowMapCastShaders.Create;
 end;
 
 destructor TRenderer.Destroy;
 begin
   FreeAndNil(TextureTransformUnitsUsedMore);
   FreeAndNil(PreparedShader);
-  FreeAndNil(ShadowMapShaders);
+  FreeAndNil(ShadowMapCastShaders);
   inherited;
 end;
 

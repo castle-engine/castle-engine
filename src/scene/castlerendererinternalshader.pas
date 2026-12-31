@@ -89,7 +89,7 @@ type
   {$I castlerendererinternalshader_hash.inc}
   {$I castlerendererinternalshader_light.inc}
   {$I castlerendererinternalshader_texture.inc}
-  {$I castlerendererinternalshader_shadowmap.inc}
+  {$I castlerendererinternalshader_shadowmap_receive.inc}
   {$I castlerendererinternalshader_mirrorplane.inc}
   {$I castlerendererinternalshader_surfacetexture.inc}
   {$I castlerendererinternalshader_bumpmapping.inc}
@@ -294,7 +294,7 @@ type
     PlugIdentifiers: Cardinal;
     LightShaders: TLightShaders;
     TextureShaders: TTextureCoordinateShaderList;
-    ShadowMapShaders: TShadowMapShaderList;
+    ShadowMapReceiveShaders: TShadowMapReceiveShaderList;
     FCodeHash: TShaderCodeHash;
     CodeHashFinalized: boolean;
     SelectedNode: TComposedShaderNode;
@@ -671,7 +671,7 @@ uses SysUtils, StrUtils,
 {$I castlerendererinternalshader_hash.inc}
 {$I castlerendererinternalshader_light.inc}
 {$I castlerendererinternalshader_texture.inc}
-{$I castlerendererinternalshader_shadowmap.inc}
+{$I castlerendererinternalshader_shadowmap_receive.inc}
 {$I castlerendererinternalshader_mirrorplane.inc}
 {$I castlerendererinternalshader_surfacetexture.inc}
 {$I castlerendererinternalshader_bumpmapping.inc}
@@ -1274,7 +1274,7 @@ begin
   Source := TShaderSource.Create;
   LightShaders := TLightShaders.Create;
   TextureShaders := TTextureCoordinateShaderList.Create;
-  ShadowMapShaders := TShadowMapShaderList.Create;
+  ShadowMapReceiveShaders := TShadowMapReceiveShaderList.Create;
   UniformsNodes := TX3DNodeList.Create(false);
   DynamicUniforms := TDynamicUniformList.Create(true);
   TextureMatrix := TCardinalList.Create;
@@ -1287,7 +1287,7 @@ begin
   FreeAndNil(UniformsNodes);
   FreeAndNil(LightShaders);
   FreeAndNil(TextureShaders);
-  FreeAndNil(ShadowMapShaders);
+  FreeAndNil(ShadowMapReceiveShaders);
   FreeAndNil(Source);
   FreeAndNil(DynamicUniforms);
   FreeAndNil(TextureMatrix);
@@ -1314,7 +1314,7 @@ begin
   PlugIdentifiers := 0;
   LightShaders.Count := 0;
   TextureShaders.Count := 0;
-  ShadowMapShaders.Count := 0;
+  ShadowMapReceiveShaders.Count := 0;
   FCodeHash.Clear;
   CodeHashFinalized := false;
   SelectedNode := nil;
@@ -2103,7 +2103,7 @@ var
       for I := 0 to LightShaders.Count - 1 do
         LightShaders[I].SetUniformsOnce(AProgram);
 
-    ShadowMapShaders.SetUniformsOnce(AProgram);
+    ShadowMapReceiveShaders.SetUniformsOnce(AProgram);
     FSkinShader.SetUniformsOnce(AProgram);
 
     AProgram.Disable;
@@ -2129,7 +2129,7 @@ var
   ShaderType: TShaderType;
 begin
   EnableLightingModel; // do this early, as later EnableLights may assume it's done
-  ShadowMapShaders.GenerateCode(Self);
+  ShadowMapReceiveShaders.GenerateCode(Self);
   RequireTextureCoordinateForSurfaceTextures;
   EnableTextures;
   EnableClipPlanes;
@@ -2840,7 +2840,7 @@ begin
   if NeedsMirrorPlaneTexCoords and (MirrorPlaneUniforms <> nil) then
     MirrorPlaneUniforms.SetDynamicUniforms(AProgram);
 
-  ShadowMapShaders.SetDynamicUniforms(AProgram, RenderingCamera);
+  ShadowMapReceiveShaders.SetDynamicUniforms(AProgram, RenderingCamera);
   FSkinShader.SetDynamicUniforms(AProgram);
 end;
 
@@ -2894,18 +2894,18 @@ end;
 procedure TShader.EnableShadowMap(const TextureUnit: Cardinal;
   const ShadowMap: TGeneratedShadowMapNode);
 var
-  ShadowMapShader: TShadowMapShader;
+  ShadowMapReceiveShader: TShadowMapReceiveShader;
 begin
   ShapeRequiresShaders := true;
   UsesShadowMaps := true;
 
   { This method doesn't actually generate shader code to set uniforms,
-    it only adds information to ShadowMapShaders to do it later. }
-  ShadowMapShader.ShadowMap := ShadowMap;
-  ShadowMapShader.TextureUnit := TextureUnit;
-  ShadowMapShaders.Add(ShadowMapShader);
+    it only adds information to ShadowMapReceiveShaders to do it later. }
+  ShadowMapReceiveShader.ShadowMap := ShadowMap;
+  ShadowMapReceiveShader.TextureUnit := TextureUnit;
+  ShadowMapReceiveShaders.Add(ShadowMapReceiveShader);
 
-  ShadowMapShader.PrepareHash(FCodeHash);
+  ShadowMapReceiveShader.PrepareHash(FCodeHash);
 end;
 
 procedure TShader.EnableSkinnedAnimation(const JointMatrix: TMatrix4List);

@@ -62,7 +62,7 @@ type
     constructor Create(ARenderer: TRenderer; AShape: TX3DRendererShape);
 
     { Are we rendering to a shadow map.
-      If yes, we use TRenderer.ShadowMapShaders, ignoring whatever shaders have
+      If yes, we use TRenderer.ShadowMapCastShaders, ignoring whatever shaders have
       been determined for the rendering (built-in CGE or from X3D file). }
     function RenderingToShadowMap: Boolean;
 
@@ -1070,7 +1070,7 @@ begin
 
   if RenderingToShadowMap then
   begin
-    CurrentMeshShader := Renderer.ShadowMapShaders.ProgramFor(
+    CurrentMeshShader := Renderer.ShadowMapCastShaders.ProgramFor(
       Renderer.RenderingCamera.Target = rtVarianceShadowMap, Shader);
   end else
   begin

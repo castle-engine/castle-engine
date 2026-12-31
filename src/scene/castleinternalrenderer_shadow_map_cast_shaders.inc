@@ -16,10 +16,11 @@
 
 {$ifdef read_interface}
 //type
-  { Minimal shaders to render shapes to shadow maps.
+  { Minimal shaders to render shapes to shadow maps (shadow_map_generate.vs/fs).
+    For shaders that receive shadows, see TShader.EnableShadowMap.
     They support skinned animation on GPU, testcase that it is necessary:
     https://forum.castle-engine.io/t/shadow-map-not-updating-from-an-animated-tcastlescene/2062/4 . }
-  TShadowMapShaders = class
+  TShadowMapCastShaders = class
   strict private
     { Created on demand by ProgramFor. }
     FPrograms: array [
@@ -40,7 +41,7 @@
 
 {$ifdef read_implementation}
 
-destructor TShadowMapShaders.Destroy;
+destructor TShadowMapCastShaders.Destroy;
 var
   VarianceShadowMaps, AlphaTest, Skin, JointsInTexture: Boolean;
 begin
@@ -52,7 +53,7 @@ begin
   inherited;
 end;
 
-function TShadowMapShaders.ProgramFor(const VarianceShadowMaps: Boolean;
+function TShadowMapCastShaders.ProgramFor(const VarianceShadowMaps: Boolean;
   const Shader: TShader): TX3DShaderProgramBase;
 
   procedure Initialize(const VertexCode, FragmentCode: String);
