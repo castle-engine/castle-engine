@@ -633,6 +633,10 @@ type
       values. This is just equivalent to whether @link(EnableSkinnedAnimation)
       was called. }
     function NeedsSkinWeightsJoints: Boolean;
+
+    { Skinned animation details, to perform it also in shaders
+      not created by this TShader instance. }
+    property SkinShader: TSkinShader read FSkinShader;
   end;
 
 { Derive UniformMissing behavior for fields within given node.

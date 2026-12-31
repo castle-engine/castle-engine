@@ -31,9 +31,13 @@
     JointMatrix: TMatrix4List;
     procedure Clear;
     procedure EnableAndPrepareHash(var Hash: TShaderCodeHash);
+    { GLSL vertex shader code (with necessary defines at the beginning)
+      that defines PLUG_vertex_object_space_change to perform skin animation.
+      Use only when Enabled. }
+    function VertexCode: String;
     procedure GenerateCode(const Shader: TShader);
-    procedure SetUniformsOnce(const AProgram: TX3DShaderProgram);
-    procedure SetDynamicUniforms(const AProgram: TX3DShaderProgram);
+    procedure SetUniformsOnce(const AProgram: TX3DShaderProgramBase);
+    procedure SetDynamicUniforms(const AProgram: TX3DShaderProgramBase);
   end;
 
 {$endif read_interface}
@@ -56,12 +60,24 @@ begin
   end;
 end;
 
-procedure TSkinShader.GenerateCode(const Shader: TShader);
+function TSkinShader.VertexCode: String;
 const
   ShaderSkinAnimation = {$I skin_animation.vs.inc};
 var
-  SavedWarnMissingPlugs: Boolean;
   Defines: String;
+begin
+  if JointTextureUnit >= 0 then
+    Defines := '#define CASTLE_JOINT_TEXTURE' + NL
+  else
+    Defines := Format('#define CASTLE_MAX_SKIN_JOINTS %d', [
+      GLFeatures.MaxSkinJointsInUniforms
+    ]) + NL;
+  Result := Defines + ShaderSkinAnimation;
+end;
+
+procedure TSkinShader.GenerateCode(const Shader: TShader);
+var
+  SavedWarnMissingPlugs: Boolean;
 begin
   if Enabled then
   begin
@@ -71,26 +87,19 @@ begin
       Testcase: woman from animate_bones_by_code_standalone.dpr . }
     Shader.WarnMissingPlugs := false;
 
-    if JointTextureUnit >= 0 then
-      Defines := '#define CASTLE_JOINT_TEXTURE' + NL
-    else
-      Defines := Format('#define CASTLE_MAX_SKIN_JOINTS %d', [
-        GLFeatures.MaxSkinJointsInUniforms
-      ]) + NL;
-
-    Shader.Plug(stVertex, Defines + ShaderSkinAnimation);
+    Shader.Plug(stVertex, VertexCode);
 
     Shader.WarnMissingPlugs := SavedWarnMissingPlugs;
   end;
 end;
 
-procedure TSkinShader.SetUniformsOnce(const AProgram: TX3DShaderProgram);
+procedure TSkinShader.SetUniformsOnce(const AProgram: TX3DShaderProgramBase);
 begin
   if Enabled and (JointTextureUnit >= 0) then
     AProgram.SetUniform('castle_JointTexture', JointTextureUnit);
 end;
 
-procedure TSkinShader.SetDynamicUniforms(const AProgram: TX3DShaderProgram);
+procedure TSkinShader.SetDynamicUniforms(const AProgram: TX3DShaderProgramBase);
 begin
   if Enabled and (JointTextureUnit = -1) then
   begin

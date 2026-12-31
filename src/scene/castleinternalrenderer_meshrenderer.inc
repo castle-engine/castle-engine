@@ -59,13 +59,12 @@ type
 
     RenderOptions: TCastleRenderOptions;
 
-    { Custom shader to use, if non-nil:
-      Overrides whatever shaders have been determined
-      for the rendering (built-in CGE or from X3D file).
-      In practice, used now to set shaders when generating shadow maps. }
-    CustomShaders: TCustomShaders;
-
     constructor Create(ARenderer: TRenderer; AShape: TX3DRendererShape);
+
+    { Are we rendering to a shadow map.
+      If yes, we use TRenderer.ShadowMapShaders, ignoring whatever shaders have
+      been determined for the rendering (built-in CGE or from X3D file). }
+    function RenderingToShadowMap: Boolean;
 
     { Render the whole geometry.
 
@@ -179,6 +178,11 @@ begin
   FShape := AShape;
   FGeometry := AShape.Geometry;
   FState := AShape.State;
+end;
+
+function TMeshRenderer.RenderingToShadowMap: Boolean;
+begin
+  Result := Renderer.RenderingCamera.Target in [rtShadowMap, rtVarianceShadowMap];
 end;
 
 { TBaseCoordinateRenderer ------------------------------------------------ }
@@ -320,8 +324,8 @@ var
     end;
 
   begin
-    if CustomShaders <> nil then
-      // right now CustomShaders <> nil means "rendering to shadow map", so no need for any colors
+    if RenderingToShadowMap then
+      // no need for any colors
       MaterialUnlitExplicit(White)
     else
     if RenderOptions.Mode = rmSolidColor then
@@ -1032,7 +1036,7 @@ procedure TShaderCoordinateRenderer.RenderCoordinateBegin;
     linking the shader). }
   procedure InitializeLightingModel;
   begin
-    if CustomShaders <> nil then
+    if RenderingToShadowMap then
       Shader.LightingModel := lmUnlit
     else
     if RenderOptions.Mode = rmSolidColor then
@@ -1064,9 +1068,10 @@ begin
 
   InitializeLightingModel;
 
-  if CustomShaders <> nil then
+  if RenderingToShadowMap then
   begin
-    CurrentMeshShader := CustomShaders.Shader[Shader.AlphaTest];
+    CurrentMeshShader := Renderer.ShadowMapShaders.ProgramFor(
+      Renderer.RenderingCamera.Target = rtVarianceShadowMap, Shader);
   end else
   begin
     { Finalize Shader settings, before calculating Shader.CodeHash }

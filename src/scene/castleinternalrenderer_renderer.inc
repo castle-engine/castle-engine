@@ -26,9 +26,8 @@
       would be bottle-necks. }
     PreparedShader: TShader;
 
-    { Custom shaders for shadow maps.
-      Created on-demand, @nil initially. }
-    VarianceShadowMapsShaders, ShadowMapsShaders: TCustomShaders;
+    { Shaders used when rendering to shadow maps. }
+    ShadowMapShaders: TShadowMapShaders;
 
     { ------------------------------------------------------------
       Things usable only during Render. }
@@ -269,14 +268,14 @@ begin
   inherited;
   TextureTransformUnitsUsedMore := TInt32List.Create;
   PreparedShader := TShader.Create;
+  ShadowMapShaders := TShadowMapShaders.Create;
 end;
 
 destructor TRenderer.Destroy;
 begin
   FreeAndNil(TextureTransformUnitsUsedMore);
   FreeAndNil(PreparedShader);
-  FreeAndNil(ShadowMapsShaders);
-  FreeAndNil(VarianceShadowMapsShaders);
+  FreeAndNil(ShadowMapShaders);
   inherited;
 end;
 
@@ -1547,55 +1546,6 @@ procedure TRenderer.RenderShapeInside(const Shape: TX3DRendererShape;
   const GeneratorClass: TArraysGeneratorClass;
   const ExposedMeshRenderer: TObject);
 
-  procedure SetupShadowMapsGenerationShaders(const MeshRenderer: TMeshRenderer);
-  begin
-    case RenderingCamera.Target of
-      rtVarianceShadowMap:
-        begin
-          { TODO: If we enable plugs in shadow_map_generate, then we could
-            make shadow maps shader cooperate with skinned animation on shaders,
-            and thus be optimal and also correct with Variance Shadow Maps. }
-          if Shader.NeedsSkinWeightsJoints then
-            WritelnWarning('TODO: rtVarianceShadowMap is not correct togetehr with skinned animation on shaders');
-          if VarianceShadowMapsShaders = nil then
-            VarianceShadowMapsShaders := TCustomShaders.Create(
-              '#define VARIANCE_SHADOW_MAPS' + NL + {$I shadow_map_generate.vs.inc},
-              '#define VARIANCE_SHADOW_MAPS' + NL + {$I shadow_map_generate.fs.inc});
-          MeshRenderer.CustomShaders := VarianceShadowMapsShaders;
-        end;
-      rtShadowMap:
-        begin
-          { Do not assign MeshRenderer.CustomShaders when we make skinned animation.
-            We need to do full shader then, to apply skinned animation on GPU,
-            and thus render animated mesh to a shadow map.
-            Test below is a subset of tests before doing Shader.EnableSkinnedAnimation
-            in TSkinnedRenderer.RenderCoordinateBegin .
-            Testcase that this is necessary:
-            https://forum.castle-engine.io/t/shadow-map-not-updating-from-an-animated-tcastlescene/2062/4 .
-
-            TODO: This could be more optimal, if we enable shadow_map_generate.vs
-            to have plugs and expose PLUG_vertex_object_space_change .
-            Then we could still have special minimal shader,
-            but doing skinned animation on GPU. }
-          if not (
-            Shape.State.SkinnedAnimatedShape and
-            (Shape.State.Skin.InternalMeshCalculation <> mcCpu)
-          ) then
-          begin
-            if ShadowMapsShaders = nil then
-              ShadowMapsShaders := TCustomShaders.Create(
-                {$I shadow_map_generate.vs.inc},
-                {$I shadow_map_generate.fs.inc});
-            MeshRenderer.CustomShaders := ShadowMapsShaders;
-          end;
-        end;
-      else
-        begin
-          MeshRenderer.CustomShaders := nil;
-        end;
-    end;
-  end;
-
 var
   Generator: TArraysGenerator;
   CoordinateRenderer: TBaseCoordinateRenderer;
@@ -1652,8 +1602,6 @@ begin
     CoordinateRenderer.BoundTextureUnits := BoundTextureUnits;
     CoordinateRenderer.Lighting := Lighting;
   end;
-
-  SetupShadowMapsGenerationShaders(TMeshRenderer(ExposedMeshRenderer));
 
   TMeshRenderer(ExposedMeshRenderer).PrepareRenderShape := RenderMode in [rmPrepareRenderSelf, rmPrepareRenderClones];
   TMeshRenderer(ExposedMeshRenderer).Render;

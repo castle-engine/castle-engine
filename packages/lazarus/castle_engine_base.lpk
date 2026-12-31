@@ -1368,7 +1368,7 @@ See https://castle-engine.io/license for details.
         <Type Value="Include"/>
       </Item322>
       <Item323>
-        <Filename Value="../../src/scene/castleinternalrenderer_custom_shaders.inc"/>
+        <Filename Value="../../src/scene/castleinternalrenderer_shadow_map_shaders.inc"/>
         <Type Value="Include"/>
       </Item323>
       <Item324>
