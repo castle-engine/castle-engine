@@ -32,8 +32,13 @@ begin
   Result := inherited GetAttributes - [paSortList];
 end;
 
-{ Use TCastleEnumPropertyEditor for every property instead of LCL
-  TEnumPropertyEditor.
+{ Use TCastleEnumPropertyEditor instead of LCL TEnumPropertyEditor
+  for all enum properties.
+
+  ( Only in TCastleComponent descendants, as we don't want to affect
+  other components, e.g. standard LCL components
+  when our package is installed in Lazarus. )
+
   This way we handle all enumerated types, also from the custom components
   in user projects, without the need to list them all.
 
@@ -51,9 +56,10 @@ function CastleEnumEditorMapper(Obj: TPersistent;
   PropInfo: PPropInfo): TPropertyEditorClass;
 begin
   Result := nil;
-  if (PropInfo^.PropType^.Kind = tkEnumeration) and
+  if (Obj is TCastleComponent) and
+     (PropInfo^.PropType^.Kind = tkEnumeration) and
      (GetEditorClass(PropInfo^.Name, PropInfo^.PropType, Obj) = TEnumPropertyEditor) then
-    RegisterPropertyEditor(PropInfo^.PropType, nil, '', TCastleEnumPropertyEditor);
+    RegisterPropertyEditor(PropInfo^.PropType, TCastleComponent, '', TCastleEnumPropertyEditor);
     // Once the bug is fixed in all LCL versions supportted, this should be:
     // Result := TCastleEnumPropertyEditor;
 end;

@@ -37,7 +37,7 @@ uses // FPC and LCL units
   ComponentEditors,
   // CGE units
   FormCastleColorPicker, FormLayerCollisionsPropertyEditor,
-  FormPhysicsLayerNamesPropertyEditor, CastleStringUtils;
+  FormPhysicsLayerNamesPropertyEditor, CastleStringUtils, CastleClassUtils;
 
 {$define read_implementation}
 {$I castleeditorpropedits_color.inc}
