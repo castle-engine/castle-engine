@@ -1675,7 +1675,7 @@ procedure TRenderer.UpdatePass;
     for I := 0 to Length(Digits) - 1 do
     begin
       Result := Result + Digits[I] * Multiplier;
-      Multiplier := Multiplier * Ranges[I];
+      Multiplier := Multiplier * (Ranges[I] + 1);
     end;
   end;
 
