@@ -35,9 +35,11 @@ float shadow_Common(const shadowsPrecision vec4 shadowMapCoord,
      variable is left undefined. */
   coord2 = shadowMapCoord.st / shadowMapCoord.q;
 
-  /* Avoid back-projecting shadows. */
+  /* Avoid back-projecting shadows.
+     Assume it is *not* in shadow (avoids having darkness on the other
+     side of DirectionaLight). */
   if (shadowMapCoord.z < 0.0) {
-    return 0.0;
+    return 1.0;
   } else
 
   /* When coord2 is outside (0, 0) - (1, 1) square, it's never in the shadow.

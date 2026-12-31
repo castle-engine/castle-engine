@@ -37,9 +37,11 @@
 '     variable is left undefined. */' + LineEnding +
 '  coord2 = shadowMapCoord.st / shadowMapCoord.q;' + LineEnding +
 '' + LineEnding +
-'  /* Avoid back-projecting shadows. */' + LineEnding +
+'  /* Avoid back-projecting shadows.' + LineEnding +
+'     Assume it is *not* in shadow (avoids having darkness on the other' + LineEnding +
+'     side of DirectionaLight). */' + LineEnding +
 '  if (shadowMapCoord.z < 0.0) {' + LineEnding +
-'    return 0.0;' + LineEnding +
+'    return 1.0;' + LineEnding +
 '  } else' + LineEnding +
 '' + LineEnding +
 '  /* When coord2 is outside (0, 0) - (1, 1) square, it''s never in the shadow.' + LineEnding +
