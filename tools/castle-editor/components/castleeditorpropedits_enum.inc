@@ -35,8 +35,8 @@ end;
 { Use TCastleEnumPropertyEditor instead of LCL TEnumPropertyEditor
   for all enum properties.
 
-  ( Only in TCastleComponent descendants, as we don't want to affect
-  other components, e.g. standard LCL components
+  ( This is done only for CGE classes, like TCastleComponent,
+  as we don't want to affect other components, e.g. standard LCL components
   when our package is installed in Lazarus. )
 
   This way we handle all enumerated types, also from the custom components
@@ -54,12 +54,22 @@ end;
 }
 function CastleEnumEditorMapper(Obj: TPersistent;
   PropInfo: PPropInfo): TPropertyEditorClass;
+var
+  AllowedClass: TPersistentClass;
 begin
   Result := nil;
-  if (Obj is TCastleComponent) and
-     (PropInfo^.PropType^.Kind = tkEnumeration) and
+
+  if Obj is TCastleComponent then
+    AllowedClass := TCastleComponent
+  else
+  if Obj is TCastleImagePersistent then
+    AllowedClass := TCastleImagePersistent
+  else
+    Exit;
+
+  if (PropInfo^.PropType^.Kind = tkEnumeration) and
      (GetEditorClass(PropInfo^.Name, PropInfo^.PropType, Obj) = TEnumPropertyEditor) then
-    RegisterPropertyEditor(PropInfo^.PropType, TCastleComponent, '', TCastleEnumPropertyEditor);
+    RegisterPropertyEditor(PropInfo^.PropType, AllowedClass, '', TCastleEnumPropertyEditor);
     // Once the bug is fixed in all LCL versions supportted, this should be:
     // Result := TCastleEnumPropertyEditor;
 end;
