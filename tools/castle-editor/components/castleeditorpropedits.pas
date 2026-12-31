@@ -42,9 +42,12 @@ uses // FPC and LCL units
 {$define read_implementation}
 {$I castleeditorpropedits_color.inc}
 {$I castleeditorpropedits_physics_layer.inc}
+{$I castleeditorpropedits_enum.inc}
 
 procedure Register;
 begin
+  RegisterPropertyEditorMapper({$ifdef FPC}@{$endif} CastleEnumEditorMapper);
+
   RegisterPropertyEditor(TypeInfo(TCastleColorPersistent), nil, '',
     TCastleColorPropertyEditor);
   RegisterPropertyEditor(TypeInfo(TCastleColorRGBPersistent), nil, '',

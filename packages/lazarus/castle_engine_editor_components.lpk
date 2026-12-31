@@ -27,7 +27,7 @@ This is the same license as used by Lazarus LCL and FPC RTL.
 See https://castle-engine.io/license for details.
 "/>
     <Version Major="6" Minor="93" Release="1"/>
-    <Files Count="54">
+    <Files Count="55">
       <Item1>
         <Filename Value="../../tools/castle-editor/components/mbColorLib/BAxisColorPicker.pas"/>
         <UnitName Value="BAxisColorPicker"/>
@@ -246,6 +246,10 @@ See https://castle-engine.io/license for details.
         <Filename Value="../../tools/castle-editor/components/mbColorLib/mxs.inc"/>
         <Type Value="Include"/>
       </Item54>
+      <Item55>
+        <Filename Value="../../tools/castle-editor/components/castleeditorpropedits_enum.inc"/>
+        <Type Value="Include"/>
+      </Item55>
     </Files>
     <CompatibilityMode Value="True"/>
     <RequiredPkgs Count="5">
