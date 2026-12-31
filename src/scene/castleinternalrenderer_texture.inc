@@ -2162,11 +2162,12 @@ begin
 
   VarianceShadowMaps := EffectiveShadowSampling(TextureNode) = ssVarianceShadowMaps;
 
-  WritelnLog('Shadows', Format('Variance Shadow Maps used: %s (Reasons: GeneratedShadowMap.sampling = %s, texture_float support = %s)', [
-    BoolToStr(VarianceShadowMaps, true),
-    ShadowSamplingNames[TextureNode.Sampling],
-    BoolToStr(GLFeatures.TextureFloat, true)
-  ]));
+  // too verbose
+  // WritelnLog('Shadows', Format('Variance Shadow Maps used: %s (Reasons: GeneratedShadowMap.sampling = %s, texture_float support = %s)', [
+  //   BoolToStr(VarianceShadowMaps, true),
+  //   ShadowSamplingNames[TextureNode.Sampling],
+  //   BoolToStr(GLFeatures.TextureFloat, true)
+  // ]));
 
   { TODO: fix TextureNode.FdSize.Value if needed }
   Size := TextureNode.FdSize.Value;
