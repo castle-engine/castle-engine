@@ -61,10 +61,10 @@ type
 
     constructor Create(ARenderer: TRenderer; AShape: TX3DRendererShape);
 
-    { Are we rendering to a shadow map.
-      If yes, we use TRenderer.ShadowMapCastShaders, ignoring whatever shaders have
-      been determined for the rendering (built-in CGE or from X3D file). }
-    function RenderingToShadowMap: Boolean;
+    { Are we rendering to a shadow map using TRenderer.ShadowMapCastShaders,
+      ignoring whatever shaders have been determined for the rendering
+      (built-in CGE or from X3D file). }
+    function UseShadowMapCastShaders: Boolean;
 
     { Render the whole geometry.
 
@@ -180,9 +180,31 @@ begin
   FState := AShape.State;
 end;
 
-function TMeshRenderer.RenderingToShadowMap: Boolean;
+function TMeshRenderer.UseShadowMapCastShaders: Boolean;
+
+  function HasEffects: Boolean;
+  begin
+    Result :=
+      ( (Shape.State.Appearance <> nil) and
+        (Shape.State.Appearance.FdEffects.Count <> 0) ) or
+      ( (Shape.State.Effects <> nil) and
+        (Shape.State.Effects.Count <> 0) );
+  end;
+
 begin
-  Result := Renderer.RenderingCamera.Target in [rtShadowMap, rtVarianceShadowMap];
+  case Renderer.RenderingCamera.Target of
+    { Shader effects may change the shape (e.g. PLUG_vertex_object_space_change),
+      so they must affect the shadow too. TShadowMapCastShaders ignore them,
+      so use the full shader in this case. }
+    rtShadowMap: Result := not HasEffects;
+    { TODO: Shader effects are ignored by Variance Shadow Maps.
+      We cannot use the full shader, as we need a special shader
+      that writes depth to the color buffer.
+      Full solution would be to apply effects (PLUG_xxx)
+      also on top of TShadowMapCastShaders. }
+    rtVarianceShadowMap: Result := true;
+    else Result := false;
+  end;
 end;
 
 { TBaseCoordinateRenderer ------------------------------------------------ }
@@ -324,7 +346,7 @@ var
     end;
 
   begin
-    if RenderingToShadowMap then
+    if UseShadowMapCastShaders then
       // no need for any colors
       MaterialUnlitExplicit(White)
     else
@@ -1036,7 +1058,7 @@ procedure TShaderCoordinateRenderer.RenderCoordinateBegin;
     linking the shader). }
   procedure InitializeLightingModel;
   begin
-    if RenderingToShadowMap then
+    if UseShadowMapCastShaders then
       Shader.LightingModel := lmUnlit
     else
     if RenderOptions.Mode = rmSolidColor then
@@ -1068,7 +1090,7 @@ begin
 
   InitializeLightingModel;
 
-  if RenderingToShadowMap then
+  if UseShadowMapCastShaders then
   begin
     CurrentMeshShader := Renderer.ShadowMapCastShaders.ProgramFor(
       Renderer.RenderingCamera.Target = rtVarianceShadowMap, Shader);
