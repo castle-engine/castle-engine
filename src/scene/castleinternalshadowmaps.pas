@@ -42,11 +42,10 @@ uses X3DNodes, CastleShapes;
   with TAbstractPunctualLightNode.Shadows = true.
 
   @param(EnumerateShadowMaps Function to call for every TGeneratedShadowMapNode
-    that is used. Only when Enable.)
+    that is used.)
 }
 procedure ProcessShadowMapsReceivers(
   const Model: TX3DNode; const Shapes: TShapeTree;
-  const Enable: boolean;
   const EnumerateShadowMaps: TEnumerateShapeTexturesFunction);
 
 implementation
@@ -73,9 +72,6 @@ type
   public
     ShadowCastersBox: TBox3D;
     LightsCastingOnEverything: TX3DNodeList;
-
-    { Should we enable shadow maps during ShapeProcess. }
-    EnableShadowMaps: Boolean;
 
     { Find existing or add new TLight record for this light node.
       This also creates shadow map for this light. }
@@ -144,23 +140,20 @@ var
   I: Integer;
   App: TAppearanceNode;
 begin
-  if EnableShadowMaps then
+  { Handle VRML 1.0 nodes, without TShapeNode, early.
+    They cannot be shadow maps receivers, but they can be shadow casters. }
+  if Shape.Node = nil then
   begin
-    { Handle VRML 1.0 nodes, without TShapeNode, early.
-      They cannot be shadow maps receivers, but they can be shadow casters. }
-    if Shape.Node = nil then
-    begin
-      HandleShadowCaster;
-      Exit; { VRML <= 1.0 shapes  }
-    end;
-
-    App := Shape.Node.Appearance;
-    if (App = nil) or App.ShadowCaster then
-      HandleShadowCaster;
-
-    for I := 0 to LightsCastingOnEverything.Count - 1 do
-      HandleLight(TAbstractPunctualLightNode(LightsCastingOnEverything[I]));
+    HandleShadowCaster;
+    Exit; { VRML <= 1.0 shapes  }
   end;
+
+  App := Shape.Node.Appearance;
+  if (App = nil) or App.ShadowCaster then
+    HandleShadowCaster;
+
+  for I := 0 to LightsCastingOnEverything.Count - 1 do
+    HandleLight(TAbstractPunctualLightNode(LightsCastingOnEverything[I]));
 end;
 
 const
@@ -292,7 +285,6 @@ end;
 
 procedure ProcessShadowMapsReceivers(
   const Model: TX3DNode; const Shapes: TShapeTree;
-  const Enable: boolean;
   const EnumerateShadowMaps: TEnumerateShapeTexturesFunction);
 var
   Lights: TLightList;
@@ -305,7 +297,6 @@ begin
 
   Lights := TLightList.Create;
   try
-    Lights.EnableShadowMaps := Enable;
     Lights.ShadowCastersBox := TBox3D.Empty;
 
     { calculate Lights.LightsCastingOnEverything first }

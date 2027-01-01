@@ -463,7 +463,6 @@ type
     { Change only using FUrlMonitoring.ChangeUrl. }
     FUrl: String;
     FUrlMonitoring: TUrlMonitoring;
-    FShadowMaps: boolean;
     ScheduleHeadlightOnFromNavigationInfoInChangedAll: boolean;
     LastUpdateFrameId: TFrameId;
     LastCameraStateId: TFrameId;
@@ -566,7 +565,6 @@ type
     procedure NoPartialSend;
 
     procedure SetUrl(const AValue: String);
-    procedure SetShadowMaps(const Value: boolean);
 
     { Handle change of transformation of a node with TTransformFunctionality.
       TransformFunctionality.Parent must be associated only with TShapeTreeTransform,
@@ -2375,9 +2373,6 @@ type
     }
     property Url: String read FUrl write SetUrl;
 
-    { Support shadows by @link(https://castle-engine.io/shadow_maps shadow maps). }
-    property ShadowMaps: boolean read FShadowMaps write SetShadowMaps default true;
-
     { When loading new model, use this viewpoint index to initialize camera.
       VRML/X3D specification says to use the first (index = 0) viewpoint,
       you can change this property to bind 2nd, 3rd and so on viewpoints.
@@ -3245,7 +3240,6 @@ begin
   FTimePlaying := true;
   FTimePlayingSpeed := 1.0;
 
-  FShadowMaps := true;
   FAnimationPrefix := DefaultAnimationPrefix;
 
   FAutoAnimationLoop := true;
@@ -4448,7 +4442,7 @@ begin
     FreeAndNil(FAnimationsList);
     FAnimationsList := CreateAnimations;
 
-    ProcessShadowMapsReceivers(RootNode, Shapes, ShadowMaps,
+    ProcessShadowMapsReceivers(RootNode, Shapes,
       {$ifdef FPC}@{$endif}GeneratedTextures.AddShapeTexture);
 
     { Add items to GeneratedTextures for this Shape, if it has any
@@ -5148,8 +5142,7 @@ var
 
   procedure HandleChangeShadowMaps;
   begin
-    if ShadowMaps then { if not ShadowMaps, then no need to reprocess }
-      ScheduleChangedAll;
+    ScheduleChangedAll;
   end;
 
   procedure HandleChangeWireframe;
@@ -7812,15 +7805,6 @@ begin
     InternalOctreeRendering;
     InternalOctreeDynamicCollisions;
     PrepareShapesOctrees;
-  end;
-end;
-
-procedure TCastleSceneCore.SetShadowMaps(const Value: boolean);
-begin
-  if FShadowMaps <> Value then
-  begin
-    FShadowMaps := Value;
-    ScheduleChangedAll;
   end;
 end;
 
